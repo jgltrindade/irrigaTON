@@ -1,0 +1,35 @@
+# Lado do aparelho: o broker MQTT e o vaso simulado.
+# O simulador só enxerga o broker; não tem rota para a API nem para o banco.
+name: irrigaton-iot
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    restart: unless-stopped
+    ports:
+      # Também na máquina, para rodar a API ou o simulador fora do Docker
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-dados:/mosquitto/data
+    networks: [iot, mqtt]
+
+  simulador:
+    build: ./simulador
+    restart: unless-stopped
+    depends_on: [mosquitto]
+    # Ctrl+C no simulador: ele avisa "offline" antes de sair
+    stop_signal: SIGINT
+    command: ["--host", "mosquitto", "--id", "${SIMULADOR_ID:-vaso-01}", "--umidade", "${SIMULADOR_UMIDADE:-45}", "--intervalo", "${SIMULADOR_INTERVALO:-5}", "--falhas", "${SIMULADOR_FALHAS:-0.1}"]
+    networks: [iot]
+
+networks:
+  iot:
+    name: irrigaton-iot
+  # Única porta de entrada para outros sistemas: quem estiver nesta rede alcança só o broker
+  mqtt:
+    name: irrigaton-mqtt
+
+volumes:
+  mosquitto-dados:
+    name: irrigaton_mosquitto-dados

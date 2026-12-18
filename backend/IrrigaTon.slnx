@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="IrrigaTon.Api/IrrigaTon.Api.csproj" />
+  <Project Path="IrrigaTon.Testes/IrrigaTon.Testes.csproj" />
+</Solution>

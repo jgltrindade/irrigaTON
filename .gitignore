@@ -1,0 +1,20 @@
+# Segredos
+.env
+appsettings.*.local.json
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Angular
+node_modules/
+dist/
+.angular/
+
+# IDEs e sistema
+.vs/
+.idea/
+.DS_Store
+Thumbs.db

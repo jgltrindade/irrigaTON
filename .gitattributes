@@ -1,0 +1,8 @@
+# Normaliza para LF no repositório
+* text=auto
+
+# Arquivos lidos dentro de containers Linux: sempre LF, também no checkout do Windows
+*.conf      text eol=lf
+*.yml       text eol=lf
+*.sh        text eol=lf
+Dockerfile  text eol=lf

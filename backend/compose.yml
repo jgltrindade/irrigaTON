@@ -1,0 +1,49 @@
+# Lado do servidor: a API e o banco.
+# A API fala com o aparelho só pelo broker, que vem da stack iot (rede irrigaton-mqtt).
+name: irrigaton-backend
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    ports:
+      # 3307 na máquina, para não conflitar com um MySQL já instalado na 3306
+      - "127.0.0.1:${MYSQL_PORTA:-3307}:3306"
+    environment:
+      MYSQL_DATABASE: irrigaton
+      MYSQL_USER: irrigaton
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?copie .env.example para .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?copie .env.example para .env}
+    volumes:
+      - mysql-dados:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  api:
+    build: ./IrrigaTon.Api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORTA:-5080}:8080"
+    environment:
+      ConnectionStrings__MySql: "Server=mysql;Port=3306;Database=irrigaton;Uid=irrigaton;Pwd=${MYSQL_PASSWORD:?copie .env.example para .env}"
+      Mqtt__Host: ${MQTT_HOST:-mosquitto}
+      AplicarMigracoes: "true"
+    networks: [backend, broker]
+
+networks:
+  backend:
+    name: irrigaton-backend
+  # A mesma rede da stack iot: quem subir primeiro cria.
+  broker:
+    name: irrigaton-mqtt
+
+volumes:
+  mysql-dados:
+    name: irrigaton_mysql-dados
