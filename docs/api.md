@@ -1,0 +1,246 @@
+# API HTTP
+
+Base: `http://localhost:5080` direto na API, ou `http://localhost:8080/api` pelo nginx do painel.
+
+- Corpo e respostas em JSON, com nomes em camelCase.
+- Datas em UTC, no formato ISO 8601 (`2026-12-19T16:36:56Z`). Os horários dos agendamentos (`"06:30"`) são no fuso da fazenda.
+- Enums viram texto: `"Ligar"`, `"Confirmado"`, `"Horarios"`.
+- Não há autenticação: a API é publicada só em `127.0.0.1`.
+
+## Erros
+
+Os erros seguem o formato *Problem Details* (RFC 9457):
+
+| Código | Quando |
+| --- | --- |
+| `400` | Pedido inválido. Vem com `errors`, um campo por chave: `{"errors": {"nome": ["Dê um nome de 1 a 80 caracteres."]}}` |
+| `404` | O recurso não existe ou foi removido |
+| `409` | Conflito com o estado atual: nome de setor repetido, id já cadastrado, irrigador offline, agendamento desativado |
+| `503` | Previsão indisponível |
+
+`DELETE` de algo que já não existe responde `204`, como se tivesse apagado. Repetir uma remoção é seguro.
+
+## Fazenda e cadastro
+
+### `GET /api/fazenda`
+
+O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel carrega ao abrir.
+
+```json
+{
+  "setores": [{ "id": 1, "nome": "Talhão Norte", "criadoEm": "2026-12-19T12:27:38Z" }],
+  "irrigadores": [{
+    "id": "irrigador-01", "tipo": "Irrigador", "nome": "Linha 1", "setorId": 1, "online": true,
+    "ligado": false, "desligaEm": null, "estadoInformadoEm": "2026-12-19T16:33:13Z",
+    "regaAutomatica": true, "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
+  }],
+  "sensores": [{
+    "id": "sensor-01", "tipo": "Sensor", "nome": "Sensor 1", "setorId": 1, "online": true,
+    "irrigadorId": "irrigador-01", "ultimaLeituraEm": "2026-12-19T16:36:56Z",
+    "ultimaUmidade": 19.9, "ultimaTemperatura": 18.3,
+    "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
+  }]
+}
+```
+
+`GET /api/setores`, `GET /api/irrigadores` e `GET /api/sensores` devolvem cada lista separada.
+
+### Setores
+
+| Rota | Corpo | Resposta |
+| --- | --- | --- |
+| `POST /api/setores` | `{"nome": "Pivô 3"}` | `201` com o setor. `409` se o nome já existe |
+| `PUT /api/setores/{id}` | `{"nome": "Pivô Leste"}` | `200` com o setor |
+| `DELETE /api/setores/{id}` | | `204`. Os aparelhos ficam sem setor, e o setor sai dos agendamentos |
+
+### Irrigadores
+
+| Rota | Corpo | Resposta |
+| --- | --- | --- |
+| `POST /api/irrigadores` | `{"id": "irrigador-05", "nome": "Linha 5", "setorId": 1, "regaAutomatica": true}` | `201`. Um id removido do mesmo tipo volta à ativa, com o histórico. `409` se o id está em uso |
+| `PUT /api/irrigadores/{id}` | `{"nome": "Linha 5", "setorId": 2, "regaAutomatica": false}` | `200` |
+| `DELETE /api/irrigadores/{id}` | | `204`. Os sensores dele ficam desassociados, e ele sai dos agendamentos |
+
+> **O `PUT` substitui o cadastro inteiro.** Um campo omitido volta ao padrão: nome vazio, sem setor e regra ligada. Mande sempre os três campos.
+
+Mudar o setor de um irrigador leva os sensores dele junto.
+
+### Sensores
+
+| Rota | Corpo | Resposta |
+| --- | --- | --- |
+| `POST /api/sensores` | `{"id": "sensor-09", "nome": "Sensor 9", "irrigadorId": "irrigador-05", "setorId": null}` | `201` |
+| `PUT /api/sensores/{id}` | `{"nome": "Sensor 9", "irrigadorId": null, "setorId": 2}` | `200`. Também substitui o cadastro inteiro |
+| `DELETE /api/sensores/{id}` | | `204` |
+| `PUT /api/sensores/{id}/irrigador` | `{"irrigadorId": "irrigador-05"}` | `200`. Só troca a associação |
+| `DELETE /api/sensores/{id}/irrigador` | | `200`. Desassocia |
+
+Um sensor associado fica no setor do irrigador, e o `setorId` do pedido é ignorado. O `setorId` só vale para um sensor sem irrigador.
+
+Os ids seguem a mesma regra dos tópicos MQTT: de 1 a 64 letras, números, hífen ou sublinhado. Nomes vão até 80 caracteres; um nome vazio faz o painel mostrar o id.
+
+## Leituras e histórico
+
+| Rota | Parâmetros | O que devolve |
+| --- | --- | --- |
+| `GET /api/sensores/{id}/leituras` | `limite` (padrão 100), `incluirInvalidas` (padrão `false`) | Leituras, da mais recente para a mais antiga |
+| `GET /api/irrigadores/{id}/umidade` | `minutos` (padrão 30) | A média dos sensores associados hoje, ponto a ponto: `[{"em": "...", "umidade": 22.6, "sensores": 2}]` |
+| `GET /api/decisoes` e `GET /api/irrigadores/{id}/decisoes` | `limite` (padrão 50) | Decisões da regra e dos agendamentos |
+| `GET /api/comandos` e `GET /api/irrigadores/{id}/comandos` | `limite` (padrão 50) | Comandos, com estado e tentativas |
+| `GET /api/comandos/{comandoId}` | | Um comando, para acompanhar até a confirmação |
+
+Uma leitura:
+
+```json
+{
+  "id": 26341, "messageId": "c9320b64-a08d-4aca-95d5-41398629b5a6", "sensorId": "sensor-01",
+  "medidaEm": "2026-12-19T16:36:56.276Z", "recebidaEm": "2026-12-19T16:36:56.278Z",
+  "umidadeSolo": 19.9, "temperatura": 18.3, "motivoInvalida": null
+}
+```
+
+Uma decisão guarda os dados que valiam na hora:
+
+```json
+{
+  "id": 824, "irrigadorId": "irrigador-04", "decididaEm": "2026-12-19T16:36:32Z",
+  "origem": "Regra", "agendamentoId": null, "regar": false,
+  "motivo": "AguardandoIntervalo", "descricao": "última rega há menos de 2 min",
+  "duracaoSegundos": null, "umidadeSolo": 27.2, "sensoresUsados": 2,
+  "chuvaPrevistaMm": 5, "probabilidadeDeChuva": 96, "previsaoConsultadaEm": "2026-12-19T16:12:33Z"
+}
+```
+
+Os motivos possíveis estão em [Regra e agendamentos](regras.md#motivos-de-uma-decisão).
+
+## Comandos manuais
+
+### `POST /api/irrigadores/{id}/comandos`
+
+```json
+{ "acao": "ligar", "duracaoSegundos": 30 }
+```
+
+`acao` aceita `ligar` ou `desligar`, sem diferenciar maiúsculas. Para ligar, `duracaoSegundos` vai de 1 a 300; para desligar, é ignorada.
+
+A resposta é `202` na hora, com o comando ainda `Pendente`, e o cabeçalho `Location` aponta para `/api/comandos/{comandoId}`. O envio e a confirmação acontecem depois e chegam pelo evento `comando`.
+
+```json
+{
+  "id": "8b4642d5-8b88-4767-b165-293d95d543c6", "irrigadorId": "irrigador-01",
+  "acao": "Ligar", "duracaoSegundos": 30, "origem": "Manual",
+  "criadoEm": "2026-12-19T16:36:02Z", "decisaoId": null, "estado": "Pendente",
+  "tentativas": 0, "ultimoEnvioEm": null, "respondidoEm": null, "erro": null
+}
+```
+
+Responde `409` se o irrigador estiver offline e `400` se a duração estiver fora da faixa.
+
+### `POST /api/setores/{id}/comandos`
+
+O mesmo corpo, para cada irrigador **online** do setor. Responde `202` com os comandos criados e os ids que ficaram de fora:
+
+```json
+{ "comandos": [ { "id": "...", "irrigadorId": "irrigador-01", "estado": "Pendente" } ], "offline": ["irrigador-02"] }
+```
+
+Responde `409` se o setor não tiver irrigadores ou se todos estiverem offline.
+
+Exemplo, para regar o setor 1 por 15 s:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5080/api/setores/1/comandos -ContentType application/json -Body '{"acao":"ligar","duracaoSegundos":15}'
+```
+
+## Agendamentos
+
+| Rota | Resposta |
+| --- | --- |
+| `GET /api/agendamentos` e `GET /api/agendamentos/{id}` | Os agendamentos |
+| `POST /api/agendamentos` | `201` |
+| `PUT /api/agendamentos/{id}` | `200` |
+| `DELETE /api/agendamentos/{id}` | `204` |
+| `POST /api/agendamentos/{id}/executar` | `202`. Roda agora, sem mexer nos próximos horários. `409` se estiver desativado |
+
+Em horários fixos:
+
+```json
+{
+  "nome": "Manhã e fim de tarde", "tipo": "Horarios", "horarios": ["06:00", "18:00"],
+  "dias": [1, 2, 3, 4, 5], "duracaoSegundos": 20,
+  "irrigadorIds": [], "setorIds": [2], "ativo": true, "pularSeNaoPrecisar": true
+}
+```
+
+A cada tanto tempo, dentro de uma janela:
+
+```json
+{
+  "nome": "Ciclo curto da Linha 2", "tipo": "Intervalo", "intervaloMinutos": 30,
+  "janelaInicio": "06:00", "janelaFim": "20:00", "dias": [0, 1, 2, 3, 4, 5, 6],
+  "duracaoSegundos": 8, "irrigadorIds": ["irrigador-02"], "setorIds": []
+}
+```
+
+| Campo | Regra |
+| --- | --- |
+| `nome` | De 1 a 80 caracteres |
+| `tipo` | `Horarios` ou `Intervalo` |
+| `horarios` | De 1 a 24 horários `HH:mm`, para `Horarios` |
+| `intervaloMinutos` | De 5 a 1440, para `Intervalo` |
+| `janelaInicio`, `janelaFim` | `HH:mm`, opcionais. Sem os dois, vale o dia todo. O fim precisa ser depois do início |
+| `dias` | Pelo menos um, de `0` (domingo) a `6` (sábado) |
+| `duracaoSegundos` | De 1 a 300 |
+| `irrigadorIds`, `setorIds` | Pelo menos um alvo, somando os dois |
+| `ativo`, `pularSeNaoPrecisar` | Padrão `true` |
+
+A resposta traz também `ultimaExecucaoEm` e `proximaExecucaoEm` (em UTC). `proximaExecucaoEm` é nula quando o agendamento está desativado.
+
+## Previsão e configuração
+
+`GET /api/previsao` devolve a previsão que a regra está usando agora, ou `503` se não houver nenhuma confiável:
+
+```json
+{ "consultadaEm": "2026-12-19T16:12:33Z", "horas": 6, "chuvaMm": 5, "probabilidadeMaxima": 96 }
+```
+
+`GET /api/configuracao` devolve os limites que o painel mostra:
+
+```json
+{
+  "irrigacao": {
+    "umidadeMinima": 30, "umidadeCritica": 15, "duracaoDaRegaSegundos": 10,
+    "esperaEntreRegasMinutos": 2, "leituraValidaPorMinutos": 2,
+    "chuvaMinimaMm": 2, "probabilidadeMinima": 60, "intervaloDeAvaliacaoSegundos": 30
+  },
+  "duracaoMaximaSegundos": 300, "fusoHorario": "America/Sao_Paulo", "intervaloMinimoMinutos": 5
+}
+```
+
+## Tempo real: `GET /api/eventos`
+
+Um fluxo de [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html). Cada evento tem um nome em `event:` e o objeto em `data:`.
+
+| Evento | Conteúdo | Quando |
+| --- | --- | --- |
+| `leitura` | Uma leitura | Chegou uma leitura de sensor |
+| `sensor` | O sensor inteiro | Mudou o status ou a última leitura |
+| `irrigador` | O irrigador inteiro | Mudou o status ou o estado (ligado, desliga em) |
+| `decisao` | Uma decisão | A regra ou um agendamento decidiu |
+| `comando` | Um comando | Foi criado ou mudou de estado |
+| `previsao` | A previsão | O Open-Meteo trouxe uma nova |
+| `agendamento` | Um agendamento | Rodou, e a próxima execução mudou |
+| `cadastro` | `{"setor": 1}`, `{"irrigador": "..."}`, `{"sensor": "..."}`, `{"agendamento": 2}` ou `{"aparelhoNovo": "..."}` | Algo foi criado, mudado ou removido. Quem ouve recarrega o cadastro |
+
+```
+event: comando
+data: {"id":"8b4642d5-...","irrigadorId":"irrigador-01","acao":"Ligar","estado":"Confirmado",...}
+```
+
+Para ver o fluxo no terminal:
+
+```powershell
+curl.exe -N http://localhost:5080/api/eventos
+```
+
+O evento só sai depois de gravado no banco. O fluxo não guarda histórico: quem reconecta deve recarregar o estado pelos `GET` antes de voltar a ouvir, como o painel faz.

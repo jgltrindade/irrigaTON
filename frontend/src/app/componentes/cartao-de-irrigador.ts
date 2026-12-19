@@ -56,7 +56,9 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     article {
       position: relative;
       isolation: isolate;
-      overflow: hidden;
+      /* clip, e não hidden: a onda é mais larga que o bloco, e um bloco "hidden" ainda rola
+         de lado quando um botão dentro dele recebe o foco */
+      overflow: clip;
       display: grid;
       grid-template-rows: 1fr auto;
       height: 100%;
