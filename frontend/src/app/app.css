@@ -229,7 +229,7 @@ nav a.ativo {
   }
 }
 
-/* Celular: o header fica com a logo, a conexão e o tema; as seções descem para uma barra de abas */
+/* Celular: o header fica com a logo, a conexão e o tema; as seções descem para uma cápsula no pé da tela */
 @media (max-width: 760px) {
   .topo {
     top: 0.5rem;
@@ -257,48 +257,63 @@ nav a.ativo {
     height: 2.25rem;
   }
 
+  /* As seções numa cápsula flutuante, irmã do header: o mesmo trilho, com uma borda de painel em volta.
+     A seção atual abre com o nome; as outras ficam no ícone, com o nome ainda lido pelo leitor de tela */
   nav {
     position: fixed;
-    inset: auto 0 0 0;
+    left: 50%;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
     z-index: 10;
     margin: 0;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0;
-    padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-    border-radius: 0;
-    border-top: 1px solid var(--linha);
-    background: var(--painel);
+    transform: translateX(-50%);
+    box-shadow: 0 0 0 5px var(--painel), 0 1px 2px 5px rgb(21 23 28 / 0.06), 0 10px 30px 5px rgb(21 23 28 / 0.12);
+  }
+
+  :root[data-tema='escuro'] nav {
+    box-shadow: 0 0 0 5px var(--painel), 0 0 0 6px var(--linha), 0 10px 30px 6px rgb(0 0 0 / 0.5);
   }
 
   nav a {
-    display: grid;
-    justify-items: center;
-    gap: 0.2rem;
-    padding: 0;
-    font-size: 0.75rem;
-  }
-
-  nav a.ativo,
-  :root[data-tema='escuro'] nav a.ativo {
-    background: none;
-    box-shadow: none;
+    gap: 0;
+    height: 2.875rem;
+    padding: 0 0.95rem;
+    transition: background-color 220ms var(--curva), color 220ms var(--curva), box-shadow 220ms var(--curva),
+      gap 260ms var(--curva), padding 260ms var(--curva);
   }
 
   nav .icone {
     display: grid;
-    width: 3.5rem;
-    height: 1.875rem;
-    border-radius: 999px;
-    transition: background-color 160ms var(--curva);
   }
 
-  nav a.ativo .icone {
-    background: var(--painel-2);
+  nav svg {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
-  :root[data-tema='escuro'] nav a.ativo .icone {
-    background: var(--linha);
+  .rotulo {
+    max-width: 0;
+    overflow: hidden;
+    transition: max-width 320ms var(--curva);
+  }
+
+  nav a.ativo {
+    gap: 0.5rem;
+    padding: 0 1.15rem 0 1rem;
+  }
+
+  nav a.ativo .rotulo {
+    max-width: 9rem;
+  }
+
+  /* O conteúdo some suave atrás da cápsula, sem uma faixa dura */
+  .coluna::after {
+    content: '';
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 9;
+    height: calc(5.5rem + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--pedra) 30%, transparent);
+    pointer-events: none;
   }
 
   .conteudo {

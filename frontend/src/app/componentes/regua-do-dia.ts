@@ -44,7 +44,7 @@ export interface MarcaDaRegua {
 
       <ol class="regas" [class.duas-linhas]="duasLinhas()">
         @for (m of marcas(); track m.id) {
-          <li [style.left.%]="m.x" [class.baixo]="m.linha === 1" [class.fim]="m.x > 80" tabindex="0"
+          <li [style.left.%]="m.x" [style.--x]="m.x" [class.baixo]="m.linha === 1" [class.fim]="m.x > 50" tabindex="0"
               [attr.aria-label]="m.hora + ', ' + m.nome + ': ' + m.detalhe">
             <time [attr.datetime]="m.em">{{ m.hora }}</time>
             <span class="dica" role="tooltip">{{ m.nome }}<br />{{ m.detalhe }}</span>
@@ -101,7 +101,7 @@ export interface MarcaDaRegua {
     .hora:not(.par), .hora.perto { color: transparent; }
 
     /* As regas agendadas, abaixo da régua, cada uma no seu horário */
-    .regas { list-style: none; margin: 1.6rem 0 0; padding: 0; position: relative; height: 1.5rem; }
+    .regas { list-style: none; margin: 1.6rem 0 0; padding: 0; position: relative; height: 1.5rem; container-type: inline-size; }
     .regas.duas-linhas { height: 3.1rem; }
     /* A marca da rega atravessa a régua no horário dela, por cima da chuva */
     .rega { position: absolute; bottom: -2px; width: 2px; height: calc(100% + 2px); margin-left: -1px; background: var(--agua); }
@@ -116,13 +116,14 @@ export interface MarcaDaRegua {
     .regas li.baixo { top: 1.6rem; }
     .dica {
       position: absolute; top: calc(100% + 0.35rem); left: 0; z-index: 2;
-      width: max-content; max-width: 16rem;
+      /* Nunca passa da borda da régua: escondida, ela ainda conta na largura da página */
+      width: max-content; max-width: min(16rem, calc((100 - var(--x)) * 1cqi));
       padding: 0.45rem 0.6rem; border-radius: 4px;
       background: var(--tinta); color: var(--pedra);
       font-size: 0.8125rem; font-weight: 500; line-height: 1.35;
       visibility: hidden;
     }
-    .regas li.fim .dica { left: auto; right: 0; }
+    .regas li.fim .dica { left: auto; right: 0; max-width: min(16rem, calc(var(--x) * 1cqi)); }
     .regas li:hover .dica, .regas li:focus-visible .dica { visibility: visible; }
 
     .depois { font-size: 0.8125rem; color: var(--tinta-suave); text-align: right; margin-top: -1.2rem; }
