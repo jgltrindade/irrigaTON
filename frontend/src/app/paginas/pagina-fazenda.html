@@ -14,7 +14,7 @@
   }
 } @else {
   <main class="fazenda">
-    <!-- Título, setores como abas, e parar tudo de uma vez -->
+    <!-- Título e setores como abas -->
     <div class="cabeca">
       <h1>Fazenda</h1>
       <div class="abas" role="group" aria-label="Setor">
@@ -23,56 +23,55 @@
           <button type="button" [class.ativo]="aba() === a.id" [attr.aria-pressed]="aba() === a.id" (click)="aba.set(a.id)">{{ a.nome }}</button>
         }
       </div>
-      @if (store.regando().length) {
-        <button type="button" class="parar-todos" (click)="store.pararTodos()" [disabled]="ocupadoParandoTodos()">
-          Parar todos
-        </button>
-      }
     </div>
-    @if (store.falhas()['todos']; as f) { <p class="falha" role="alert">{{ f }}</p> }
-    @else if (store.retorno()?.alvo === 'todos') { <p class="retorno" role="status">{{ store.retorno()!.texto }}</p> }
 
-    <!-- O resumo: cada pílula com número leva aos irrigadores que ela conta -->
+    <!-- O resumo numa barra só, sempre com as mesmas quatro partes, para a página não pular.
+         Cada parte com número filtra os blocos; Parar todos fica na ponta, apagado quando ninguém rega. -->
     <div class="resumo" role="group" aria-label="Resumo da fazenda">
-      <button type="button" class="pilula" [class.ativo]="filtro() === 'regando'" [attr.aria-pressed]="filtro() === 'regando'"
+      <button type="button" class="parte" [class.ativo]="filtro() === 'regando'" [attr.aria-pressed]="filtro() === 'regando'"
               (click)="alternar('regando')" [disabled]="!contagem().regando && filtro() !== 'regando'">
         <span class="bola agua" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg></span>
-        <span class="texto">
-          <strong>{{ contagem().regando ? contagem().regando + ' regando agora' : 'Nenhum regando agora' }}</strong>
-          <span>de {{ plural(contagem().todos, 'irrigador', 'irrigadores') }}</span>
+        <span class="texto" [class.zero]="!contagem().regando">
+          <strong>{{ contagem().regando }} regando</strong>
+          <span [class]="'tom-' + resumo().regando.tom" role="status">{{ resumo().regando.texto }}</span>
         </span>
       </button>
 
-      <button type="button" class="pilula" [class.ativo]="filtro() === 'pendentes'" [attr.aria-pressed]="filtro() === 'pendentes'"
+      <button type="button" class="parte" [class.ativo]="filtro() === 'pendentes'" [attr.aria-pressed]="filtro() === 'pendentes'"
               (click)="alternar('pendentes')" [disabled]="!contagem().pendentes && filtro() !== 'pendentes'">
         @if (contagem().pendentes) {
           <span class="bola atencao" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19Z" /></svg></span>
-          <span class="texto">
-            <strong>{{ contagem().pendentes }} {{ contagem().pendentes === 1 ? 'precisa' : 'precisam' }} de você</strong>
-            <span>{{ store.pendencias()[0]?.texto }}</span>
-          </span>
         } @else {
           <span class="bola bom" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>
-          <span class="texto"><strong>Tudo em ordem</strong><span>Nada precisa de você</span></span>
         }
+        <span class="texto" [class.zero]="!contagem().pendentes">
+          <strong>{{ contagem().pendentes }} {{ contagem().pendentes === 1 ? 'precisa' : 'precisam' }} de você</strong>
+          <span>{{ resumo().pendentes }}</span>
+        </span>
       </button>
 
-      @if (contagem().offline || filtro() === 'offline') {
-        <button type="button" class="pilula" [class.ativo]="filtro() === 'offline'" [attr.aria-pressed]="filtro() === 'offline'"
-                (click)="alternar('offline')">
-          <span class="bola critico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></span>
-          <span class="texto"><strong>{{ contagem().offline }} offline</strong><span>Sem contato com o broker</span></span>
-        </button>
-      }
+      <button type="button" class="parte" [class.ativo]="filtro() === 'offline'" [attr.aria-pressed]="filtro() === 'offline'"
+              (click)="alternar('offline')" [disabled]="!contagem().offline && filtro() !== 'offline'">
+        <span class="bola" [class.critico]="contagem().offline" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></span>
+        <span class="texto" [class.zero]="!contagem().offline">
+          <strong>{{ contagem().offline }} offline</strong>
+          <span>{{ resumo().offline }}</span>
+        </span>
+      </button>
 
-      <div class="pilula info">
-        <span class="bola neutra" aria-hidden="true">
+      <div class="parte info">
+        <span class="bola" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M7 17a4.5 4.5 0 0 1 .6-9A6 6 0 0 1 19 9.5a3.8 3.8 0 0 1-.5 7.5Z" />
             @if (chuva().chove) { <path d="m9 20-.8 2M13 20l-.8 2M17 20l-.8 2" /> }
           </svg>
         </span>
         <span class="texto"><strong>{{ chuva().titulo }}</strong><span>{{ chuva().detalhe }}</span></span>
       </div>
+
+      <button type="button" class="parar-todos" (click)="store.pararTodos()"
+              [disabled]="!store.regando().length || ocupadoParandoTodos()">
+        Parar todos
+      </button>
     </div>
 
     <section class="cartao dia" aria-label="Próximas horas">
