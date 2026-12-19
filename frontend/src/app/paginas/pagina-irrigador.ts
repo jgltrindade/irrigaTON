@@ -1,12 +1,13 @@
 import { Component, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ControleDaBomba } from '../componentes/controle-da-bomba';
+import { FormsModule } from '@angular/forms';
+import { BotoesDeRega } from '../componentes/botoes-de-rega';
 import { GraficoDeUmidade } from '../componentes/grafico-de-umidade';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ListaDeDecisoes } from '../componentes/lista-de-decisoes';
 import { MedidorDeSolo } from '../componentes/medidor-de-solo';
 import { TabelaDeComandos } from '../componentes/tabela-de-comandos';
-import { descreverSensores } from '../componentes/situacao';
+import { descreverSensores, retornoDoComando } from '../componentes/situacao';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarHoraCurta, formatarNumero, formatarQuando, haQuantoTempo } from '../dados/formatos';
@@ -17,7 +18,7 @@ import { Relogio } from '../dados/relogio';
 /** Um irrigador de perto: a umidade média dos seus sensores, o histórico e o controle. */
 @Component({
   selector: 'app-pagina-irrigador',
-  imports: [ControleDaBomba, GraficoDeUmidade, IconeDeEstado, ListaDeDecisoes, MedidorDeSolo, RouterLink, TabelaDeComandos],
+  imports: [BotoesDeRega, FormsModule, GraficoDeUmidade, IconeDeEstado, ListaDeDecisoes, MedidorDeSolo, RouterLink, TabelaDeComandos],
   templateUrl: './pagina-irrigador.html',
   styleUrl: './pagina-irrigador.css',
 })
@@ -47,6 +48,26 @@ export class PaginaIrrigador implements OnDestroy {
     const id = this.irrigador()?.setorId;
     return id == null ? null : this.store.nomeDoSetor().get(id) ?? null;
   });
+
+  /** Os outros irrigadores do mesmo setor, para trocar de um para outro sem voltar à fazenda. */
+  protected readonly vizinhos = computed(() => {
+    const atual = this.irrigador();
+    if (!atual) return [];
+    return this.store.irrigadores()
+      .filter((i) => i.setorId === atual.setorId)
+      .sort((a, b) => (a.nome || a.id).localeCompare(b.nome || b.id, 'pt-BR', { numeric: true }));
+  });
+
+  protected readonly retorno = computed(() =>
+    retornoDoComando(this.store.ultimoComando().get(this.id()), this.agora()));
+
+  protected outra: number | null = null;
+
+  protected regarPor() {
+    if (!this.outra) return;
+    void this.store.regar(this.id(), this.outra);
+    this.outra = null;
+  }
 
   /** Os agendamentos que regam este irrigador, direto ou pelo setor. */
   protected readonly agendamentos = computed(() => {

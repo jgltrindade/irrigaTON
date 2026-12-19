@@ -1,52 +1,79 @@
-@import '@fontsource-variable/archivo/wdth.css';
+@import "@fontsource-variable/manrope";
 
-/* Tokens. A paleta vem do assunto: pedra, terra seca, terra molhada e água. */
+/* Tokens. O mundo é o de um app de casa conectada: superfícies brancas e macias sobre um cinza frio,
+   o azul da água só para rega e ações, o laranja só para o que precisa de alguém. */
 :root {
   color-scheme: light;
 
-  --pedra: #e8ebe5;           /* fundo */
-  --painel: #f6f7f3;          /* superfícies elevadas */
-  --linha: #d3d8cf;           /* divisões e grade */
-  --tinta: #1e2721;           /* texto principal */
-  --tinta-suave: #5d6a60;     /* texto secundário */
-  --terra-seca: #b39573;
-  --terra-molhada: #6b5640;
-  --agua: #257de0;            /* a série do gráfico e a água do medidor */
-  --agua-clara: #cce3fd;      /* trechos com a bomba ligada */
+  --pedra: #f2f3f7;           /* fundo */
+  --painel: #ffffff;          /* blocos e cartões */
+  --painel-2: #f2f3f7;        /* fichas e ícones dentro de um bloco */
+  --linha: #e4e6ec;           /* divisões */
+  --tinta: #15171c;           /* texto principal */
+  --tinta-suave: #5d626e;     /* texto secundário */
+
+  --agua: #0f6ad8;            /* rega, ações e a série do gráfico; passa AA com texto branco */
+  --agua-funda: #0a54b0;      /* a água que sobe dentro do bloco que rega */
+  --agua-clara: #e3eeff;      /* fundos de ícone e trechos com a bomba ligada */
+  --sobre-agua: #ffffff;
+  --sobre-agua-suave: #eef5ff;
+
+  --selecionado: #15171c;     /* aba e ficha escolhidas */
+  --sobre-selecionado: #ffffff;
+
+  /* O solo, só no medidor da página do irrigador */
+  --terra-seca: #c9b49a;
+  --terra-molhada: #7a6550;
 
   /* Estados: sempre com ícone e texto ao lado, nunca só a cor */
-  --bom: #0a7d1c;
-  --atencao: #855700;
-  --critico: #c0302f;
-  --bom-fundo: #dcefd9;
-  --atencao-fundo: #f6e7c4;
-  --critico-fundo: #f6d8d6;
+  --bom: #1d7f3f;
+  --atencao: #9a5200;
+  --critico: #c42f2a;
+  --bom-fundo: #e2f4e7;
+  --atencao-fundo: #fff0d9;
+  --critico-fundo: #fde6e5;
+  --contorno-atencao: #f29a1f;  /* o contorno do bloco que precisa de alguém */
+  --contorno-critico: #e0453f;
+  --borda-campo: #8b919d;     /* campos e botões claros: 3:1 contra o branco */
 
-  --fonte: 'Archivo Variable', system-ui, sans-serif;
-  --largo: 118%;              /* Archivo expandido para números e títulos */
+  --fonte: "Manrope Variable", system-ui, sans-serif;
 
-  --raio: 6px;
+  --raio: 12px;               /* campos e botões */
+  --raio-cartao: 20px;        /* cartões da coluna lateral */
+  --raio-bloco: 24px;         /* os blocos de irrigador */
+  --sombra: 0 1px 2px rgb(21 23 28 / 0.05), 0 4px 16px rgb(21 23 28 / 0.04);
   --espaco: 1.5rem;
+  --curva: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --pedra: #161b17;
-    --painel: #1f2621;
-    --linha: #343d36;
-    --tinta: #e6ebe4;
-    --tinta-suave: #9aa69c;
-    --terra-seca: #8c7257;
-    --terra-molhada: #4f3f30;
-    --agua: #338ced;
-    --agua-clara: #1b3a5f;
-    --bom: #4cc35e;
-    --atencao: #e5a93a;
-    --critico: #ef7372;
-    --bom-fundo: #1f3a23;
-    --atencao-fundo: #3d3119;
-    --critico-fundo: #46201f;
+    --pedra: #0f1115;
+    --painel: #1a1d23;
+    --painel-2: #252931;
+    --linha: #2b2f37;
+    --tinta: #eceef2;
+    --tinta-suave: #a3a9b5;
+    --agua: #5aa2ff;
+    --agua-funda: #3b88ee;
+    --agua-clara: #172840;
+    --sobre-agua: #0b1424;
+    --sobre-agua-suave: #12233d;
+    --selecionado: #eceef2;
+    --sobre-selecionado: #15171c;
+    --terra-seca: #7d6a55;
+    --terra-molhada: #4c3e31;
+    --bom: #5fd28a;
+    --atencao: #ffb44d;
+    --critico: #ff7b75;
+    --bom-fundo: #16301f;
+    --atencao-fundo: #3a2a12;
+    --critico-fundo: #3d1b1a;
+    --contorno-atencao: #ffb44d;
+    --contorno-critico: #ff7b75;
+    --borda-campo: #6b717c;
+    --sombra: none;
   }
 }
 
@@ -70,11 +97,16 @@ body {
   min-height: 100vh;
 }
 
+::selection {
+  background: var(--agua-clara);
+  color: var(--tinta);
+}
+
 h1,
 h2,
 h3 {
-  font-stretch: var(--largo);
-  line-height: 1.15;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   margin: 0;
 }
 
@@ -165,10 +197,11 @@ select {
 /* Campos e botões das telas de cadastro e de agendamento */
 input:not([type='checkbox']):not([type='radio']),
 select {
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--tinta-suave);
+  min-height: 2.5rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--borda-campo);
   border-radius: var(--raio);
-  background: var(--pedra);
+  background: var(--painel);
   min-width: 0;
 }
 
@@ -186,13 +219,24 @@ select:disabled {
 }
 
 .botao {
-  padding: 0.4rem 0.85rem;
-  border-radius: var(--raio);
-  border: 1px solid var(--tinta);
-  background: transparent;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid var(--borda-campo);
+  background: var(--painel);
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 160ms var(--curva), border-color 160ms var(--curva);
+}
+
+.botao:hover:not(:disabled) {
+  background: var(--painel-2);
 }
 
 .botao:disabled {
@@ -200,14 +244,15 @@ select:disabled {
   cursor: not-allowed;
 }
 
-.botao-agua {
+.botao-agua,
+.botao-agua:hover:not(:disabled) {
   background: var(--agua);
   border-color: var(--agua);
-  color: #fff;
+  color: var(--sobre-agua);
 }
 
 .botao-perigo {
-  border-color: var(--critico);
+  border-color: var(--contorno-critico);
   color: var(--critico);
 }
 

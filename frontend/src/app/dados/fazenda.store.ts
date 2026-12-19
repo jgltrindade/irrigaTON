@@ -1,17 +1,19 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { ApiService } from './api.service';
+import { ApiService, mensagemDeErro } from './api.service';
 import { definirFuso } from './formatos';
+import { Relogio } from './relogio';
+import { calcularPendencias } from './pendencias';
 import {
-  UltimasLeituras, avancarSerie, mesclarComando, mesclarDecisao, substituir,
+  UltimasLeituras, avancarSerie, irrigadorLigado, juntar, mesclarComando, mesclarDecisao, substituir,
 } from './mesclagem';
 import {
-  Agendamento, Comando, Configuracao, Decisao, Irrigador, Leitura, PontoDeUmidade, Previsao, Sensor, Setor,
+  Acao, Agendamento, Comando, Configuracao, Decisao, Irrigador, Leitura, PontoDeUmidade, Previsao, Sensor, Setor,
 } from './modelos';
 
 export type EstadoDaConexao = 'conectando' | 'ao-vivo' | 'reconectando';
 
 const LIMITE_DA_LISTA = 30;
-const COMANDOS_DA_FAZENDA = 12;
+const COMANDOS_DA_FAZENDA = 50;
 
 /**
  * O estado do painel. Carrega tudo pelos GETs e depois só aplica os eventos ao vivo.
@@ -21,6 +23,7 @@ const COMANDOS_DA_FAZENDA = 12;
 @Injectable({ providedIn: 'root' })
 export class FazendaStore {
   private readonly api = inject(ApiService);
+  private readonly agora = inject(Relogio).agora;
   private fonte: EventSource | null = null;
   private recarga: ReturnType<typeof setTimeout> | null = null;
   private ultimas: UltimasLeituras = {};
@@ -57,6 +60,99 @@ export class FazendaStore {
 
   readonly nomeDoSetor = computed(() => new Map(this.setores().map((s) => [s.id, s.nome])));
   readonly nomeDoIrrigador = computed(() => new Map(this.irrigadores().map((i) => [i.id, i.nome || i.id])));
+
+  // ---- Operação rápida
+
+  /** As durações oferecidas nos botões de rega: a da regra, meio minuto e um minuto. */
+  readonly duracoes = computed(() => {
+    const maximo = this.configuracao()?.duracaoMaximaSegundos ?? 300;
+    const padrao = this.regras()?.duracaoDaRegaSegundos ?? 10;
+    return [...new Set([padrao, 30, 60])].filter((s) => s <= maximo).sort((a, b) => a - b);
+  });
+
+  /** O comando mais novo de cada irrigador, para mostrar o retorno no próprio cartão. */
+  readonly ultimoComando = computed(() => {
+    const mapa = new Map<string, Comando>();
+    for (const c of this.comandosDaFazenda()) {
+      const atual = mapa.get(c.irrigadorId);
+      if (!atual || Date.parse(c.criadoEm) > Date.parse(atual.criadoEm)) mapa.set(c.irrigadorId, c);
+    }
+    return mapa;
+  });
+
+  readonly pendencias = computed(() => calcularPendencias({
+    irrigadores: this.irrigadores(),
+    sensores: this.sensores(),
+    comandos: this.comandosDaFazenda(),
+    agora: this.agora(),
+    validadeMs: this.validadeMs(),
+    minima: this.regras()?.umidadeMinima ?? 30,
+    critica: this.regras()?.umidadeCritica ?? 15,
+  }));
+
+  readonly regando = computed(() => this.irrigadores().filter((i) => irrigadorLigado(i, this.agora())));
+
+  /** Quem está esperando a resposta da API ("irrigador:id" ou "setor:id"). */
+  readonly enviando = signal<ReadonlySet<string>>(new Set());
+  /** O último erro de cada alvo, até a próxima tentativa. */
+  readonly falhas = signal<Readonly<Record<string, string>>>({});
+  /** Uma frase sobre a última ação em lote (setor ou "parar todos"). */
+  readonly retorno = signal<{ alvo: string; texto: string } | null>(null);
+
+  regar(irrigadorId: string, segundos: number) {
+    return this.comandar(`irrigador:${irrigadorId}`, () => this.api.comandarIrrigador(irrigadorId, 'Ligar', segundos));
+  }
+
+  parar(irrigadorId: string) {
+    return this.comandar(`irrigador:${irrigadorId}`, () => this.api.comandarIrrigador(irrigadorId, 'Desligar'));
+  }
+
+  repetir(c: Comando) {
+    return this.comandar(`irrigador:${c.irrigadorId}`,
+      () => this.api.comandarIrrigador(c.irrigadorId, c.acao, c.duracaoSegundos ?? undefined));
+  }
+
+  async comandarSetor(setorId: number, acao: Acao, segundos?: number) {
+    const alvo = `setor:${setorId}`;
+    await this.comandar(alvo, async () => {
+      const resposta = await this.api.comandarSetor(setorId, acao, segundos);
+      const n = resposta.comandos.length;
+      const fora = resposta.offline.map((id) => this.nomeDoIrrigador().get(id) ?? id);
+      this.retorno.set({
+        alvo,
+        texto: `${acao === 'Ligar' ? `Regando ${n === 1 ? '1 irrigador' : `${n} irrigadores`} por ${segundos} s` : `Parando ${n === 1 ? '1 irrigador' : `${n} irrigadores`}`}.` +
+          (fora.length ? ` ${juntar(fora)} ${fora.length === 1 ? 'está offline e ficou' : 'estão offline e ficaram'} de fora.` : ''),
+      });
+      return resposta.comandos;
+    });
+  }
+
+  /** Desliga todos os irrigadores que estão regando agora. */
+  async pararTodos() {
+    const alvos = this.regando().filter((i) => i.online);
+    await this.comandar('todos', async () => {
+      const comandos = await Promise.all(alvos.map((i) => this.api.comandarIrrigador(i.id, 'Desligar')));
+      this.retorno.set({ alvo: 'todos', texto: `Parando ${alvos.length === 1 ? '1 irrigador' : `${alvos.length} irrigadores`}.` });
+      return comandos;
+    });
+  }
+
+  private async comandar(alvo: string, enviar: () => Promise<Comando | Comando[]>) {
+    this.enviando.update((s) => new Set(s).add(alvo));
+    this.falhas.update(({ [alvo]: _, ...resto }) => resto);
+    try {
+      const resultado = await enviar();
+      (Array.isArray(resultado) ? resultado : [resultado]).forEach((c) => this.registrarComando(c));
+    } catch (e) {
+      this.falhas.update((f) => ({ ...f, [alvo]: mensagemDeErro(e) }));
+    } finally {
+      this.enviando.update((s) => {
+        const novo = new Set(s);
+        novo.delete(alvo);
+        return novo;
+      });
+    }
+  }
 
   iniciar() {
     if (this.fonte) return;

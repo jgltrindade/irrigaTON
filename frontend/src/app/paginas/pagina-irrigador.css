@@ -12,7 +12,8 @@
 
 h1 {
   font-size: 2rem;
-  font-weight: 750;
+  font-weight: 800;
+  letter-spacing: -0.025em;
 }
 
 /* Duas colunas: o solo e o controle à esquerda, o que aconteceu à direita */
@@ -35,27 +36,31 @@ h1 {
 
 section {
   background: var(--painel);
-  border-radius: var(--raio);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra);
   padding: var(--espaco);
   min-width: 0;
+}
+
+section > h2 {
+  font-weight: 800;
 }
 
 section > h2 {
   margin-bottom: 1rem;
 }
 
-/* O solo fica direto na pedra, sem caixa: é a peça principal */
+/* O solo é o cartão principal: o medidor, a rega logo abaixo e os fatos do aparelho */
 .solo {
-  background: transparent;
-  padding: 0.5rem 0 0;
+  border-radius: var(--raio-bloco);
 }
 
 .fatos {
   margin: 1.5rem 0 0;
   display: grid;
   gap: 1rem;
-  border-top: 2px solid var(--tinta);
-  padding-top: 1rem;
+  border-top: 1px solid var(--linha);
+  padding-top: 1.25rem;
 }
 
 .fatos dt {
@@ -78,8 +83,8 @@ section > h2 {
 
 .numero {
   font-size: 1.375rem;
-  font-weight: 650;
-  font-stretch: var(--largo);
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .sensores {
@@ -109,8 +114,7 @@ section > h2 {
 }
 
 .umidade-sensor {
-  font-weight: 650;
-  font-stretch: var(--largo);
+  font-weight: 750;
 }
 
 .sensores .fora .umidade-sensor {
@@ -173,3 +177,77 @@ section > h2 {
     grid-template-areas: 'solo' 'historico' 'lateral' 'comandos' 'decisoes';
   }
 }
+
+h1 .id {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--tinta-suave);
+  margin-left: 0.35rem;
+}
+
+/* Os outros irrigadores do setor, para pular de um para outro */
+.vizinhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.vizinhos a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  background: var(--painel);
+  box-shadow: var(--sombra);
+  color: var(--tinta);
+  text-decoration: none;
+  font-weight: 700;
+  transition: background-color 160ms var(--curva);
+}
+
+.vizinhos a:hover:not(.atual) {
+  background: var(--painel-2);
+}
+
+.vizinhos a.atual {
+  background: var(--selecionado);
+  color: var(--sobre-selecionado);
+}
+
+/* A rega fica logo abaixo do solo: é a primeira coisa a fazer aqui */
+.regar {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--linha);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.outra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+.outra label {
+  color: var(--tinta-suave);
+}
+
+.outra input {
+  width: 5rem;
+}
+
+.retorno {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.tom-bom { color: var(--bom); }
+.tom-critico { color: var(--critico); }
+.tom-atencao { color: var(--atencao); }
+.tom-andamento { color: var(--agua); }

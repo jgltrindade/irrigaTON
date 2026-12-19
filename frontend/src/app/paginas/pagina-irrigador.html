@@ -8,8 +8,15 @@
         <span aria-hidden="true">/</span>
         <span>{{ setor() ?? 'Sem setor' }}</span>
       </p>
-      <h1>{{ irrigador.nome || irrigador.id }}</h1>
-      <p class="suave">{{ irrigador.id }}</p>
+      <h1>{{ irrigador.nome || irrigador.id }} <span class="id">{{ irrigador.id }}</span></h1>
+      @if (vizinhos().length > 1) {
+        <nav class="vizinhos" [attr.aria-label]="'Irrigadores de ' + (setor() ?? 'sem setor')">
+          @for (v of vizinhos(); track v.id) {
+            <a [routerLink]="['/irrigadores', v.id]" [class.atual]="v.id === irrigador.id"
+               [attr.aria-current]="v.id === irrigador.id ? 'page' : null">{{ v.nome || v.id }}</a>
+          }
+        </nav>
+      }
     </header>
 
     <div class="painel">
@@ -23,6 +30,20 @@
           [online]="irrigador.online"
           [legenda]="descricaoDosSensores().toLowerCase()"
         />
+
+        <div class="regar">
+          <app-botoes-de-rega [irrigadorId]="irrigador.id" [nome]="irrigador.nome || irrigador.id" [online]="irrigador.online" [grande]="true" />
+          @if (!ligado()) {
+            <form class="outra" (ngSubmit)="regarPor()">
+              <label for="outra-duracao">Outra duração</label>
+              <input id="outra-duracao" name="outra" type="number" inputmode="numeric" min="1"
+                     [max]="store.configuracao()?.duracaoMaximaSegundos ?? 300" [(ngModel)]="outra" placeholder="seg." />
+              <button type="submit" class="botao" [disabled]="!outra || !irrigador.online">Regar</button>
+            </form>
+          }
+          @if (retorno(); as r) { <p [class]="'retorno tom-' + r.tom" role="status">{{ r.texto }}</p> }
+          @if (!irrigador.online) { <p class="retorno suave">Offline: os comandos voltam quando ele reconectar.</p> }
+        </div>
 
         <dl class="fatos">
           <div>
@@ -109,16 +130,6 @@
       </section>
 
       <div class="lateral">
-        <section aria-labelledby="titulo-controle">
-          <h2 id="titulo-controle">Regar agora</h2>
-          <app-controle-da-bomba
-            [irrigadorId]="irrigador.id"
-            [online]="irrigador.online"
-            [duracaoPadrao]="regras?.duracaoDaRegaSegundos ?? 10"
-            [maximo]="store.configuracao()?.duracaoMaximaSegundos ?? 300"
-          />
-        </section>
-
         <section aria-labelledby="titulo-agenda">
           <h2 id="titulo-agenda">Agendamentos</h2>
           <ul class="agenda">

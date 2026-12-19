@@ -106,7 +106,6 @@ figcaption {
   /* Cresce com a coluna, para "100%" nunca ser cortado */
   font-size: clamp(2.5rem, 12.5cqi, 5.5rem);
   font-weight: 700;
-  font-stretch: 125%;
   line-height: 0.9;
   letter-spacing: -0.02em;
 }

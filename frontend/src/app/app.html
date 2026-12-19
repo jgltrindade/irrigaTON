@@ -1,29 +1,43 @@
-<header class="topo">
-  <a class="marca" routerLink="/">IrrigaTON</a>
+<aside class="lateral">
+  <a class="marca" routerLink="/">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg>
+    IrrigaTON
+  </a>
 
   <nav aria-label="Seções">
-    <a routerLink="/" routerLinkActive="ativo" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Fazenda</a>
-    <a routerLink="/agendamentos" routerLinkActive="ativo" ariaCurrentWhenActive="page">Agendamentos</a>
-    <a routerLink="/aparelhos" routerLinkActive="ativo" ariaCurrentWhenActive="page">Aparelhos</a>
+    <a routerLink="/" routerLinkActive="ativo" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5V20h-17Z" /><path d="M9.5 20v-5.5h5V20" /></svg>
+      Fazenda
+    </a>
+    <a routerLink="/agendamentos" routerLinkActive="ativo" ariaCurrentWhenActive="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+      Agendamentos
+    </a>
+    <a routerLink="/aparelhos" routerLinkActive="ativo" ariaCurrentWhenActive="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5" /><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" /></svg>
+      Aparelhos
+    </a>
   </nav>
 
   <p class="conexao" role="status">
     @switch (store.conexao()) {
       @case ('ao-vivo') {
-        <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Ao vivo</span>
+        <span class="ponto bom" aria-hidden="true"></span> Ao vivo
       }
       @case ('reconectando') {
-        <span class="estado estado-atencao"><app-icone-de-estado tom="atencao" /> Reconectando à API</span>
+        <span class="ponto atencao" aria-hidden="true"></span> Reconectando à API
       }
       @default {
-        <span class="estado estado-neutro"><app-icone-de-estado tom="neutro" /> Conectando</span>
+        <span class="ponto" aria-hidden="true"></span> Conectando
       }
     }
   </p>
-</header>
+</aside>
 
-@if (store.erroAoCarregar(); as erro) {
-  <p class="faixa-erro" role="alert">{{ erro }} Confira se a API está rodando em http://localhost:5080.</p>
-}
+<div class="conteudo">
+  @if (store.erroAoCarregar(); as erro) {
+    <p class="faixa-erro" role="alert">{{ erro }} Confira se a API está rodando em http://localhost:5080.</p>
+  }
 
-<router-outlet />
+  <router-outlet />
+</div>

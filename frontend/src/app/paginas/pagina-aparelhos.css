@@ -5,7 +5,8 @@
 
 h1 {
   font-size: 2rem;
-  font-weight: 750;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   margin-bottom: 0.25rem;
 }
 
@@ -16,7 +17,8 @@ main {
 
 section {
   background: var(--painel);
-  border-radius: var(--raio);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra);
   padding: var(--espaco);
   min-width: 0;
 }
@@ -100,16 +102,16 @@ summary {
 .filtro button {
   padding: 0.3rem 0.85rem;
   border-radius: 999px;
-  border: 1px solid var(--tinta-suave);
-  background: transparent;
-  font-weight: 600;
+  border: 1px solid var(--borda-campo);
+  background: var(--painel);
+  font-weight: 700;
   cursor: pointer;
 }
 
 .filtro button.ativo {
-  background: var(--terra-molhada);
-  border-color: var(--terra-molhada);
-  color: #fff;
+  background: var(--selecionado);
+  border-color: var(--selecionado);
+  color: var(--sobre-selecionado);
 }
 
 .nome-inline {
