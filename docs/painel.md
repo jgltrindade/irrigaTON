@@ -13,7 +13,9 @@ frontend/src/
     ├── app.routes.ts     as quatro telas, carregadas sob demanda
     ├── dados/            estado, chamadas à API e contas, sem nada de tela
     ├── componentes/      peças reutilizadas pelas telas
-    └── paginas/          uma pasta de arquivos por tela
+    ├── paginas/          uma pasta de arquivos por tela
+    ├── ambiente.ts       como o painel fala com a API (o build da demonstração troca pelo ambiente.demo.ts)
+    └── demo/             a fazenda simulada da demonstração, que faz o papel da API
 ```
 
 | Rota | Tela | O que faz |
@@ -117,3 +119,21 @@ O `Dockerfile` do painel compila com Node e copia o resultado para um nginx. O `
 - resolve o nome `api` a cada 10 s, para um reinício da API não quebrar o painel;
 - guarda em cache para sempre os arquivos com hash no nome, e nunca o `index.html`;
 - devolve o `index.html` para qualquer rota desconhecida, para o roteador do Angular cuidar dela.
+
+## Demonstração no GitHub Pages
+
+A [demonstração](https://jgltrindade.github.io/irrigaTON/) é o mesmo painel, sem API. O build com `--configuration demo` troca o `ambiente.ts` pelo `ambiente.demo.ts`, que:
+
+- põe um interceptador no `HttpClient`: os pedidos para `/api/` não saem do navegador e são respondidos pela `FazendaSimulada` (`demo/fazenda-simulada.ts`), com os mesmos códigos e o mesmo formato de erro da API;
+- troca o `EventSource` pela `FonteSimulada`, que entrega os eventos ao vivo da fazenda simulada no formato do SSE.
+
+A `FazendaSimulada` segue as regras da API: a regra automática na mesma ordem e com os mesmos textos, o caminho de um comando até a confirmação, os agendamentos no fuso da fazenda e a física do `iot/simulador`. Ela começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já abrirem com histórico. Nada é guardado: recarregar a página começa uma fazenda nova. Fora desse build, nada da pasta `demo/` entra no painel.
+
+O workflow `.github/workflows/pages.yml` roda os testes, compila a demonstração com o `--base-href` do repositório e publica no Pages a cada push na `main` que mexe no painel. O Pages não conhece as rotas do Angular, então o workflow copia o `index.html` para o `404.html`: um endereço como `/irrigaTON/agendamentos` cai nele, e o roteador abre a tela certa.
+
+Para rodar a demonstração na sua máquina, sem API:
+
+```powershell
+cd frontend
+npx ng serve --configuration demo
+```

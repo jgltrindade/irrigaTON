@@ -85,6 +85,8 @@ npm start
 
 O painel abre em `http://localhost:4200` e recarrega a cada mudança.
 
+Sem a API, `npx ng serve --configuration demo` abre o painel com a fazenda simulada da [demonstração](painel.md#demonstração-no-github-pages).
+
 ## Testes
 
 ```powershell
@@ -112,7 +114,7 @@ cd frontend
 npx ng test --watch=false
 ```
 
-Cobrem as contas feitas na tela: a média dos sensores, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências e quanto da rega já passou. O `fazenda.store.spec.ts` usa uma API e um `EventSource` falsos para checar que os eventos que chegam durante a carga esperam por ela.
+Cobrem as contas feitas na tela: a média dos sensores, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências e quanto da rega já passou. O `fazenda.store.spec.ts` usa uma API e um `EventSource` falsos para checar que os eventos que chegam durante a carga esperam por ela. O `demo/fazenda-simulada.spec.ts` confere a fazenda da demonstração: o histórico ao abrir, um comando até a confirmação, os erros e os horários dos agendamentos.
 
 ## Migrações
 

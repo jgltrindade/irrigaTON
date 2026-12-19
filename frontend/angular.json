@@ -48,6 +48,14 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "demo": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/ambiente.ts",
+                  "with": "src/app/ambiente.demo.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -63,6 +71,9 @@
             },
             "development": {
               "buildTarget": "painel:build:development"
+            },
+            "demo": {
+              "buildTarget": "painel:build:development,demo"
             }
           },
           "defaultConfiguration": "development"
