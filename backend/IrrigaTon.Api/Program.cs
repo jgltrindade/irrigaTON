@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using IrrigaTon.Api.Comandos;
 using IrrigaTon.Api.Dados;
+using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Irrigacao;
 using IrrigaTon.Api.Mqtt;
 using IrrigaTon.Api.Previsao;
@@ -15,6 +16,7 @@ var conexao = builder.Configuration.GetConnectionString("MySql")
         "Falta a connection string. Configure com: dotnet user-secrets set \"ConnectionStrings:MySql\" \"...\"");
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<CanalDeEventos>();
 builder.Services.AddDbContext<IrrigaTonDbContext>(o => o.UseMySQL(conexao));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -97,7 +99,8 @@ app.MapGet("/api/dispositivos/{id}/comandos", async (
 // Comando manual. Responde 202 na hora: o envio e a confirmação acontecem depois,
 // e o estado pode ser acompanhado em GET /api/comandos/{id}.
 app.MapPost("/api/dispositivos/{id}/comandos", async (
-    string id, PedidoDeComando pedido, IrrigaTonDbContext db, TimeProvider relogio, CancellationToken ct) =>
+    string id, PedidoDeComando pedido, IrrigaTonDbContext db, CanalDeEventos eventos, TimeProvider relogio,
+    CancellationToken ct) =>
 {
     var dispositivo = await db.Dispositivos.FindAsync([id], ct);
     if (dispositivo is null) return Results.NotFound();
@@ -116,6 +119,7 @@ app.MapPost("/api/dispositivos/{id}/comandos", async (
         id, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, relogio.GetUtcNow().UtcDateTime);
     db.Comandos.Add(comando);
     await db.SaveChangesAsync(ct);
+    eventos.Publicar(TipoDeEvento.Comando, comando);
 
     return Results.Accepted($"/api/comandos/{comando.Id}", comando);
 });
@@ -130,5 +134,16 @@ app.MapGet("/api/previsao", async (ServicoDePrevisao previsoes, CancellationToke
         ? Results.Ok(previsao)
         : Results.Problem("Previsão indisponível: o Open-Meteo não respondeu e não há previsão recente guardada.",
             statusCode: StatusCodes.Status503ServiceUnavailable));
+
+// Os limites que o painel desenha no gráfico, para não ficarem duplicados no frontend
+app.MapGet("/api/configuracao", (IOptionsMonitor<RegrasDeIrrigacao> regras) => Results.Ok(new
+{
+    Irrigacao = regras.CurrentValue,
+    DuracaoMaximaSegundos = Comando.DuracaoMaximaSegundos
+}));
+
+// Tudo o que acontece, em tempo real (Server-Sent Events). Ao reconectar, o painel recarrega pelos GETs acima.
+app.MapGet("/api/eventos", (CanalDeEventos eventos, CancellationToken ct) =>
+    TypedResults.ServerSentEvents(eventos.AssinarAsync(ct)));
 
 app.Run();

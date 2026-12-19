@@ -1,4 +1,5 @@
 using IrrigaTon.Api.Dados;
+using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Mqtt;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -9,6 +10,7 @@ namespace IrrigaTon.Testes;
 public class RecebedorDeMensagensTestes : IDisposable
 {
     private readonly FakeTimeProvider relogio = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+    private readonly CanalDeEventos eventos = new();
     private readonly IrrigaTonDbContext db;
     private readonly RecebedorDeMensagens recebedor;
     private readonly Comando comando;
@@ -17,7 +19,7 @@ public class RecebedorDeMensagensTestes : IDisposable
     {
         db = new IrrigaTonDbContext(new DbContextOptionsBuilder<IrrigaTonDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        recebedor = new RecebedorDeMensagens(db, relogio, NullLogger<RecebedorDeMensagens>.Instance);
+        recebedor = new RecebedorDeMensagens(db, eventos, relogio, NullLogger<RecebedorDeMensagens>.Instance);
 
         var agora = relogio.GetUtcNow().UtcDateTime;
         comando = Comando.Novo("vaso-01", AcaoDaBomba.Ligar, 10, OrigemDoComando.Regra, agora);
@@ -64,6 +66,21 @@ public class RecebedorDeMensagensTestes : IDisposable
         await Responder("vaso-02", $$"""{"comandoId":"{{comando.Id}}","sucesso":true,"erro":null}""");
 
         Assert.Equal(EstadoDoComando.Enviado, Recarregar().Estado);
+    }
+
+    [Fact]
+    public async Task Confirmacao_avisa_o_painel_depois_de_gravar()
+    {
+        using var cancelar = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await using var painel = eventos.AssinarAsync(cancelar.Token).GetAsyncEnumerator(cancelar.Token);
+        var proximo = painel.MoveNextAsync();
+
+        await Responder("vaso-01", $$"""{"comandoId":"{{comando.Id}}","sucesso":true,"erro":null}""");
+
+        Assert.True(await proximo);
+        Assert.Equal(TipoDeEvento.Comando, painel.Current.EventType);
+        var publicado = Assert.IsType<Comando>(painel.Current.Data);
+        Assert.Equal(EstadoDoComando.Confirmado, publicado.Estado);
     }
 
     [Theory]

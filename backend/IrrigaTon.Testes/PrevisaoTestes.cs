@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Previsao;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -115,6 +116,7 @@ public class PrevisaoTestes
         return new ServicoDePrevisao(
             provedor.GetRequiredService<IServiceScopeFactory>(),
             provedor.GetRequiredService<IOptions<OpcoesDePrevisao>>(),
+            new CanalDeEventos(),
             relogio,
             NullLogger<ServicoDePrevisao>.Instance);
     }

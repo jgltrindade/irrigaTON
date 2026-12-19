@@ -1,4 +1,5 @@
 using IrrigaTon.Api.Dados;
+using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Previsao;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -11,6 +12,7 @@ public class AvaliadorDeIrrigacao(
     ServicoDePrevisao previsoes,
     IOptionsMonitor<RegrasDeIrrigacao> regras,
     TimeProvider relogio,
+    CanalDeEventos eventos,
     ILogger<AvaliadorDeIrrigacao> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -42,6 +44,8 @@ public class AvaliadorDeIrrigacao(
         // Uma previsão por rodada: os vasos estão todos no mesmo lugar
         var previsao = await previsoes.ObterAsync(ct);
         var agora = relogio.GetUtcNow().UtcDateTime;
+
+        var novos = new List<object>(); // publicados no painel depois de gravar
 
         foreach (var dispositivo in await db.Dispositivos.AsNoTracking().ToListAsync(ct))
         {
@@ -89,12 +93,17 @@ public class AvaliadorDeIrrigacao(
                 PrevisaoConsultadaEm = previsao?.ConsultadaEm
             };
             db.Decisoes.Add(decisao);
+            novos.Add(decisao);
 
             // Decisão e comando são gravados juntos: nunca fica uma decisão de regar sem o comando.
             // Quem publica é o DespachanteDeComandos.
             if (veredito.Regar)
-                db.Comandos.Add(Comando.Novo(
-                    id, AcaoDaBomba.Ligar, veredito.DuracaoSegundos, OrigemDoComando.Regra, agora, decisao));
+            {
+                var comando = Comando.Novo(
+                    id, AcaoDaBomba.Ligar, veredito.DuracaoSegundos, OrigemDoComando.Regra, agora, decisao);
+                db.Comandos.Add(comando);
+                novos.Add(comando);
+            }
 
             if (veredito.Regar)
                 log.LogInformation("{Id}: REGAR por {Duracao}s, {Descricao}", id, veredito.DuracaoSegundos, veredito.Descricao);
@@ -103,5 +112,8 @@ public class AvaliadorDeIrrigacao(
         }
 
         await db.SaveChangesAsync(ct);
+
+        foreach (var item in novos)
+            eventos.Publicar(item is Comando ? TipoDeEvento.Comando : TipoDeEvento.Decisao, item);
     }
 }

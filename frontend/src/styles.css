@@ -1,0 +1,163 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+/* Tokens. A paleta vem do assunto: pedra, terra seca, terra molhada e água. */
+:root {
+  color-scheme: light;
+
+  --pedra: #e8ebe5;           /* fundo */
+  --painel: #f6f7f3;          /* superfícies elevadas */
+  --linha: #d3d8cf;           /* divisões e grade */
+  --tinta: #1e2721;           /* texto principal */
+  --tinta-suave: #5d6a60;     /* texto secundário */
+  --terra-seca: #b39573;
+  --terra-molhada: #6b5640;
+  --agua: #257de0;            /* a série do gráfico e a água do medidor */
+  --agua-clara: #cce3fd;      /* trechos com a bomba ligada */
+
+  /* Estados: sempre com ícone e texto ao lado, nunca só a cor */
+  --bom: #0a7d1c;
+  --atencao: #855700;
+  --critico: #c0302f;
+  --bom-fundo: #dcefd9;
+  --atencao-fundo: #f6e7c4;
+  --critico-fundo: #f6d8d6;
+
+  --fonte: 'Archivo Variable', system-ui, sans-serif;
+  --largo: 118%;              /* Archivo expandido para números e títulos */
+
+  --raio: 6px;
+  --espaco: 1.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --pedra: #161b17;
+    --painel: #1f2621;
+    --linha: #343d36;
+    --tinta: #e6ebe4;
+    --tinta-suave: #9aa69c;
+    --terra-seca: #8c7257;
+    --terra-molhada: #4f3f30;
+    --agua: #338ced;
+    --agua-clara: #1b3a5f;
+    --bom: #4cc35e;
+    --atencao: #e5a93a;
+    --critico: #ef7372;
+    --bom-fundo: #1f3a23;
+    --atencao-fundo: #3d3119;
+    --critico-fundo: #46201f;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--fonte);
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--tinta);
+  background: var(--pedra);
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+  font-stretch: var(--largo);
+  line-height: 1.15;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--agua);
+  outline-offset: 2px;
+}
+
+/* Etiqueta de estado: ícone + texto, com o fundo do estado */
+.estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.55rem 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.estado svg {
+  width: 0.9em;
+  height: 0.9em;
+  flex: none;
+}
+
+.estado-bom {
+  color: var(--bom);
+  background: var(--bom-fundo);
+}
+
+.estado-atencao {
+  color: var(--atencao);
+  background: var(--atencao-fundo);
+}
+
+.estado-critico {
+  color: var(--critico);
+  background: var(--critico-fundo);
+}
+
+.estado-neutro {
+  color: var(--tinta-suave);
+  background: var(--linha);
+}
+
+/* Em andamento: contorno na cor da água, sem fundo */
+.estado-andamento {
+  color: var(--agua);
+  box-shadow: inset 0 0 0 1px var(--agua);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,11 +1,13 @@
 using System.Text.Json;
 using IrrigaTon.Api.Dados;
+using IrrigaTon.Api.Eventos;
 using Microsoft.EntityFrameworkCore;
 
 namespace IrrigaTon.Api.Mqtt;
 
 /// <summary>Interpreta as mensagens dos aparelhos e grava no banco. Não conhece a conexão MQTT.</summary>
-public class RecebedorDeMensagens(IrrigaTonDbContext db, TimeProvider relogio, ILogger<RecebedorDeMensagens> log)
+public class RecebedorDeMensagens(
+    IrrigaTonDbContext db, CanalDeEventos eventos, TimeProvider relogio, ILogger<RecebedorDeMensagens> log)
 {
     private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
 
@@ -82,6 +84,8 @@ public class RecebedorDeMensagens(IrrigaTonDbContext db, TimeProvider relogio, I
                 log.LogWarning("{Id}: resposta atrasada do comando {ComandoId}, que já tinha sido dado como perdido",
                     id, comandoId);
 
+            eventos.Publicar(TipoDeEvento.Comando, comando);
+
             if (r.Sucesso)
                 log.LogInformation("{Id} confirmou o comando {ComandoId} ({Acao})", id, comandoId, comando.Acao);
             else
@@ -123,7 +127,7 @@ public class RecebedorDeMensagens(IrrigaTonDbContext db, TimeProvider relogio, I
         if (motivo is null && (dispositivo.UltimaLeituraEm is null || medidaEm > dispositivo.UltimaLeituraEm))
             dispositivo.UltimaLeituraEm = medidaEm;
 
-        db.Leituras.Add(new Leitura
+        var leitura = new Leitura
         {
             MessageId = t.MessageId,
             DispositivoId = id,
@@ -133,8 +137,12 @@ public class RecebedorDeMensagens(IrrigaTonDbContext db, TimeProvider relogio, I
             Temperatura = t.Temperatura,
             BombaLigada = t.BombaLigada,
             MotivoInvalida = motivo
-        });
+        };
+        db.Leituras.Add(leitura);
         await db.SaveChangesAsync(ct);
+
+        eventos.Publicar(TipoDeEvento.Leitura, leitura);
+        eventos.Publicar(TipoDeEvento.Dispositivo, dispositivo);
 
         if (motivo is null)
             log.LogInformation("{Id}: umidade {Umidade}%, {Temperatura}°C", id, t.UmidadeSolo, t.Temperatura);
@@ -153,6 +161,7 @@ public class RecebedorDeMensagens(IrrigaTonDbContext db, TimeProvider relogio, I
         var dispositivo = await ObterOuCriarAsync(id, Agora, ct);
         dispositivo.Online = conteudo == "online";
         await db.SaveChangesAsync(ct);
+        eventos.Publicar(TipoDeEvento.Dispositivo, dispositivo);
         log.LogInformation("{Id} está {Status}", id, conteudo);
     }
 

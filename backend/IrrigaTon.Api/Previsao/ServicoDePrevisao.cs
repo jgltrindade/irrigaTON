@@ -1,3 +1,4 @@
+using IrrigaTon.Api.Eventos;
 using Microsoft.Extensions.Options;
 
 namespace IrrigaTon.Api.Previsao;
@@ -7,7 +8,11 @@ namespace IrrigaTon.Api.Previsao;
 /// Se ele sair do ar, continua usando a última previsão enquanto ela for recente.
 /// </summary>
 public class ServicoDePrevisao(
-    IServiceScopeFactory escopos, IOptions<OpcoesDePrevisao> opcoes, TimeProvider relogio, ILogger<ServicoDePrevisao> log)
+    IServiceScopeFactory escopos,
+    IOptions<OpcoesDePrevisao> opcoes,
+    CanalDeEventos eventos,
+    TimeProvider relogio,
+    ILogger<ServicoDePrevisao> log)
 {
     private static readonly TimeSpan EsperaAposFalha = TimeSpan.FromMinutes(1);
 
@@ -34,6 +39,7 @@ public class ServicoDePrevisao(
                     // O HttpClient tipado é transitório: um escopo por consulta, para não prender conexões velhas.
                     await using var escopo = escopos.CreateAsyncScope();
                     ultima = await escopo.ServiceProvider.GetRequiredService<ClienteOpenMeteo>().ConsultarAsync(ct);
+                    eventos.Publicar(TipoDeEvento.Previsao, ultima);
                     log.LogInformation("Previsão atualizada: {Chuva} mm nas próximas {Horas} h, até {Probabilidade}%",
                         ultima.ChuvaMm, ultima.Horas, ultima.ProbabilidadeMaxima);
                     return ultima;

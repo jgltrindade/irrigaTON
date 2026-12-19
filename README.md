@@ -11,7 +11,7 @@ Irrigação inteligente: um vaso simulado envia a umidade do solo por MQTT, e o 
 - [x] Tudo no Docker, em duas stacks separadas (IoT e backend)
 - [x] Previsão do tempo e regra de decisão
 - [x] Comandos da bomba com confirmação do aparelho
-- [ ] Dashboard em tempo real
+- [x] Painel em tempo real
 
 ## Arquitetura
 
@@ -19,15 +19,15 @@ O projeto é dividido em duas stacks, que só se falam pelo broker MQTT:
 
 ```
  stack iot (iot/)                          stack backend (backend/)
-┌──────────────────────────────┐          ┌──────────────────────────┐
-│ simulador ──► mosquitto ◄────┼── MQTT ──┼── api ──► mysql          │
-└──────────────────────────────┘          └────┼─────────────────────┘
-                                               │ HTTPS
-                                               ▼
-                                          Open-Meteo
+┌──────────────────────────────┐          ┌──────────────────────────────┐
+│ simulador ──► mosquitto ◄────┼── MQTT ──┼── api ──► mysql              │
+└──────────────────────────────┘          │   ▲ └────────── HTTPS ───────┼──► Open-Meteo
+                                          │   │ HTTP e SSE               │
+                                          │   painel (nginx) ◄───────────┼─── navegador
+                                          └──────────────────────────────┘
 ```
 
-Redes Docker: `irrigaton-iot` (simulador e broker), `irrigaton-mqtt` (broker e API) e `irrigaton-backend` (API e banco).
+Redes Docker: `irrigaton-iot` (simulador e broker), `irrigaton-mqtt` (broker e API) e `irrigaton-backend` (API, banco e painel).
 
 - O **simulador** está só na rede `irrigaton-iot`: alcança o broker, mas não a API nem o banco.
 - A **API** está na rede `irrigaton-backend`, com o banco, e na `irrigaton-mqtt`, onde só existe o broker. Ela não alcança o simulador.
@@ -35,14 +35,17 @@ Redes Docker: `irrigaton-iot` (simulador e broker), `irrigaton-mqtt` (broker e A
 
 ## Como rodar
 
-Requisito: Docker. Para rodar fora do Docker, também o .NET SDK 10.
+Requisito: Docker. Para rodar fora do Docker, também o .NET SDK 10 e, para o painel, o Node.js.
 
 ```powershell
 copy .env.example .env      # depois troque as senhas no .env
 docker compose up -d --build
 ```
 
-Isso sobe as duas stacks. Ao iniciar, a API cria ou atualiza as tabelas do banco. A API fica em `http://localhost:5080`.
+Isso sobe as duas stacks. Ao iniciar, a API cria ou atualiza as tabelas do banco.
+
+- Painel: `http://localhost:8080`
+- API: `http://localhost:5080`
 
 Para ver as mensagens passando:
 
@@ -86,6 +89,28 @@ dotnet tool restore
 dotnet ef migrations add NomeDaMudanca --project IrrigaTon.Api --output-dir Dados/Migracoes
 ```
 
+### Painel
+
+O painel é um app Angular servido pelo nginx, que também repassa `/api` para a API. Ele mostra:
+
+- o vaso em corte, com a terra molhada na altura da umidade atual e as gotas caindo enquanto a bomba está ligada;
+- a umidade dos últimos 30 minutos, com as faixas em que a bomba ficou ligada e os limites da regra (passe o mouse para ver cada leitura, ou abra a tabela);
+- um controle para ligar e desligar a bomba na mão;
+- os comandos enviados, do pedido até a confirmação do aparelho;
+- as decisões da regra, com o motivo de cada uma.
+
+Tudo chega em tempo real por Server-Sent Events (`GET /api/eventos`): a API publica cada leitura, mudança de status, decisão, comando e previsão assim que grava no banco. Se a conexão cair, o navegador reconecta sozinho e o painel recarrega o estado antes de voltar a ouvir, para não perder nada do intervalo.
+
+Para mexer no painel fora do Docker (precisa do Node.js 22, 24 ou 26), com a API rodando em `localhost:5080`:
+
+```powershell
+cd frontend
+npm install
+npm start
+```
+
+Ele abre em `http://localhost:4200` e repassa `/api` para a API pelo [proxy.conf.json](frontend/proxy.conf.json).
+
 ### API
 
 | Endpoint | O que devolve |
@@ -97,6 +122,8 @@ dotnet ef migrations add NomeDaMudanca --project IrrigaTon.Api --output-dir Dado
 | `GET /api/dispositivos/{id}/comandos` | Comandos da bomba, mais recentes primeiro, com estado e tentativas. Aceita `?limite=50` |
 | `POST /api/dispositivos/{id}/comandos` | Comando manual. Responde `202` na hora; o envio e a confirmação acontecem depois |
 | `GET /api/comandos/{comandoId}` | Um comando, para acompanhar até a confirmação |
+| `GET /api/configuracao` | Os limites da regra em uso e a duração máxima de um comando, para o painel desenhar as marcas |
+| `GET /api/eventos` | Fluxo de Server-Sent Events: `leitura`, `dispositivo`, `decisao`, `comando` e `previsao` |
 
 Para ligar a bomba na mão:
 
@@ -170,6 +197,13 @@ dotnet test
 ```
 
 Cobrem cada caminho da regra, a leitura da resposta do Open-Meteo (horas sem dado, erros), o cache da previsão, os estados de um comando e o recebimento das confirmações. Usam um relógio falso e, onde precisam de banco, o provedor em memória do EF.
+
+No painel, os testes cobrem como cada evento novo entra na lista que já está na tela (ordem, repetidos, leituras inválidas e a janela de 30 minutos):
+
+```powershell
+cd frontend
+npx ng test --watch=false
+```
 
 ### Opções do simulador
 

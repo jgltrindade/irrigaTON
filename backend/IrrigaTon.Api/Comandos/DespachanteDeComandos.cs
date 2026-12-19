@@ -1,4 +1,5 @@
 using IrrigaTon.Api.Dados;
+using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Mqtt;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,7 @@ public class DespachanteDeComandos(
     IPublicadorMqtt mqtt,
     IOptionsMonitor<OpcoesDeComando> opcoes,
     TimeProvider relogio,
+    CanalDeEventos eventos,
     ILogger<DespachanteDeComandos> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -53,9 +55,10 @@ public class DespachanteDeComandos(
             {
                 case ProximoPasso.Desistir:
                     comando.Desistir();
-                    if (await SalvarAsync(db, ct))
-                        log.LogWarning("{Id}: comando {ComandoId} sem resposta, {Erro}",
-                            comando.DispositivoId, comando.Id, comando.Erro);
+                    if (!await SalvarAsync(db, ct)) break;
+                    eventos.Publicar(TipoDeEvento.Comando, comando);
+                    log.LogWarning("{Id}: comando {ComandoId} sem resposta, {Erro}",
+                        comando.DispositivoId, comando.Id, comando.Erro);
                     break;
 
                 // Sem broker, espera: o comando expira sozinho se a queda demorar
@@ -64,6 +67,7 @@ public class DespachanteDeComandos(
                     // o "Enviado" atrasado apagaria o "Confirmado".
                     comando.MarcarEnviado(agora);
                     if (!await SalvarAsync(db, ct)) break;
+                    eventos.Publicar(TipoDeEvento.Comando, comando);
 
                     try
                     {

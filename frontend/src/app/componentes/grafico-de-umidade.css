@@ -1,0 +1,133 @@
+:host {
+  display: block;
+}
+
+.area {
+  position: relative;
+}
+
+svg {
+  display: block;
+  touch-action: pan-y;
+}
+
+.grade {
+  stroke: var(--linha);
+  stroke-width: 1;
+}
+
+.eixo {
+  font-size: 12px;
+  fill: var(--tinta-suave);
+}
+
+.rega {
+  fill: var(--agua-clara);
+}
+
+.limite {
+  stroke: var(--tinta-suave);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+}
+
+.rotulo-limite {
+  font-size: 12px;
+  fill: var(--tinta-suave);
+}
+
+.linha {
+  fill: none;
+  stroke: var(--agua);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ponto-atual,
+.ponto {
+  fill: var(--agua);
+  stroke: var(--painel);
+  stroke-width: 2;
+}
+
+.rotulo-atual {
+  font-size: 13px;
+  font-weight: 650;
+  fill: var(--tinta);
+}
+
+.mira {
+  stroke: var(--tinta-suave);
+  stroke-width: 1;
+}
+
+.dica {
+  position: absolute;
+  transform: translate(14px, -50%);
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--tinta);
+  color: var(--pedra);
+  border-radius: var(--raio);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dica.a-esquerda {
+  transform: translate(calc(-100% - 14px), -50%);
+}
+
+.chave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--tinta-suave);
+}
+
+.amostra-linha {
+  width: 18px;
+  height: 2px;
+  background: var(--agua);
+}
+
+.amostra-rega {
+  width: 14px;
+  height: 14px;
+  margin-left: 0.75rem;
+  background: var(--agua-clara);
+  border-radius: 2px;
+}
+
+details {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--tinta-suave);
+}
+
+table {
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 34rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.3rem 1rem 0.3rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+th {
+  font-weight: 600;
+}

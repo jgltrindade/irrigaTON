@@ -1,0 +1,116 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.medidor {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(150px, 44%) 1fr;
+  align-items: end;
+  gap: 1rem 1.5rem;
+}
+
+svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.terra-seca {
+  fill: var(--terra-seca);
+}
+
+.terra-molhada {
+  fill: var(--terra-molhada);
+}
+
+.frente {
+  fill: var(--agua);
+}
+
+.umida {
+  transition: transform 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.grao {
+  fill: var(--tinta);
+  opacity: 0.18;
+}
+
+.vaso {
+  fill: none;
+  stroke: var(--tinta);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.borda {
+  fill: var(--painel);
+  stroke: var(--tinta);
+  stroke-width: 3;
+}
+
+.marca {
+  stroke: var(--painel);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.9;
+}
+
+.marca-fora {
+  stroke: var(--tinta-suave);
+  stroke-width: 1.5;
+}
+
+.rotulo {
+  font-size: 13px;
+  fill: var(--tinta-suave);
+}
+
+.bico {
+  fill: var(--tinta-suave);
+}
+
+.gota {
+  fill: var(--agua);
+  animation: cair 0.85s ease-in infinite;
+}
+
+@keyframes cair {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+
+figcaption {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding-bottom: 0.5rem;
+}
+
+.valor {
+  /* Cresce com a coluna, para "100%" nunca ser cortado */
+  font-size: clamp(2.5rem, 12.5cqi, 5.5rem);
+  font-weight: 700;
+  font-stretch: 125%;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+
+.legenda {
+  color: var(--tinta-suave);
+  margin-bottom: 0.5rem;
+}
+
+@container (max-width: 340px) {
+  .medidor {
+    grid-template-columns: 1fr;
+  }
+}

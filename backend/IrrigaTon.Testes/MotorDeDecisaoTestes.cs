@@ -37,6 +37,14 @@ public class MotorDeDecisaoTestes
     }
 
     [Fact]
+    public void Descricao_usa_virgula_decimal_como_o_painel()
+    {
+        var v = Decidir(Leitura(28.4), new PrevisaoDoTempo(Agora, 6, 2.5, 80));
+
+        Assert.Equal("umidade de 28,4%, mas a previsão é de 2,5 mm de chuva nas próximas 6 h, com 80% de chance", v.Descricao);
+    }
+
+    [Fact]
     public void Solo_seco_com_chuva_prevista_adia()
     {
         var v = Decidir(Leitura(25), ComChuva);

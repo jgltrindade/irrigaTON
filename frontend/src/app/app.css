@@ -1,0 +1,135 @@
+:host {
+  display: block;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 3rem;
+}
+
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.25rem;
+  padding-bottom: 1.25rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.01em;
+}
+
+.vaso {
+  color: var(--tinta-suave);
+  font-weight: 550;
+}
+
+.vaso select {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--painel);
+}
+
+.conexao {
+  margin-left: auto;
+}
+
+.faixa-erro {
+  padding: 0.75rem 1rem;
+  border-radius: var(--raio);
+  background: var(--critico-fundo);
+  color: var(--critico);
+  margin-bottom: 1rem;
+}
+
+/* Duas colunas: o vaso e o controle à esquerda, o que aconteceu à direita */
+.painel {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) 1fr;
+  grid-template-areas:
+    'vaso historico'
+    'controle comandos'
+    'controle decisoes';
+  gap: 1rem;
+  align-items: start;
+}
+
+.vaso-agora { grid-area: vaso; }
+.historico { grid-area: historico; }
+/* O controle acompanha a rolagem enquanto se lê o histórico ao lado */
+.controle { grid-area: controle; position: sticky; top: 1rem; }
+.comandos { grid-area: comandos; }
+.decisoes { grid-area: decisoes; }
+
+section {
+  background: var(--painel);
+  border-radius: var(--raio);
+  padding: var(--espaco);
+  min-width: 0;
+}
+
+section > h2 {
+  margin-bottom: 1rem;
+}
+
+/* O vaso fica direto na pedra, sem caixa: é a peça principal */
+.vaso-agora {
+  background: transparent;
+  padding: 0.5rem 0 0;
+}
+
+.fatos {
+  margin: 1.5rem 0 0;
+  display: grid;
+  gap: 1rem;
+  border-top: 2px solid var(--tinta);
+  padding-top: 1rem;
+}
+
+.fatos dt {
+  font-size: 0.875rem;
+  color: var(--tinta-suave);
+}
+
+.fatos dd {
+  margin: 0.15rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+}
+
+.fatos small {
+  color: var(--tinta-suave);
+  font-size: 0.8125rem;
+}
+
+.numero {
+  font-size: 1.375rem;
+  font-weight: 650;
+  font-stretch: var(--largo);
+}
+
+.vazio {
+  padding: 4rem 0;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 60ch;
+}
+
+.vazio p {
+  color: var(--tinta-suave);
+}
+
+@media (max-width: 900px) {
+  .controle {
+    position: static;
+  }
+
+  .painel {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'vaso' 'historico' 'controle' 'comandos' 'decisoes';
+  }
+}

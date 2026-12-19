@@ -77,5 +77,8 @@ public static class MotorDeDecisao
     private static Veredito Sim(MotivoDaDecisao motivo, string descricao, RegrasDeIrrigacao regras) =>
         new(true, motivo, descricao, regras.DuracaoDaRegaSegundos);
 
-    private static string Numero(double valor) => valor.ToString("0.#", CultureInfo.InvariantCulture);
+    // Vírgula decimal, como o painel mostra; fixo aqui para não depender da cultura do servidor
+    private static readonly NumberFormatInfo Virgula = new() { NumberDecimalSeparator = "," };
+
+    private static string Numero(double valor) => valor.ToString("0.#", Virgula);
 }

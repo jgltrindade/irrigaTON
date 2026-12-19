@@ -1,4 +1,4 @@
-# Lado do servidor: a API e o banco.
+# Lado do servidor: a API, o banco e o painel.
 # A API fala com o aparelho só pelo broker, que vem da stack iot (rede irrigaton-mqtt).
 name: irrigaton-backend
 
@@ -36,6 +36,15 @@ services:
       Mqtt__Host: ${MQTT_HOST:-mosquitto}
       AplicarMigracoes: "true"
     networks: [backend, broker]
+
+  # Painel em Angular servido pelo nginx, que repassa /api para a API.
+  painel:
+    build: ../frontend
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:${PAINEL_PORTA:-8080}:80"
+    networks: [backend]
 
 networks:
   backend:
