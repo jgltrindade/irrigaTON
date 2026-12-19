@@ -1,0 +1,207 @@
+@let regras = store.regras();
+
+@if (store.irrigadores().length === 0) {
+  @if (store.carregado()) {
+    <main class="vazio">
+      <h1>Nenhum irrigador na fazenda ainda</h1>
+      <p>
+        Suba o simulador com <code>docker compose up -d</code> na pasta <code>iot</code>: cada aparelho que se
+        conecta ao broker entra sozinho no cadastro. Ou cadastre um irrigador em <a routerLink="/aparelhos">Aparelhos</a>.
+      </p>
+    </main>
+  } @else {
+    <main class="vazio"><p>Carregando a fazenda.</p></main>
+  }
+} @else {
+  <main class="fazenda">
+    <!-- Título, setores como abas, e parar tudo de uma vez -->
+    <div class="cabeca">
+      <h1>Fazenda</h1>
+      <div class="abas" role="group" aria-label="Setor">
+        <button type="button" [class.ativo]="aba() === 'todos'" [attr.aria-pressed]="aba() === 'todos'" (click)="aba.set('todos')">Todos</button>
+        @for (a of abas(); track a.id) {
+          <button type="button" [class.ativo]="aba() === a.id" [attr.aria-pressed]="aba() === a.id" (click)="aba.set(a.id)">{{ a.nome }}</button>
+        }
+      </div>
+      @if (store.regando().length) {
+        <button type="button" class="parar-todos" (click)="store.pararTodos()" [disabled]="ocupadoParandoTodos()">
+          Parar todos
+        </button>
+      }
+    </div>
+    @if (store.falhas()['todos']; as f) { <p class="falha" role="alert">{{ f }}</p> }
+    @else if (store.retorno()?.alvo === 'todos') { <p class="retorno" role="status">{{ store.retorno()!.texto }}</p> }
+
+    <!-- O resumo: cada pílula com número leva aos irrigadores que ela conta -->
+    <div class="resumo" role="group" aria-label="Resumo da fazenda">
+      <button type="button" class="pilula" [class.ativo]="filtro() === 'regando'" [attr.aria-pressed]="filtro() === 'regando'"
+              (click)="alternar('regando')" [disabled]="!contagem().regando && filtro() !== 'regando'">
+        <span class="bola agua" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg></span>
+        <span class="texto">
+          <strong>{{ contagem().regando ? contagem().regando + ' regando agora' : 'Nenhum regando agora' }}</strong>
+          <span>de {{ plural(contagem().todos, 'irrigador', 'irrigadores') }}</span>
+        </span>
+      </button>
+
+      <button type="button" class="pilula" [class.ativo]="filtro() === 'pendentes'" [attr.aria-pressed]="filtro() === 'pendentes'"
+              (click)="alternar('pendentes')" [disabled]="!contagem().pendentes && filtro() !== 'pendentes'">
+        @if (contagem().pendentes) {
+          <span class="bola atencao" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19Z" /></svg></span>
+          <span class="texto">
+            <strong>{{ contagem().pendentes }} {{ contagem().pendentes === 1 ? 'precisa' : 'precisam' }} de você</strong>
+            <span>{{ store.pendencias()[0]?.texto }}</span>
+          </span>
+        } @else {
+          <span class="bola bom" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>
+          <span class="texto"><strong>Tudo em ordem</strong><span>Nada precisa de você</span></span>
+        }
+      </button>
+
+      @if (contagem().offline || filtro() === 'offline') {
+        <button type="button" class="pilula" [class.ativo]="filtro() === 'offline'" [attr.aria-pressed]="filtro() === 'offline'"
+                (click)="alternar('offline')">
+          <span class="bola critico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></span>
+          <span class="texto"><strong>{{ contagem().offline }} offline</strong><span>Sem contato com o broker</span></span>
+        </button>
+      }
+
+      <div class="pilula info">
+        <span class="bola neutra" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 17a4.5 4.5 0 0 1 .6-9A6 6 0 0 1 19 9.5a3.8 3.8 0 0 1-.5 7.5Z" />
+            @if (chuva().chove) { <path d="m9 20-.8 2M13 20l-.8 2M17 20l-.8 2" /> }
+          </svg>
+        </span>
+        <span class="texto"><strong>{{ chuva().titulo }}</strong><span>{{ chuva().detalhe }}</span></span>
+      </div>
+    </div>
+
+    <section class="cartao dia" aria-label="Próximas horas">
+      <app-regua-do-dia [agora]="agora()" [previsao]="store.previsao()" [agendadas]="naRegua()" />
+    </section>
+
+    <div class="corpo">
+      <div class="setores">
+        @for (g of grupos(); track g.id) {
+          <section class="setor" [attr.aria-labelledby]="'setor-' + g.id">
+            <header>
+              <h2 [id]="'setor-' + g.id">{{ g.nome }}</h2>
+              <span class="conta">{{ plural(g.total, 'irrigador', 'irrigadores') }}</span>
+              @if (g.id !== null && g.total) {
+                <app-botoes-de-rega class="do-setor" [setorId]="g.id" [nome]="'o setor ' + g.nome" />
+              }
+            </header>
+
+            @if (g.irrigadores.length) {
+              <ul class="blocos">
+                @for (i of g.irrigadores; track i.id) {
+                  <li>
+                    <app-cartao-de-irrigador
+                      [irrigador]="i"
+                      [sensoresDoIrrigador]="store.sensoresPorIrrigador().get(i.id) ?? []"
+                      [agora]="agora()"
+                      [validadeMs]="store.validadeMs()"
+                      [minima]="regras?.umidadeMinima ?? 30"
+                      [critica]="regras?.umidadeCritica ?? 15"
+                      [pendencia]="pendenciaPorIrrigador().get(i.id) ?? null" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="suave">Nenhum irrigador neste setor. Mova um para cá em <a routerLink="/aparelhos">Aparelhos</a>.</p>
+            }
+          </section>
+        } @empty {
+          <div class="sem-resultado">
+            <p>Nenhum irrigador aparece com esse filtro.</p>
+            <button type="button" class="botao" (click)="filtro.set('todos'); aba.set('todos')">Mostrar todos</button>
+          </div>
+        }
+      </div>
+
+      <aside>
+        <!-- O que o sistema não resolve sozinho -->
+        <section class="cartao pendencias" aria-labelledby="titulo-pendencias">
+          @if (store.pendencias().length) {
+            <h2 id="titulo-pendencias">Precisa de você <span class="conta laranja">{{ store.pendencias().length }}</span></h2>
+            <ul>
+              @for (p of store.pendencias(); track p.chave) {
+                <li [class]="'tom-' + p.tom">
+                  <span class="bola" [class.atencao]="p.tom === 'atencao'" [class.critico]="p.tom === 'critico'" aria-hidden="true">
+                    <app-icone-de-estado [tom]="p.tom" />
+                  </span>
+                  <div class="texto">
+                    <strong>{{ p.texto }}</strong>
+                    <span>{{ p.detalhe }}</span>
+                  </div>
+                  <div class="resolver">
+                    @switch (p.acao.tipo) {
+                      @case ('regar') {
+                        <app-botoes-de-rega [irrigadorId]="p.irrigadorId" [nome]="nome(p.irrigadorId!)" />
+                      }
+                      @case ('repetir') {
+                        @let c = $any(p.acao).comando;
+                        <button type="button" class="botao" (click)="store.repetir(c)"
+                                [disabled]="store.enviando().has('irrigador:' + c.irrigadorId)">Pedir de novo</button>
+                      }
+                      @case ('abrir') {
+                        <a class="botao" [routerLink]="['/irrigadores', p.irrigadorId]">Ver irrigador</a>
+                      }
+                      @default {
+                        <a class="botao" routerLink="/aparelhos">Resolver em Aparelhos</a>
+                      }
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <h2 id="titulo-pendencias" class="tudo-certo">
+              <span class="bola bom" aria-hidden="true"><app-icone-de-estado tom="bom" /></span> Nada precisa de você agora
+            </h2>
+            <p class="suave">A regra e os agendamentos estão cuidando da fazenda. Problemas e falhas aparecem aqui.</p>
+          }
+        </section>
+
+        <section class="cartao" aria-labelledby="titulo-proximas">
+          <h2 id="titulo-proximas">Próximas regas</h2>
+          <ol class="proximas">
+            @for (a of proximas(); track a.id) {
+              <li>
+                <span class="bola agua" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                </span>
+                <span class="texto">
+                  <strong>{{ a.quando }} <span class="falta">{{ a.falta }}</span></strong>
+                  <span>{{ a.nome }}: {{ a.alvos }}, {{ a.duracaoSegundos }} s</span>
+                </span>
+              </li>
+            } @empty {
+              <li class="suave">Nenhum agendamento ativo.</li>
+            }
+          </ol>
+          <a class="botao" routerLink="/agendamentos">Ver e criar agendamentos</a>
+        </section>
+
+        <section class="cartao" aria-labelledby="titulo-recentes">
+          <h2 id="titulo-recentes">Comandos recentes</h2>
+          <ol class="recentes">
+            @for (c of recentes(); track c.id) {
+              <li>
+                <time [attr.datetime]="c.criadoEm" [title]="hora(c.criadoEm)">{{ horaCurta(c.criadoEm) }}</time>
+                <span class="texto">
+                  <a [routerLink]="['/irrigadores', c.irrigadorId]">{{ nome(c.irrigadorId) }}</a>
+                  <span>{{ pedido(c) }}</span>
+                </span>
+                <span [class]="'estado estado-' + estado(c).tom">
+                  <app-icone-de-estado [tom]="estado(c).tom" /> {{ estado(c).texto }}
+                </span>
+              </li>
+            } @empty {
+              <li class="suave">Nenhum comando ainda.</li>
+            }
+          </ol>
+        </section>
+      </aside>
+    </div>
+  </main>
+}

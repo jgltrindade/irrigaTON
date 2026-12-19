@@ -35,6 +35,8 @@ services:
       ConnectionStrings__MySql: "Server=mysql;Port=3306;Database=irrigaton;Uid=irrigaton;Pwd=${MYSQL_PASSWORD:?copie .env.example para .env}"
       Mqtt__Host: ${MQTT_HOST:-mosquitto}
       AplicarMigracoes: "true"
+      # Com o banco vazio, cadastra uma fazenda de exemplo que combina com o simulador no padrão
+      Demonstracao__Semear: ${DEMONSTRACAO:-true}
     networks: [backend, broker]
 
   # Painel em Angular servido pelo nginx, que repassa /api para a API.

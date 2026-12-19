@@ -17,7 +17,10 @@ export type Tom = 'bom' | 'atencao' | 'critico' | 'neutro' | 'andamento';
       }
     </svg>
   `,
-  styles: `:host { display: contents; }`,
+  styles: `
+    :host { display: contents; }
+    svg { width: 1em; height: 1em; flex: none; vertical-align: -0.125em; }
+  `,
 })
 export class IconeDeEstado {
   readonly tom = input.required<Tom>();

@@ -1,10 +1,40 @@
+// Datas sempre no fuso da fazenda (o mesmo que os agendamentos usam), não no do navegador.
+
 const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const horaCurta = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+let fuso = 'America/Sao_Paulo';
+let hora = criar({ hour: '2-digit', minute: '2-digit', second: '2-digit' });
+let horaCurta = criar({ hour: '2-digit', minute: '2-digit' });
+let diaEHora = criar({ weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+let soDia = criar({ year: 'numeric', month: '2-digit', day: '2-digit' });
+
+function criar(opcoes: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat('pt-BR', { ...opcoes, timeZone: fuso });
+}
+
+/** Chamado quando a configuração da API chega. */
+export function definirFuso(novo: string) {
+  if (novo === fuso) return;
+  fuso = novo;
+  hora = criar({ hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  horaCurta = criar({ hour: '2-digit', minute: '2-digit' });
+  diaEHora = criar({ weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  soDia = criar({ year: 'numeric', month: '2-digit', day: '2-digit' });
+}
 
 export const formatarNumero = (valor: number) => numero.format(valor);
 export const formatarHora = (data: string | number) => hora.format(new Date(data));
 export const formatarHoraCurta = (data: string | number) => horaCurta.format(new Date(data));
+
+/** "hoje às 18:00", "amanhã às 06:00" ou "sáb., 20/12, 06:00". */
+export function formatarQuando(data: string | number, agora: number): string {
+  const d = new Date(data);
+  const dia = soDia.format(d);
+  if (dia === soDia.format(agora)) return `hoje às ${horaCurta.format(d)}`;
+  if (dia === soDia.format(agora + 86_400_000)) return `amanhã às ${horaCurta.format(d)}`;
+  if (dia === soDia.format(agora - 86_400_000)) return `ontem às ${horaCurta.format(d)}`;
+  return diaEHora.format(d);
+}
 
 /** "agora", "há 12 s", "há 3 min", "há 2 h". */
 export function haQuantoTempo(data: string | null, agora: number): string {
@@ -17,9 +47,22 @@ export function haQuantoTempo(data: string | null, agora: number): string {
   return `há ${Math.floor(minutos / 60)} h`;
 }
 
+/** "em 40 s", "em 12 min", "em 3 h". */
+export function daquiAQuanto(data: string, agora: number): string {
+  const segundos = Math.round((new Date(data).getTime() - agora) / 1000);
+  if (segundos <= 1) return 'agora';
+  if (segundos < 60) return `em ${segundos} s`;
+  const minutos = Math.round(segundos / 60);
+  if (minutos < 60) return `em ${minutos} min`;
+  return `em ${Math.floor(minutos / 60)} h`;
+}
+
 /** Quanto o aparelho demorou para confirmar, em ms ou s. */
 export function tempoDeResposta(enviadoEm: string | null, respondidoEm: string | null): string | null {
   if (!enviadoEm || !respondidoEm) return null;
   const ms = new Date(respondidoEm).getTime() - new Date(enviadoEm).getTime();
   return ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${formatarNumero(ms / 1000)} s`;
 }
+
+/** "1 sensor", "3 sensores". */
+export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;

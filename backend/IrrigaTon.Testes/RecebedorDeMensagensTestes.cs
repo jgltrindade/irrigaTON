@@ -15,17 +15,20 @@ public class RecebedorDeMensagensTestes : IDisposable
     private readonly RecebedorDeMensagens recebedor;
     private readonly Comando comando;
 
+    private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
+
     public RecebedorDeMensagensTestes()
     {
         db = new IrrigaTonDbContext(new DbContextOptionsBuilder<IrrigaTonDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         recebedor = new RecebedorDeMensagens(db, eventos, relogio, NullLogger<RecebedorDeMensagens>.Instance);
 
-        var agora = relogio.GetUtcNow().UtcDateTime;
-        comando = Comando.Novo("vaso-01", AcaoDaBomba.Ligar, 10, OrigemDoComando.Regra, agora);
-        comando.MarcarEnviado(agora);
-        db.Dispositivos.Add(new Dispositivo { Id = "vaso-01", Online = true, CriadoEm = agora });
-        db.Dispositivos.Add(new Dispositivo { Id = "vaso-02", Online = true, CriadoEm = agora });
+        comando = Comando.Novo("irrigador-01", AcaoDaBomba.Ligar, 10, OrigemDoComando.Regra, Agora);
+        comando.MarcarEnviado(Agora);
+        db.Irrigadores.Add(new Irrigador { Id = "irrigador-01", Online = true, CriadoEm = Agora });
+        db.Irrigadores.Add(new Irrigador { Id = "irrigador-02", Online = true, CriadoEm = Agora });
+        db.Sensores.Add(new Sensor { Id = "sensor-01", Online = true, IrrigadorId = "irrigador-01", CriadoEm = Agora });
+        db.Sensores.Add(new Sensor { Id = "sensor-velho", CriadoEm = Agora, RemovidoEm = Agora });
         db.Comandos.Add(comando);
         db.SaveChanges();
         db.ChangeTracker.Clear();
@@ -33,27 +36,125 @@ public class RecebedorDeMensagensTestes : IDisposable
 
     public void Dispose() => db.Dispose();
 
-    private Task Responder(string id, string json) =>
-        recebedor.ReceberAsync($"irrigacao/{id}/comando/ack", json, CancellationToken.None);
+    private Task Receber(string topico, string json) => recebedor.ReceberAsync(topico, json, CancellationToken.None);
+
+    private Task Responder(string id, string json) => Receber($"irrigacao/irrigadores/{id}/comando/ack", json);
+
+    private Task Telemetria(string id, double umidade, DateTime medidaEm) => Receber(
+        $"irrigacao/sensores/{id}/telemetria",
+        $$"""{"messageId":"{{Guid.NewGuid()}}","deviceId":"{{id}}","timestamp":"{{medidaEm:O}}","umidadeSolo":{{umidade.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"temperatura":25}""");
 
     private Comando Recarregar() => db.Comandos.AsNoTracking().Single(c => c.Id == comando.Id);
 
+    private Sensor Sensor(string id) => db.Sensores.AsNoTracking().Single(s => s.Id == id);
+
+    // ---- Sensores
+
     [Fact]
-    public async Task Confirmacao_do_aparelho_marca_o_comando_como_confirmado()
+    public async Task Telemetria_guarda_a_leitura_e_a_ultima_umidade_do_sensor()
     {
-        relogio.Advance(TimeSpan.FromSeconds(1));
+        await Telemetria("sensor-01", 33.5, Agora);
 
-        await Responder("vaso-01", $$"""{"comandoId":"{{comando.Id}}","sucesso":true,"erro":null}""");
-
-        var salvo = Recarregar();
-        Assert.Equal(EstadoDoComando.Confirmado, salvo.Estado);
-        Assert.Equal(relogio.GetUtcNow().UtcDateTime, salvo.RespondidoEm);
+        Assert.Single(db.Leituras.AsNoTracking(), l => l.SensorId == "sensor-01" && l.UmidadeSolo == 33.5);
+        var sensor = Sensor("sensor-01");
+        Assert.Equal(33.5, sensor.UltimaUmidade);
+        Assert.Equal(Agora, sensor.UltimaLeituraEm);
     }
 
     [Fact]
-    public async Task Recusa_do_aparelho_guarda_o_erro()
+    public async Task Leitura_atrasada_nao_volta_a_ultima_umidade_para_tras()
     {
-        await Responder("vaso-01", $$"""{"comandoId":"{{comando.Id}}","sucesso":false,"erro":"acao deve ser LIGAR ou DESLIGAR"}""");
+        await Telemetria("sensor-01", 40, Agora);
+        await Telemetria("sensor-01", 20, Agora.AddMinutes(-3)); // guardada durante uma queda
+
+        Assert.Equal(2, db.Leituras.Count());
+        Assert.Equal(40, Sensor("sensor-01").UltimaUmidade);
+    }
+
+    [Fact]
+    public async Task Leitura_absurda_e_gravada_mas_nao_vira_a_ultima_umidade()
+    {
+        await Telemetria("sensor-01", 999, Agora);
+
+        Assert.NotNull(db.Leituras.AsNoTracking().Single().MotivoInvalida);
+        Assert.Null(Sensor("sensor-01").UltimaUmidade);
+    }
+
+    [Fact]
+    public async Task Aparelho_desconhecido_e_cadastrado_sozinho_sem_setor()
+    {
+        await Receber("irrigacao/sensores/sensor-novo/status", "online");
+
+        var novo = Sensor("sensor-novo");
+        Assert.True(novo.Online);
+        Assert.Null(novo.SetorId);
+        Assert.Null(novo.IrrigadorId);
+    }
+
+    [Fact]
+    public async Task Aparelho_removido_e_ignorado()
+    {
+        await Telemetria("sensor-velho", 30, Agora);
+
+        Assert.Empty(db.Leituras);
+        Assert.NotNull(Sensor("sensor-velho").RemovidoEm); // continua removido: só volta se cadastrado de novo
+    }
+
+    [Fact]
+    public async Task Irrigador_mandando_telemetria_de_sensor_e_ignorado()
+    {
+        await Telemetria("irrigador-01", 30, Agora);
+
+        Assert.Empty(db.Leituras);
+        Assert.Equal(TipoDeAparelho.Irrigador, db.Aparelhos.AsNoTracking().Single(a => a.Id == "irrigador-01").Tipo);
+    }
+
+    // ---- Estado dos irrigadores
+
+    [Fact]
+    public async Task Estado_informado_pelo_irrigador_e_guardado()
+    {
+        var desligaEm = Agora.AddSeconds(30);
+
+        await Receber("irrigacao/irrigadores/irrigador-01/estado",
+            $$"""{"ligado":true,"desligaEm":"{{desligaEm:O}}","timestamp":"{{Agora:O}}"}""");
+
+        var irrigador = db.Irrigadores.AsNoTracking().Single(i => i.Id == "irrigador-01");
+        Assert.True(irrigador.Ligado);
+        Assert.Equal(desligaEm, irrigador.DesligaEm);
+        Assert.True(irrigador.LigadoEm(Agora));
+        Assert.False(irrigador.LigadoEm(desligaEm)); // se o aviso de desligar se perder, o prazo vale
+    }
+
+    [Fact]
+    public async Task Estado_mais_antigo_que_o_guardado_e_ignorado()
+    {
+        await Receber("irrigacao/irrigadores/irrigador-01/estado", $$"""{"ligado":false,"timestamp":"{{Agora:O}}"}""");
+        // Retido no broker: chega de novo ao reconectar, depois do aviso mais novo
+        await Receber("irrigacao/irrigadores/irrigador-01/estado",
+            $$"""{"ligado":true,"timestamp":"{{Agora.AddMinutes(-1):O}}"}""");
+
+        Assert.False(db.Irrigadores.AsNoTracking().Single(i => i.Id == "irrigador-01").Ligado);
+    }
+
+    // ---- Confirmação de comandos
+
+    [Fact]
+    public async Task Confirmacao_do_irrigador_marca_o_comando_como_confirmado()
+    {
+        relogio.Advance(TimeSpan.FromSeconds(1));
+
+        await Responder("irrigador-01", $$"""{"comandoId":"{{comando.Id}}","sucesso":true,"erro":null}""");
+
+        var salvo = Recarregar();
+        Assert.Equal(EstadoDoComando.Confirmado, salvo.Estado);
+        Assert.Equal(Agora, salvo.RespondidoEm);
+    }
+
+    [Fact]
+    public async Task Recusa_do_irrigador_guarda_o_erro()
+    {
+        await Responder("irrigador-01", $$"""{"comandoId":"{{comando.Id}}","sucesso":false,"erro":"acao deve ser LIGAR ou DESLIGAR"}""");
 
         var salvo = Recarregar();
         Assert.Equal(EstadoDoComando.Recusado, salvo.Estado);
@@ -61,9 +162,9 @@ public class RecebedorDeMensagensTestes : IDisposable
     }
 
     [Fact]
-    public async Task Outro_aparelho_nao_confirma_comando_alheio()
+    public async Task Outro_irrigador_nao_confirma_comando_alheio()
     {
-        await Responder("vaso-02", $$"""{"comandoId":"{{comando.Id}}","sucesso":true,"erro":null}""");
+        await Responder("irrigador-02", $$"""{"comandoId":"{{comando.Id}}","sucesso":true,"erro":null}""");
 
         Assert.Equal(EstadoDoComando.Enviado, Recarregar().Estado);
     }
@@ -75,7 +176,7 @@ public class RecebedorDeMensagensTestes : IDisposable
         await using var painel = eventos.AssinarAsync(cancelar.Token).GetAsyncEnumerator(cancelar.Token);
         var proximo = painel.MoveNextAsync();
 
-        await Responder("vaso-01", $$"""{"comandoId":"{{comando.Id}}","sucesso":true,"erro":null}""");
+        await Responder("irrigador-01", $$"""{"comandoId":"{{comando.Id}}","sucesso":true,"erro":null}""");
 
         Assert.True(await proximo);
         Assert.Equal(TipoDeEvento.Comando, painel.Current.EventType);
@@ -89,7 +190,7 @@ public class RecebedorDeMensagensTestes : IDisposable
     [InlineData("isto não é json")]
     public async Task Resposta_invalida_e_ignorada_sem_erro(string json)
     {
-        await Responder("vaso-01", json);
+        await Responder("irrigador-01", json);
 
         Assert.Equal(EstadoDoComando.Enviado, Recarregar().Estado);
     }

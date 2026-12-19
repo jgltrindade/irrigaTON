@@ -1,4 +1,4 @@
-# Lado do aparelho: o broker MQTT e o vaso simulado.
+# Lado dos aparelhos: o broker MQTT e a fazenda simulada (irrigadores e sensores).
 # O simulador só enxerga o broker; não tem rota para a API nem para o banco.
 name: irrigaton-iot
 
@@ -20,7 +20,7 @@ services:
     depends_on: [mosquitto]
     # Ctrl+C no simulador: ele avisa "offline" antes de sair
     stop_signal: SIGINT
-    command: ["--host", "mosquitto", "--id", "${SIMULADOR_ID:-vaso-01}", "--umidade", "${SIMULADOR_UMIDADE:-45}", "--intervalo", "${SIMULADOR_INTERVALO:-5}", "--falhas", "${SIMULADOR_FALHAS:-0.1}"]
+    command: ["--host", "mosquitto", "--irrigadores", "${SIMULADOR_IRRIGADORES:-4}", "--sensores", "${SIMULADOR_SENSORES:-2}", "--umidade", "${SIMULADOR_UMIDADE:-45}", "--intervalo", "${SIMULADOR_INTERVALO:-5}", "--falhas", "${SIMULADOR_FALHAS:-0.05}"]
     networks: [iot]
 
 networks:

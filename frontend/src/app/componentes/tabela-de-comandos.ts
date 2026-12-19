@@ -11,7 +11,7 @@ const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
   SemResposta: { texto: 'Sem resposta', tom: 'atencao' },
 };
 
-/** Cada comando enviado à bomba, com o caminho até a confirmação do aparelho. */
+/** Cada comando enviado ao irrigador, com o caminho até a confirmação do aparelho. */
 @Component({
   selector: 'app-tabela-de-comandos',
   imports: [IconeDeEstado],
@@ -31,7 +31,7 @@ const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
             <tr>
               <td>{{ hora(c.criadoEm) }}</td>
               <td>{{ c.acao === 'Ligar' ? 'Ligar por ' + c.duracaoSegundos + ' s' : 'Desligar' }}</td>
-              <td>{{ c.origem === 'Regra' ? 'A regra' : 'Você' }}</td>
+              <td>{{ ORIGENS[c.origem] }}</td>
               <td>
                 <span [class]="'estado estado-' + estado(c).tom">
                   <app-icone-de-estado [tom]="estado(c).tom" />
@@ -41,7 +41,7 @@ const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="4" class="vazio">Nenhum comando ainda. Quando a regra decidir regar, ou você ligar a bomba, ele aparece aqui.</td></tr>
+            <tr><td colspan="4" class="vazio">Nenhum comando ainda. Quando a regra ou um agendamento decidir regar, ou você ligar o irrigador, ele aparece aqui.</td></tr>
           }
         </tbody>
       </table>
@@ -70,6 +70,7 @@ const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
 export class TabelaDeComandos {
   readonly comandos = input.required<readonly Comando[]>();
 
+  protected readonly ORIGENS = { Regra: 'A regra', Manual: 'Você', Agendamento: 'Agendamento' } as const;
   protected readonly hora = formatarHora;
   protected estado = (c: Comando) => ESTADOS[c.estado];
 

@@ -1,4 +1,3 @@
-using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Irrigacao;
 using IrrigaTon.Api.Previsao;
 
@@ -12,24 +11,24 @@ public class MotorDeDecisaoTestes
     private static readonly PrevisaoDoTempo SemChuva = new(Agora, 6, 0, 10);
     private static readonly PrevisaoDoTempo ComChuva = new(Agora, 6, 5, 80);
 
-    private static Leitura Leitura(double umidade, bool bombaLigada = false, int segundosAtras = 10) => new()
-    {
-        DispositivoId = "vaso-01",
-        MedidaEm = Agora.AddSeconds(-segundosAtras),
-        RecebidaEm = Agora,
-        UmidadeSolo = umidade,
-        Temperatura = 25,
-        BombaLigada = bombaLigada
-    };
+    private static LeituraDoSensor Sensor(double umidade, int segundosAtras = 10, bool online = true, string id = "s1") =>
+        new(id, online, umidade, Agora.AddSeconds(-segundosAtras));
 
-    private static Veredito Decidir(
-        Leitura? leitura, PrevisaoDoTempo? previsao, bool online = true, DateTime? ultimaRegaEm = null) =>
-        MotorDeDecisao.Decidir(new EstadoDoVaso(online, leitura, ultimaRegaEm), previsao, Regras, Agora);
+    private static EstadoDoIrrigador Irrigador(params LeituraDoSensor?[] sensores) =>
+        new(Online: true, Ligado: false, sensores, UltimaRegaEm: null);
+
+    private static Veredito Decidir(EstadoDoIrrigador irrigador, PrevisaoDoTempo? previsao) =>
+        MotorDeDecisao.Decidir(irrigador, previsao, Regras, Agora);
+
+    private static Veredito Agendado(EstadoDoIrrigador irrigador, PrevisaoDoTempo? previsao, bool pular = true) =>
+        MotorDeDecisao.DecidirAgendado(irrigador, previsao, Regras, Agora, duracaoSegundos: 45, pular);
+
+    // ---- Regra automática, um sensor
 
     [Fact]
     public void Solo_seco_sem_chuva_prevista_rega()
     {
-        var v = Decidir(Leitura(25), SemChuva);
+        var v = Decidir(Irrigador(Sensor(25)), SemChuva);
 
         Assert.True(v.Regar);
         Assert.Equal(MotivoDaDecisao.SoloSeco, v.Motivo);
@@ -39,7 +38,7 @@ public class MotorDeDecisaoTestes
     [Fact]
     public void Descricao_usa_virgula_decimal_como_o_painel()
     {
-        var v = Decidir(Leitura(28.4), new PrevisaoDoTempo(Agora, 6, 2.5, 80));
+        var v = Decidir(Irrigador(Sensor(28.4)), new PrevisaoDoTempo(Agora, 6, 2.5, 80));
 
         Assert.Equal("umidade de 28,4%, mas a previsão é de 2,5 mm de chuva nas próximas 6 h, com 80% de chance", v.Descricao);
     }
@@ -47,7 +46,7 @@ public class MotorDeDecisaoTestes
     [Fact]
     public void Solo_seco_com_chuva_prevista_adia()
     {
-        var v = Decidir(Leitura(25), ComChuva);
+        var v = Decidir(Irrigador(Sensor(25)), ComChuva);
 
         Assert.False(v.Regar);
         Assert.Equal(MotivoDaDecisao.ChuvaPrevista, v.Motivo);
@@ -59,7 +58,7 @@ public class MotorDeDecisaoTestes
     [InlineData(10, 59)]  // muita chuva, mas pouco provável
     public void Chuva_fraca_ou_improvavel_nao_adia(double chuvaMm, int probabilidade)
     {
-        var v = Decidir(Leitura(25), new PrevisaoDoTempo(Agora, 6, chuvaMm, probabilidade));
+        var v = Decidir(Irrigador(Sensor(25)), new PrevisaoDoTempo(Agora, 6, chuvaMm, probabilidade));
 
         Assert.True(v.Regar);
         Assert.Equal(MotivoDaDecisao.SoloSeco, v.Motivo);
@@ -68,7 +67,7 @@ public class MotorDeDecisaoTestes
     [Fact]
     public void Sem_probabilidade_na_previsao_vale_so_a_quantidade_de_chuva()
     {
-        var v = Decidir(Leitura(25), new PrevisaoDoTempo(Agora, 6, 5, null));
+        var v = Decidir(Irrigador(Sensor(25)), new PrevisaoDoTempo(Agora, 6, 5, null));
 
         Assert.False(v.Regar);
         Assert.Equal(MotivoDaDecisao.ChuvaPrevista, v.Motivo);
@@ -78,7 +77,7 @@ public class MotorDeDecisaoTestes
     [Fact]
     public void Umidade_critica_rega_mesmo_com_chuva_prevista()
     {
-        var v = Decidir(Leitura(10), ComChuva);
+        var v = Decidir(Irrigador(Sensor(10)), ComChuva);
 
         Assert.True(v.Regar);
         Assert.Equal(MotivoDaDecisao.UmidadeCritica, v.Motivo);
@@ -87,7 +86,7 @@ public class MotorDeDecisaoTestes
     [Fact]
     public void Sem_previsao_rega_por_seguranca()
     {
-        var v = Decidir(Leitura(25), previsao: null);
+        var v = Decidir(Irrigador(Sensor(25)), previsao: null);
 
         Assert.True(v.Regar);
         Assert.Equal(MotivoDaDecisao.SemPrevisao, v.Motivo);
@@ -98,62 +97,162 @@ public class MotorDeDecisaoTestes
     [InlineData(70)]
     public void Umidade_adequada_nao_rega(double umidade)
     {
-        var v = Decidir(Leitura(umidade), SemChuva);
+        var v = Decidir(Irrigador(Sensor(umidade)), SemChuva);
 
         Assert.False(v.Regar);
         Assert.Equal(MotivoDaDecisao.UmidadeAdequada, v.Motivo);
     }
 
     [Fact]
-    public void Aparelho_offline_nao_rega_nem_com_solo_critico()
+    public void Irrigador_offline_nao_rega_nem_com_solo_critico()
     {
-        var v = Decidir(Leitura(5), SemChuva, online: false);
+        var v = Decidir(Irrigador(Sensor(5)) with { Online = false }, SemChuva);
 
         Assert.False(v.Regar);
         Assert.Equal(MotivoDaDecisao.AparelhoOffline, v.Motivo);
     }
 
     [Fact]
-    public void Sem_leitura_nao_rega()
+    public void Irrigador_ja_regando_nao_rega_de_novo()
     {
-        var v = Decidir(leitura: null, SemChuva);
+        var v = Decidir(Irrigador(Sensor(5)) with { Ligado = true }, SemChuva);
 
         Assert.False(v.Regar);
-        Assert.Equal(MotivoDaDecisao.SemLeituraRecente, v.Motivo);
-    }
-
-    [Fact]
-    public void Leitura_antiga_nao_serve_para_decidir()
-    {
-        var v = Decidir(Leitura(5, segundosAtras: Regras.LeituraValidaPorMinutos * 60 + 1), SemChuva);
-
-        Assert.False(v.Regar);
-        Assert.Equal(MotivoDaDecisao.SemLeituraRecente, v.Motivo);
-    }
-
-    [Fact]
-    public void Bomba_ja_ligada_nao_rega_de_novo()
-    {
-        var v = Decidir(Leitura(5, bombaLigada: true), SemChuva);
-
-        Assert.False(v.Regar);
-        Assert.Equal(MotivoDaDecisao.BombaLigada, v.Motivo);
+        Assert.Equal(MotivoDaDecisao.IrrigadorLigado, v.Motivo);
     }
 
     [Fact]
     public void Rega_recente_espera_o_intervalo()
     {
-        var v = Decidir(Leitura(5), SemChuva, ultimaRegaEm: Agora.AddMinutes(-1));
+        var v = Decidir(Irrigador(Sensor(5)) with { UltimaRegaEm = Agora.AddMinutes(-1) }, SemChuva);
 
         Assert.False(v.Regar);
         Assert.Equal(MotivoDaDecisao.AguardandoIntervalo, v.Motivo);
+        Assert.Equal(5, v.UmidadeMedia); // a decisão guarda a umidade, mesmo sem regar
     }
 
     [Fact]
     public void Depois_do_intervalo_pode_regar_de_novo()
     {
-        var v = Decidir(Leitura(25), SemChuva, ultimaRegaEm: Agora.AddMinutes(-Regras.EsperaEntreRegasMinutos));
+        var irrigador = Irrigador(Sensor(25)) with { UltimaRegaEm = Agora.AddMinutes(-Regras.EsperaEntreRegasMinutos) };
+
+        Assert.True(Decidir(irrigador, SemChuva).Regar);
+    }
+
+    // ---- Vários sensores
+
+    [Fact]
+    public void Sem_sensor_associado_a_regra_automatica_nao_rega()
+    {
+        var v = Decidir(Irrigador(), SemChuva);
+
+        Assert.False(v.Regar);
+        Assert.Equal(MotivoDaDecisao.SemSensores, v.Motivo);
+    }
+
+    [Fact]
+    public void Usa_a_media_dos_sensores()
+    {
+        var v = Decidir(Irrigador(Sensor(20, id: "s1"), Sensor(36, id: "s2"), Sensor(29, id: "s3")), SemChuva);
+
+        Assert.True(v.Regar); // média 28,3: abaixo de 30, mesmo com um sensor acima
+        Assert.Equal(28.3, v.UmidadeMedia);
+        Assert.Equal(3, v.SensoresUsados);
+        Assert.Equal("umidade média de 28,3% em 3 sensores e sem chuva prevista", v.Descricao);
+    }
+
+    [Fact]
+    public void Sensor_offline_fica_fora_da_media()
+    {
+        var v = Decidir(Irrigador(Sensor(25, id: "s1"), Sensor(80, online: false, id: "s2")), SemChuva);
 
         Assert.True(v.Regar);
+        Assert.Equal(25, v.UmidadeMedia);
+        Assert.Equal(1, v.SensoresUsados);
+    }
+
+    [Fact]
+    public void Sensor_com_leitura_antiga_fica_fora_da_media()
+    {
+        var antiga = Sensor(80, segundosAtras: Regras.LeituraValidaPorMinutos * 60 + 1, id: "s2");
+
+        var v = Decidir(Irrigador(Sensor(25, id: "s1"), antiga), SemChuva);
+
+        Assert.Equal(25, v.UmidadeMedia);
+    }
+
+    [Fact]
+    public void Nenhum_sensor_com_leitura_valida_nao_rega()
+    {
+        var antiga = Sensor(5, segundosAtras: Regras.LeituraValidaPorMinutos * 60 + 1);
+
+        var v = Decidir(Irrigador(antiga, null), SemChuva);
+
+        Assert.False(v.Regar);
+        Assert.Equal(MotivoDaDecisao.SemLeituraRecente, v.Motivo);
+        Assert.StartsWith("2 sensores associados, nenhum", v.Descricao);
+    }
+
+    // ---- Agendamentos
+
+    [Fact]
+    public void Agendamento_sem_pular_rega_mesmo_com_solo_umido_e_chuva()
+    {
+        var v = Agendado(Irrigador(Sensor(70)), ComChuva, pular: false);
+
+        Assert.True(v.Regar);
+        Assert.Equal(MotivoDaDecisao.Agendado, v.Motivo);
+        Assert.Equal(45, v.DuracaoSegundos); // a duração é a do agendamento, não a da regra
+    }
+
+    [Fact]
+    public void Agendamento_pula_se_o_solo_ja_estiver_umido()
+    {
+        var v = Agendado(Irrigador(Sensor(45)), SemChuva);
+
+        Assert.False(v.Regar);
+        Assert.Equal(MotivoDaDecisao.UmidadeAdequada, v.Motivo);
+        Assert.StartsWith("rega agendada pulada", v.Descricao);
+    }
+
+    [Fact]
+    public void Agendamento_pula_se_houver_chuva_prevista()
+    {
+        var v = Agendado(Irrigador(Sensor(25)), ComChuva);
+
+        Assert.False(v.Regar);
+        Assert.Equal(MotivoDaDecisao.ChuvaPrevista, v.Motivo);
+    }
+
+    [Fact]
+    public void Agendamento_com_solo_critico_rega_mesmo_com_chuva()
+    {
+        Assert.True(Agendado(Irrigador(Sensor(10)), ComChuva).Regar);
+    }
+
+    [Fact]
+    public void Agendamento_sem_leitura_dos_sensores_rega_no_horario()
+    {
+        var v = Agendado(Irrigador(), SemChuva);
+
+        Assert.True(v.Regar);
+        Assert.Equal(MotivoDaDecisao.Agendado, v.Motivo);
+    }
+
+    [Fact]
+    public void Agendamento_nao_espera_o_intervalo_da_regra()
+    {
+        var v = Agendado(Irrigador(Sensor(25)) with { UltimaRegaEm = Agora.AddMinutes(-1) }, SemChuva);
+
+        Assert.True(v.Regar);
+    }
+
+    [Fact]
+    public void Agendamento_nao_rega_irrigador_offline_nem_ja_ligado()
+    {
+        Assert.Equal(MotivoDaDecisao.AparelhoOffline,
+            Agendado(Irrigador(Sensor(10)) with { Online = false }, SemChuva, pular: false).Motivo);
+        Assert.Equal(MotivoDaDecisao.IrrigadorLigado,
+            Agendado(Irrigador(Sensor(10)) with { Ligado = true }, SemChuva, pular: false).Motivo);
     }
 }

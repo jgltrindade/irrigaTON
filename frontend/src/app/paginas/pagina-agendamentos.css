@@ -1,0 +1,198 @@
+.cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+h1 {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-bottom: 0.25rem;
+}
+
+.formulario {
+  display: grid;
+  gap: 1.35rem;
+  background: var(--painel);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra);
+  padding: var(--espaco);
+  margin-bottom: 1.5rem;
+  box-shadow: inset 0 0 0 2px var(--agua), var(--sombra);
+  max-width: 860px;
+}
+
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+}
+
+.nome {
+  flex: 1 1 280px;
+}
+
+.com-unidade,
+.intervalo,
+.opcoes,
+.horarios,
+.dias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.opcoes label,
+.intervalo label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.opcoes {
+  margin-bottom: 0.5rem;
+}
+
+.curto {
+  width: 5rem;
+}
+
+.horario {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Os dias são fichas que se marcam com um toque */
+.dia {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 3rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--tinta-suave);
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.dia input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.dia.marcado {
+  background: var(--selecionado);
+  border-color: var(--selecionado);
+  color: var(--sobre-selecionado);
+}
+
+.dia:has(input:focus-visible) {
+  outline: 3px solid var(--agua);
+  outline-offset: 2px;
+}
+
+.alvos {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.grupo {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--raio);
+  background: var(--painel-2);
+}
+
+.setor-alvo {
+  font-weight: 650;
+}
+
+.irrigadores-alvo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+}
+
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.alternar {
+  font-weight: 550;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.aviso {
+  min-height: 1.5em;
+  margin-bottom: 0.5rem;
+  color: var(--tinta-suave);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.lista > li {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  background: var(--painel);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra);
+  padding: 1.1rem 1.25rem;
+}
+
+.titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.regra {
+  font-weight: 600;
+}
+
+.vez {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.35rem 0;
+}
+
+.pausado h2,
+.pausado .regra {
+  color: var(--tinta-suave);
+}
+
+.sem-nada {
+  grid-column: 1 / -1;
+  color: var(--tinta-suave);
+}

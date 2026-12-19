@@ -57,9 +57,11 @@ public class MqttWorker(IServiceScopeFactory escopos, IOptions<MqttOpcoes> opcoe
             .Build();
 
         var assinatura = new MqttClientSubscribeOptionsBuilder()
-            .WithTopicFilter("irrigacao/+/telemetria", MqttQualityOfServiceLevel.AtLeastOnce)
-            .WithTopicFilter("irrigacao/+/status", MqttQualityOfServiceLevel.AtLeastOnce)
-            .WithTopicFilter("irrigacao/+/comando/ack", MqttQualityOfServiceLevel.AtLeastOnce)
+            .WithTopicFilter("irrigacao/sensores/+/telemetria", MqttQualityOfServiceLevel.AtLeastOnce)
+            .WithTopicFilter("irrigacao/sensores/+/status", MqttQualityOfServiceLevel.AtLeastOnce)
+            .WithTopicFilter("irrigacao/irrigadores/+/status", MqttQualityOfServiceLevel.AtLeastOnce)
+            .WithTopicFilter("irrigacao/irrigadores/+/estado", MqttQualityOfServiceLevel.AtLeastOnce)
+            .WithTopicFilter("irrigacao/irrigadores/+/comando/ack", MqttQualityOfServiceLevel.AtLeastOnce)
             .Build();
 
         while (!ct.IsCancellationRequested)

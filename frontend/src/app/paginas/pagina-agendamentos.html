@@ -1,0 +1,187 @@
+<main>
+  <header class="cabeca">
+    <div>
+      <h1>Agendamentos</h1>
+      <p class="suave">
+        Regas de rotina, em horários fixos ou a cada tanto tempo, no fuso da fazenda
+        ({{ store.configuracao()?.fusoHorario ?? 'America/Sao_Paulo' }}).
+      </p>
+    </div>
+    @if (editando() === null) {
+      <button type="button" class="botao botao-agua" (click)="novo()">Novo agendamento</button>
+    }
+  </header>
+
+  @if (editando() !== null) {
+    <form class="formulario" (ngSubmit)="salvar()" (input)="erros.set({})" (change)="erros.set({})" novalidate>
+      <h2>{{ editando() ? 'Editar agendamento' : 'Novo agendamento' }}</h2>
+
+      <div class="linha">
+        <label class="campo nome">
+          <span>Nome</span>
+          <input name="nome" [(ngModel)]="r.nome" maxlength="80" placeholder="Ex.: Rega da manhã" required />
+          @if (erros()['nome']) { <span class="erro-de-campo">{{ erros()['nome'] }}</span> }
+        </label>
+        <label class="campo">
+          <span>Duração da rega</span>
+          <span class="com-unidade">
+            <input name="duracao" type="number" inputmode="numeric" min="1" [max]="store.configuracao()?.duracaoMaximaSegundos ?? 300"
+                   [(ngModel)]="r.duracaoSegundos" class="curto" />
+            segundos
+          </span>
+          @if (erros()['duracaoSegundos']) { <span class="erro-de-campo">{{ erros()['duracaoSegundos'] }}</span> }
+        </label>
+      </div>
+
+      <fieldset class="campo">
+        <legend>Quando</legend>
+        <div class="opcoes">
+          <label><input type="radio" name="tipo" value="Horarios" [(ngModel)]="r.tipo" /> Em horários fixos</label>
+          <label><input type="radio" name="tipo" value="Intervalo" [(ngModel)]="r.tipo" /> A cada tanto tempo</label>
+        </div>
+
+        @if (r.tipo === 'Horarios') {
+          <div class="horarios">
+            @for (h of r.horarios; track $index; let i = $index) {
+              <span class="horario">
+                <input type="time" [name]="'horario-' + i" [(ngModel)]="r.horarios[i]" [attr.aria-label]="'Horário ' + (i + 1)" />
+                @if (r.horarios.length > 1) {
+                  <button type="button" class="botao-texto perigo" (click)="removerHorario(i)" [attr.aria-label]="'Tirar o horário ' + (h || i + 1)">Tirar</button>
+                }
+              </span>
+            }
+            <button type="button" class="botao" (click)="adicionarHorario()">Adicionar horário</button>
+          </div>
+          @if (erros()['horarios']) { <span class="erro-de-campo">{{ erros()['horarios'] }}</span> }
+        } @else {
+          <div class="intervalo">
+            <label>A cada
+              <input name="intervalo" type="number" inputmode="numeric" [min]="store.configuracao()?.intervaloMinimoMinutos ?? 5"
+                     [(ngModel)]="r.intervaloMinutos" class="curto" /> minutos,
+            </label>
+            <label>das <input name="inicio" type="time" [(ngModel)]="r.janelaInicio" /></label>
+            <label>às <input name="fim" type="time" [(ngModel)]="r.janelaFim" /></label>
+          </div>
+          <span class="ajuda">Sem início e fim, vale o dia todo. A primeira rega do dia é no início da janela.</span>
+          @if (erros()['intervaloMinutos']) { <span class="erro-de-campo">{{ erros()['intervaloMinutos'] }}</span> }
+          @if (erros()['janelaFim']) { <span class="erro-de-campo">{{ erros()['janelaFim'] }}</span> }
+          @if (erros()['janelaInicio']) { <span class="erro-de-campo">{{ erros()['janelaInicio'] }}</span> }
+        }
+      </fieldset>
+
+      <fieldset class="campo">
+        <legend>Dias da semana</legend>
+        <div class="dias">
+          @for (d of DIAS; track d.valor) {
+            <label class="dia" [class.marcado]="r.dias.includes(d.valor)">
+              <input type="checkbox" [checked]="r.dias.includes(d.valor)" (change)="alternarDia(d.valor)" [attr.aria-label]="d.nome" />
+              <span aria-hidden="true">{{ d.curto }}</span>
+            </label>
+          }
+          <button type="button" class="botao-texto" (click)="definirDias([0, 1, 2, 3, 4, 5, 6])">Todo dia</button>
+          <button type="button" class="botao-texto" (click)="definirDias([1, 2, 3, 4, 5])">Dias úteis</button>
+        </div>
+        @if (erros()['dias']) { <span class="erro-de-campo">{{ erros()['dias'] }}</span> }
+      </fieldset>
+
+      <fieldset class="campo">
+        <legend>O que regar</legend>
+        <span class="ajuda">Um setor inteiro inclui os irrigadores que entrarem nele depois.</span>
+        <div class="alvos">
+          @for (g of grupos(); track g.setor?.id ?? 'sem') {
+            <div class="grupo">
+              @if (g.setor; as s) {
+                <label class="setor-alvo">
+                  <input type="checkbox" [checked]="r.setorIds.includes(s.id)" (change)="alternarSetor(s.id)" />
+                  {{ s.nome }}, o setor inteiro
+                </label>
+              } @else {
+                <span class="setor-alvo suave">Sem setor</span>
+              }
+              <div class="irrigadores-alvo">
+                @for (i of g.irrigadores; track i.id) {
+                  @let peloSetor = g.setor !== null && r.setorIds.includes(g.setor.id);
+                  <label [class.suave]="peloSetor">
+                    <input type="checkbox" [checked]="peloSetor || r.irrigadorIds.includes(i.id)" [disabled]="peloSetor"
+                           (change)="alternarIrrigador(i.id)" />
+                    {{ i.nome || i.id }}
+                  </label>
+                } @empty {
+                  <span class="suave">Nenhum irrigador.</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+        @if (erros()['alvos']) { <span class="erro-de-campo">{{ erros()['alvos'] }}</span> }
+      </fieldset>
+
+      <div class="campo">
+        <label class="alternar">
+          <input type="checkbox" name="pular" [(ngModel)]="r.pularSeNaoPrecisar" />
+          Pular se chover ou se o solo já estiver úmido
+        </label>
+        <span class="ajuda">
+          Na hora marcada, fica sem regar o irrigador com {{ store.regras()?.umidadeMinima ?? 30 }}% de umidade ou mais,
+          ou acima de {{ store.regras()?.umidadeCritica ?? 15 }}% com chuva prevista. A decisão explica o porquê. Desmarcado, rega sempre.
+        </span>
+      </div>
+
+      <label class="alternar">
+        <input type="checkbox" name="ativo" [(ngModel)]="r.ativo" />
+        Ativo
+      </label>
+
+      <div class="acoes">
+        <button type="submit" class="botao botao-agua" [disabled]="salvando()">
+          {{ editando() ? 'Salvar agendamento' : 'Criar agendamento' }}
+        </button>
+        <button type="button" class="botao" (click)="fechar()">Cancelar</button>
+        <span class="erro-de-campo" aria-live="polite">{{ erroGeral() }}</span>
+      </div>
+    </form>
+  }
+
+  <p class="aviso" aria-live="polite">{{ aviso() }}</p>
+
+  <ul class="lista">
+    @for (a of lista(); track a.id) {
+      <li [class.pausado]="!a.ativo">
+        <div class="titulo">
+          <h2>{{ a.nome }}</h2>
+          <label class="alternar">
+            <input type="checkbox" [checked]="a.ativo" (change)="alternarAtivo(a, $event)" />
+            Ativo
+          </label>
+        </div>
+
+        <p class="regra">{{ quando(a) }}, rega {{ a.duracaoSegundos }} s</p>
+        <p>{{ alvos(a) }}</p>
+        <p class="suave">
+          {{ a.pularSeNaoPrecisar ? 'Pula se chover ou se o solo já estiver úmido.' : 'Rega sempre, mesmo com o solo úmido.' }}
+        </p>
+
+        <p class="vez">
+          @if (a.ativo) {
+            <span class="estado estado-andamento"><app-icone-de-estado tom="andamento" /> {{ proxima(a) }}</span>
+          } @else {
+            <span class="estado estado-neutro"><app-icone-de-estado tom="neutro" /> Pausado</span>
+          }
+          <small class="suave">{{ ultima(a) }}</small>
+        </p>
+
+        <div class="acoes">
+          <button type="button" class="botao-texto" (click)="editar(a)">Editar</button>
+          <button type="button" class="botao-texto" (click)="executar(a)" [disabled]="!a.ativo">Rodar agora</button>
+          <button type="button" class="botao-texto perigo" (click)="excluir(a)">Excluir</button>
+        </div>
+      </li>
+    } @empty {
+      @if (store.carregado()) {
+        <li class="sem-nada">
+          <p>Nenhum agendamento ainda. Crie um para regar um setor todo dia no mesmo horário, ou um irrigador a cada tanto tempo.</p>
+        </li>
+      }
+    }
+  </ul>
+</main>

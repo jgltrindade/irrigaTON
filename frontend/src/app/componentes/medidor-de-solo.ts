@@ -2,13 +2,13 @@ import { Component, computed, input } from '@angular/core';
 import { formatarNumero } from '../dados/formatos';
 import { IconeDeEstado, Tom } from './icone-de-estado';
 
-// Geometria do vaso, em unidades do viewBox. O solo vai de FUNDO (0%) a TOPO (100%).
+// Geometria do perfil, em unidades do viewBox. O solo vai de FUNDO (0%) a TOPO (100%).
 const TOPO = 58;
 const FUNDO = 238;
 const ALTURA = FUNDO - TOPO;
 
 /**
- * O vaso em corte: a parte úmida do solo sobe e desce com a leitura,
+ * O solo em corte: a parte úmida do solo sobe e desce com a leitura,
  * com as marcas da umidade mínima e crítica desenhadas na própria terra.
  */
 @Component({
@@ -18,8 +18,8 @@ const ALTURA = FUNDO - TOPO;
     <figure class="medidor">
       <svg viewBox="0 0 300 260" role="img" [attr.aria-label]="descricao()">
         <defs>
-          <clipPath id="interior-do-vaso">
-            <path d="M28 52 H172 L154 238 H46 Z" />
+          <clipPath id="perfil-do-solo">
+            <rect x="24" y="56" width="152" height="182" />
           </clipPath>
           <pattern id="graos" width="9" height="9" patternUnits="userSpaceOnUse">
             <circle cx="2" cy="3" r="0.9" class="grao" />
@@ -36,7 +36,7 @@ const ALTURA = FUNDO - TOPO;
           </g>
         }
 
-        <g clip-path="url(#interior-do-vaso)">
+        <g clip-path="url(#perfil-do-solo)">
           <rect class="terra-seca" x="0" y="0" width="200" height="260" />
           <g class="umida" [style.transform]="'translateY(' + deslocamento() + 'px)'">
             <rect class="terra-molhada" x="0" [attr.y]="TOPO" width="200" height="400" />
@@ -49,8 +49,10 @@ const ALTURA = FUNDO - TOPO;
           }
         </g>
 
-        <path class="vaso" d="M28 52 H172 L154 238 H46 Z" />
-        <rect class="borda" x="18" y="40" width="164" height="14" rx="3" />
+        <!-- o corte do terreno: laterais e fundo; em cima, a superfície com capim -->
+        <path class="perfil" d="M24 56 V238 H176 V56" />
+        <path class="superficie" d="M14 56 H186" />
+        <path class="capim" d="M34 56 l-4 -10 M38 56 l1 -13 M42 56 l5 -9 M146 56 l-5 -9 M151 56 l0 -12 M155 56 l4 -10 M162 56 l3 -7" />
 
         @for (marca of marcas(); track marca.nome) {
           <line class="marca-fora" x1="176" x2="196" [attr.y1]="marca.y" [attr.y2]="marca.y" />
@@ -60,7 +62,7 @@ const ALTURA = FUNDO - TOPO;
 
       <figcaption>
         <p class="valor">{{ valor() }}</p>
-        <p class="legenda">umidade do solo</p>
+        <p class="legenda">{{ legenda() }}</p>
         <span class="estado" [class]="'estado estado-' + situacao().tom">
           <app-icone-de-estado [tom]="situacao().tom" />
           {{ situacao().texto }}
@@ -78,6 +80,7 @@ export class MedidorDeSolo {
   readonly critica = input(15);
   readonly bombaLigada = input(false);
   readonly online = input(true);
+  readonly legenda = input('umidade média do solo');
 
   private readonly y = (pct: number) => FUNDO - (Math.min(100, Math.max(0, pct)) / 100) * ALTURA;
 
@@ -104,8 +107,8 @@ export class MedidorDeSolo {
 
   protected readonly descricao = computed(() => {
     const u = this.umidade();
-    if (u === null) return 'Vaso sem leitura recente de umidade';
-    return `Vaso com ${formatarNumero(u)}% de umidade no solo. Mínima ${this.minima()}%, crítica ${this.critica()}%.` +
-      (this.bombaLigada() ? ' A bomba está ligada.' : '');
+    if (u === null) return 'Solo sem leitura recente de umidade';
+    return `Solo com ${formatarNumero(u)}% de umidade. Mínima ${this.minima()}%, crítica ${this.critica()}%.` +
+      (this.bombaLigada() ? ' O irrigador está regando.' : '');
   });
 }

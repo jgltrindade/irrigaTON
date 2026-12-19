@@ -2,12 +2,62 @@ using IrrigaTon.Api.Irrigacao;
 
 namespace IrrigaTon.Api.Dados;
 
-public class Dispositivo
+/// <summary>Um setor da fazenda (talhão, estufa...). Cada aparelho fica em no máximo um setor.</summary>
+public class Setor
 {
+    public int Id { get; init; }
+    public required string Nome { get; set; }
+    public DateTime CriadoEm { get; init; }
+}
+
+public enum TipoDeAparelho { Sensor, Irrigador }
+
+/// <summary>
+/// O que sensores e irrigadores têm em comum. Ficam na mesma tabela, separados pela coluna Tipo.
+/// Um aparelho removido não é apagado, para não perder o histórico: só para de ser aceito.
+/// </summary>
+public abstract class Aparelho
+{
+    /// <summary>A identificação que o aparelho usa nos tópicos MQTT.</summary>
     public required string Id { get; init; }
+
+    public TipoDeAparelho Tipo { get; private set; }
+
+    /// <summary>Um nome amigável. Vazio quando ninguém deu nome: o painel mostra o Id.</summary>
+    public string Nome { get; set; } = "";
+
+    public int? SetorId { get; set; }
     public bool Online { get; set; }
     public DateTime CriadoEm { get; init; }
+    public DateTime? RemovidoEm { get; set; }
+}
+
+public class Sensor : Aparelho
+{
+    /// <summary>O irrigador que molha a área deste sensor. Nulo quando está desassociado.</summary>
+    public string? IrrigadorId { get; set; }
+
+    // A última leitura válida, guardada aqui para a regra e o painel não consultarem as leituras toda hora
     public DateTime? UltimaLeituraEm { get; set; }
+    public double? UltimaUmidade { get; set; }
+    public double? UltimaTemperatura { get; set; }
+}
+
+public class Irrigador : Aparelho
+{
+    /// <summary>Como o próprio irrigador informou pelo tópico estado.</summary>
+    public bool Ligado { get; set; }
+
+    /// <summary>Quando o irrigador disse que vai desligar sozinho.</summary>
+    public DateTime? DesligaEm { get; set; }
+
+    public DateTime? EstadoInformadoEm { get; set; }
+
+    /// <summary>Desligada, o irrigador só rega por agendamento ou comando manual.</summary>
+    public bool RegaAutomatica { get; set; } = true;
+
+    /// <summary>Ligado de verdade agora: o aviso de desligar pode ter se perdido.</summary>
+    public bool LigadoEm(DateTime agora) => Ligado && (DesligaEm is null || DesligaEm > agora);
 }
 
 public class Leitura
@@ -17,7 +67,7 @@ public class Leitura
     /// <summary>Identificador gerado pelo aparelho. Tem índice único, para barrar duplicatas.</summary>
     public Guid MessageId { get; init; }
 
-    public required string DispositivoId { get; init; }
+    public required string SensorId { get; init; }
 
     /// <summary>Quando o sensor mediu. Pode ser bem antes de <see cref="RecebidaEm"/> se o aparelho ficou offline.</summary>
     public DateTime MedidaEm { get; init; }
@@ -25,27 +75,37 @@ public class Leitura
     public DateTime RecebidaEm { get; init; }
     public double UmidadeSolo { get; init; }
     public double Temperatura { get; init; }
-    public bool BombaLigada { get; init; }
 
     /// <summary>Nulo quando a leitura é válida.</summary>
     public string? MotivoInvalida { get; init; }
 }
 
+public enum OrigemDaDecisao { Regra, Agendamento }
+
 /// <summary>
-/// Uma decisão da regra de irrigação, com os dados usados nela.
-/// Só é gravada quando muda o motivo ou quando decide regar, para o histórico não virar ruído.
+/// Uma decisão sobre regar um irrigador, com os dados usados nela.
+/// As da regra automática só são gravadas quando muda o motivo ou quando decide regar;
+/// as de agendamento, sempre.
 /// </summary>
 public class Decisao
 {
     public long Id { get; init; }
-    public required string DispositivoId { get; init; }
+    public required string IrrigadorId { get; init; }
     public DateTime DecididaEm { get; init; }
+    public OrigemDaDecisao Origem { get; init; }
+
+    /// <summary>Nulo para a regra automática, ou se o agendamento foi excluído depois.</summary>
+    public int? AgendamentoId { get; init; }
+
     public bool Regar { get; init; }
     public MotivoDaDecisao Motivo { get; init; }
     public required string Descricao { get; init; }
     public int? DuracaoSegundos { get; init; }
 
+    /// <summary>A média dos sensores usados, e quantos foram.</summary>
     public double? UmidadeSolo { get; init; }
+    public int SensoresUsados { get; init; }
+
     public double? ChuvaPrevistaMm { get; init; }
     public int? ProbabilidadeDeChuva { get; init; }
     public DateTime? PrevisaoConsultadaEm { get; init; }

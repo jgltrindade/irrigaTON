@@ -8,10 +8,15 @@ namespace IrrigaTon.Api.Eventos;
 public static class TipoDeEvento
 {
     public const string Leitura = "leitura";
-    public const string Dispositivo = "dispositivo";
+    public const string Sensor = "sensor";
+    public const string Irrigador = "irrigador";
     public const string Decisao = "decisao";
     public const string Comando = "comando";
     public const string Previsao = "previsao";
+    public const string Agendamento = "agendamento";
+
+    /// <summary>Setores, aparelhos ou agendamentos foram criados, mudados ou removidos: o painel recarrega a lista.</summary>
+    public const string Cadastro = "cadastro";
 }
 
 /// <summary>
