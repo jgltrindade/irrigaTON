@@ -19,6 +19,8 @@ const COMANDOS_DA_FAZENDA = 50;
  * O estado do painel. Carrega tudo pelos GETs e depois só aplica os eventos ao vivo.
  * A cada reconexão carrega de novo, para não ficar um buraco com o que se perdeu.
  * Mudanças de cadastro chegam como um aviso, e aí a fazenda é recarregada inteira.
+ * Enquanto uma carga está em andamento, os eventos de cadastro e de comando esperam
+ * e são aplicados na ordem quando ela termina (veja aoVivo).
  */
 @Injectable({ providedIn: 'root' })
 export class FazendaStore {
@@ -27,6 +29,9 @@ export class FazendaStore {
   private fonte: EventSource | null = null;
   private recarga: ReturnType<typeof setTimeout> | null = null;
   private ultimas: UltimasLeituras = {};
+  private cargas = 0;
+  private retidos: (() => void)[] = [];
+  private cadastroCarregado = false;
 
   readonly conexao = signal<EstadoDaConexao>('conectando');
   readonly carregado = signal(false);
@@ -161,7 +166,7 @@ export class FazendaStore {
 
     fonte.onopen = () => {
       this.conexao.set('ao-vivo');
-      void this.carregarTudo();
+      void this.carregando(() => this.carregarTudo());
     };
     // O EventSource tenta de novo sozinho; aqui só avisa quem está olhando
     fonte.onerror = () => this.conexao.set('reconectando');
@@ -170,18 +175,18 @@ export class FazendaStore {
       fonte.addEventListener(tipo, (e) => aplicar(JSON.parse((e as MessageEvent<string>).data) as T));
 
     ouvir<Leitura>('leitura', (l) => this.aplicarLeitura(l));
-    ouvir<Sensor>('sensor', (s) => {
+    ouvir<Sensor>('sensor', (s) => this.aoVivo(() => {
       if (!s.removidoEm) this.sensores.update((lista) => substituir(lista, s));
-    });
-    ouvir<Irrigador>('irrigador', (i) => {
+    }));
+    ouvir<Irrigador>('irrigador', (i) => this.aoVivo(() => {
       if (!i.removidoEm) this.irrigadores.update((lista) => substituir(lista, i));
-    });
+    }));
     ouvir<Decisao>('decisao', (d) => {
       if (d.irrigadorId === this.aberto()) this.decisoes.update((lista) => mesclarDecisao(lista, d, LIMITE_DA_LISTA));
     });
-    ouvir<Comando>('comando', (c) => this.registrarComando(c));
+    ouvir<Comando>('comando', (c) => this.aoVivo(() => this.registrarComando(c)));
     ouvir<Previsao>('previsao', (p) => this.previsao.set(p));
-    ouvir<Agendamento>('agendamento', (a) => this.agendamentos.update((lista) => substituir(lista, a)));
+    ouvir<Agendamento>('agendamento', (a) => this.aoVivo(() => this.agendamentos.update((lista) => substituir(lista, a))));
     ouvir<unknown>('cadastro', () => this.recarregarCadastro());
   }
 
@@ -215,8 +220,35 @@ export class FazendaStore {
     if (this.recarga) clearTimeout(this.recarga);
     this.recarga = setTimeout(() => {
       this.recarga = null;
-      void this.carregarCadastro();
+      void this.carregando(() => this.carregarCadastro());
     }, 250);
+  }
+
+  /**
+   * Um evento de cadastro ou de comando que chega durante uma carga espera por ela.
+   * Aplicado na hora, ele cairia numa lista ainda vazia (a tela mostraria só aquele item)
+   * ou seria apagado pelo resultado da carga. Depois, os retidos são aplicados na ordem
+   * em que chegaram, então o último de cada item é o estado mais novo.
+   */
+  private aoVivo(aplicar: () => void) {
+    if (this.cargas > 0) this.retidos.push(aplicar);
+    else aplicar();
+  }
+
+  /** Marca uma carga em andamento; quando a última termina, solta os eventos retidos. */
+  private async carregando(carga: () => Promise<void>) {
+    this.cargas++;
+    try {
+      await carga();
+    } finally {
+      this.cargas--;
+      if (this.cargas === 0) {
+        const retidos = this.retidos;
+        this.retidos = [];
+        // Sem o cadastro, os eventos só dariam uma fazenda pela metade: a próxima carga traz tudo
+        if (this.cadastroCarregado) retidos.forEach((aplicar) => aplicar());
+      }
+    }
   }
 
   private aplicarLeitura(l: Leitura) {
@@ -259,6 +291,7 @@ export class FazendaStore {
     this.irrigadores.set(fazenda.irrigadores);
     this.sensores.set(fazenda.sensores);
     this.agendamentos.set(agendamentos);
+    this.cadastroCarregado = true;
   }
 
   private async carregarIrrigador(id: string) {

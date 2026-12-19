@@ -9,7 +9,7 @@ frontend/src/
 ├── index.html            o tema é aplicado aqui, antes do Angular subir
 ├── styles.css            os tokens de cor, tipografia e raio, no claro e no escuro
 └── app/
-    ├── app.*             a moldura: menu lateral, estado da conexão e botão de tema
+    ├── app.*             a moldura: o header com a logo, as seções, o estado da conexão e o botão de tema
     ├── app.routes.ts     as quatro telas, carregadas sob demanda
     ├── dados/            estado, chamadas à API e contas, sem nada de tela
     ├── componentes/      peças reutilizadas pelas telas
@@ -45,7 +45,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `cartao-de-irrigador` | O bloco de cada irrigador na Fazenda. Enquanto rega, enche de água do começo ao fim da rega |
 | `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do irrigador |
 | `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
-| `medidor-de-solo` | O solo em corte, na tela do irrigador |
+| `medidor-de-solo` | O cubo de terra na tela do irrigador: a terra molhada sobe até a média, a linha da água vira onda enquanto rega, e embaixo vêm o número, cada sensor e as linhas de 30% e 15% |
 | `grafico-de-umidade` | A média dos últimos 30 min, com os trechos de rega e os limites da regra, e a tabela equivalente |
 | `tabela-de-comandos`, `lista-de-decisoes` | O histórico na tela do irrigador |
 | `situacao` | O texto da situação de um irrigador e o andamento de um pedido de rega |
@@ -75,8 +75,8 @@ sequenceDiagram
 
 ### Tempo real
 
-- **Ordem:** o painel abre o fluxo **antes** de carregar o estado. Assim, nada que aconteça durante a carga se perde.
-- **Reconexão:** o `EventSource` reconecta sozinho. A cada `onopen`, o store recarrega tudo, para cobrir o que aconteceu enquanto a conexão estava fora. O menu mostra "Conectando", "Ao vivo" ou "Reconectando à API".
+- **Ordem:** o painel abre o fluxo **antes** de carregar o estado. Os eventos de cadastro e de comando que chegam durante a carga ficam retidos e são aplicados na ordem quando ela termina. Assim, nada que aconteça durante a carga se perde, e a tela nunca mostra uma fazenda pela metade. Se a primeira carga falha, os retidos são descartados: a próxima carga traz tudo.
+- **Reconexão:** o `EventSource` reconecta sozinho. A cada `onopen`, o store recarrega tudo, para cobrir o que aconteceu enquanto a conexão estava fora. O header mostra "Conectando", "Ao vivo" ou "Reconectando à API".
 - **Cadastro:** o evento `cadastro` não traz o item, só avisa. O store junta avisos seguidos numa recarga só, depois de 250 ms.
 - **Resposta otimista:** quem acabou de salvar algo chama `atualizarLocal` com a resposta da API, sem esperar o evento.
 - **Irrigador aberto:** a série de umidade, as decisões e os comandos detalhados só são mantidos para o irrigador aberto na tela.

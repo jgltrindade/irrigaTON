@@ -398,8 +398,9 @@ aside ol {
 }
 
 /* Numa coluna só, o que precisa de você vem antes dos setores, e o resto depois */
-/* Telas médias: as partes encolhem um pouco para tudo caber */
-@media (max-width: 1440px) {
+/* Telas médias: as partes encolhem um pouco para tudo caber.
+   Os pontos de quebra são da janela; sem o menu lateral, a página tem 240 px a mais do que antes. */
+@media (max-width: 1200px) {
   .parte {
     gap: 0.55rem;
     padding: 0.5rem 0.6rem;
@@ -417,7 +418,7 @@ aside ol {
 }
 
 /* Sem largura para as quatro partes: a barra rola de lado, com Parar todos sempre na ponta */
-@media (max-width: 1180px) {
+@media (max-width: 940px) {
   .resumo {
     display: flex;
     overflow-x: auto;
@@ -438,7 +439,7 @@ aside ol {
   }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 840px) {
   .corpo {
     display: flex;
     flex-direction: column;

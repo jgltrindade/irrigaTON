@@ -21,9 +21,21 @@
   --selecionado: #15171c;     /* aba e ficha escolhidas */
   --sobre-selecionado: #ffffff;
 
-  /* O solo, só no medidor da página do irrigador */
-  --terra-seca: #c9b49a;
-  --terra-molhada: #7a6550;
+  /* O cubo de terra, só no medidor da página do irrigador: cada face com o seu tom */
+  --terra-seca: #d2b994;
+  --terra-seca-clara: #e3cfae;
+  --terra-molhada: #5f4736;
+  --terra-molhada-clara: #715543;
+  --grama: #9ccc7f;
+  --grama-regada: #6fbf73;
+  --capim: #2e8b4e;
+  --marca-na-seca: rgb(60 40 20 / 0.5);
+  --marca-na-molhada: rgb(255 255 255 / 0.8);
+  --mangueira: #4b5160;
+  --gotejador: #2c313b;
+  --sensor: #3a3f4a;
+  --sensor-luz: #5fd28a;
+  --gota: #2f8bff;
 
   /* Estados: sempre com ícone e texto ao lado, nunca só a cor */
   --bom: #1d7f3f;
@@ -43,6 +55,8 @@
   --raio-bloco: 24px;         /* os blocos de irrigador */
   --sombra: 0 1px 2px rgb(21 23 28 / 0.05), 0 4px 16px rgb(21 23 28 / 0.04);
   --espaco: 1.5rem;
+  --margem-da-pagina: clamp(1rem, 3vw, 2.5rem);
+  --altura-do-topo: 5rem;     /* o header fixo e o respiro em cima dele: o que fica coberto ao rolar */
   --curva: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* O bloco que rega: azul-claro, com a água subindo e texto escuro por cima */
@@ -70,8 +84,19 @@
   --sobre-agua-suave: #12233d;
   --selecionado: #eceef2;
   --sobre-selecionado: #15171c;
-  --terra-seca: #7d6a55;
-  --terra-molhada: #4c3e31;
+  --terra-seca: #6c5a47;
+  --terra-seca-clara: #7d6a55;
+  --terra-molhada: #3a2e24;
+  --terra-molhada-clara: #46382c;
+  --grama: #3d6b4a;
+  --grama-regada: #2f6b45;
+  --capim: #5fd28a;
+  --marca-na-seca: rgb(255 255 255 / 0.45);
+  --marca-na-molhada: rgb(255 255 255 / 0.55);
+  --mangueira: #7d8592;
+  --gotejador: #a3a9b5;
+  --sensor: #c3c8d1;
+  --sensor-luz: #1a1d23;
   --bom: #5fd28a;
   --atencao: #ffb44d;
   --critico: #ff7b75;
@@ -97,6 +122,7 @@
 }
 
 html {
+  scroll-padding-top: var(--altura-do-topo);
   font-family: var(--fonte);
   font-size: 100%;
   line-height: 1.5;
