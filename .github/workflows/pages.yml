@@ -1,0 +1,61 @@
+# Publica a demonstração do painel no GitHub Pages: o mesmo Angular, com uma fazenda
+# simulada no navegador no lugar da API (ng build --configuration demo).
+name: Demonstração no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - frontend/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Uma publicação por vez; a mais nova vence
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Testes do painel
+        run: npx ng test --watch=false
+
+      - name: Build da demonstração
+        run: npx ng build --configuration production,demo --base-href "/${{ github.event.repository.name }}/"
+
+      # O Pages não conhece as rotas do Angular: um endereço como /agendamentos cai no 404.html,
+      # que é o próprio painel, e o roteador abre a tela certa
+      - name: Rotas do painel no Pages
+        run: cp dist/painel/browser/index.html dist/painel/browser/404.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: frontend/dist/painel/browser
+
+      - id: publicacao
+        uses: actions/deploy-pages@v4

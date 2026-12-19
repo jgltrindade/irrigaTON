@@ -4,6 +4,8 @@ Irrigação inteligente para uma fazenda: sensores de umidade do solo enviam lei
 
 **Stack:** C# (.NET 10), Angular, MySQL, Mosquitto (MQTT) e API do Open-Meteo.
 
+**[Ver a demonstração](https://jgltrindade.github.io/irrigaTON/)**: o painel no GitHub Pages, com uma fazenda simulada no navegador no lugar da API. Dá para regar, criar agendamentos e cadastrar aparelhos; recarregar a página começa uma fazenda nova.
+
 ## Status
 
 - [x] Simulador do aparelho
