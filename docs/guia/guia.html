@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Guia de uso do IrrigaTON</title>
+<style>
+  /* A fonte do painel, lida do node_modules do frontend; sem ela, cai na do sistema */
+  @font-face {
+    font-family: "Manrope Variable";
+    font-weight: 200 800;
+    src: url("../../frontend/node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212;
+  }
+  @font-face {
+    font-family: "Manrope Variable";
+    font-weight: 200 800;
+    src: url("../../frontend/node_modules/@fontsource-variable/manrope/files/manrope-latin-ext-wght-normal.woff2") format("woff2");
+    unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+
+  :root {
+    --tinta: #15171c;
+    --tinta-suave: #5d626e;
+    --agua: #0f6ad8;
+    --agua-clara: #eaf3ff;
+    --fundo: #f1f2f5;
+    --linha: #dcdfe5;
+    --bom: #1d7f3f;
+    --atencao: #9a5200;
+    --atencao-fundo: #fff0d9;
+    --critico: #c42f2a;
+  }
+
+  @page {
+    size: A4;
+    margin: 18mm 18mm 20mm;
+    @bottom-right {
+      content: counter(page);
+      font: 600 9pt "Manrope Variable", system-ui, sans-serif;
+      color: #5d626e;
+    }
+    @bottom-left {
+      content: "Guia de uso do IrrigaTON";
+      font: 500 9pt "Manrope Variable", system-ui, sans-serif;
+      color: #5d626e;
+    }
+  }
+  @page capa {
+    margin: 0;
+    @bottom-right { content: none; }
+    @bottom-left { content: none; }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0;
+    font-family: "Manrope Variable", system-ui, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.55;
+    color: var(--tinta);
+    font-feature-settings: "tnum" 0;
+  }
+
+  /* Capa */
+  .capa {
+    page: capa;
+    height: 297mm;
+    padding: 34mm 22mm 24mm;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #ffffff 0 52%, var(--agua-clara) 52% 100%);
+    position: relative;
+    overflow: hidden;
+    break-after: page;
+  }
+  .capa .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15pt; }
+  .capa h1 { font-size: 40pt; line-height: 1.05; letter-spacing: -0.02em; margin: 26mm 0 6mm; font-weight: 800; }
+  .capa .sub { font-size: 13pt; color: var(--tinta-suave); max-width: 125mm; margin: 0; }
+  .capa .agua {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 48%;
+    background: linear-gradient(180deg, #8cc0ff, #69a9ff);
+  }
+  .capa .agua svg { position: absolute; top: -13px; left: 0; width: 100%; height: 14px; }
+  .capa .rodape {
+    position: relative; margin-top: auto; color: #0b2447; font-size: 10pt; line-height: 1.5;
+  }
+  .capa .rodape strong { display: block; font-size: 11pt; }
+  .capa figure {
+    position: relative; margin: 14mm 0 0; z-index: 1;
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 14px 32px rgb(0 0 0 / .16);
+    border: 1px solid #c9d3e2;
+  }
+  .capa figure img { display: block; width: 100%; }
+
+  /* Corpo */
+  main { counter-reset: secao; }
+  h2 {
+    font-size: 19pt; line-height: 1.2; letter-spacing: -0.01em; font-weight: 800;
+    margin: 0 0 4mm; break-after: avoid;
+  }
+  section { margin-top: 12mm; }
+  section.nova-pagina { break-before: page; margin-top: 0; }
+
+  h3 { font-size: 12.5pt; font-weight: 750; margin: 7mm 0 2mm; break-after: avoid; }
+  p { margin: 0 0 3mm; max-width: 165mm; }
+  .lead { font-size: 11.5pt; color: var(--tinta-suave); margin-bottom: 6mm; break-after: avoid; }
+  h3 + p, h3 + table, h3 + ul { break-before: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  .abertura, .lead, .nota, td { break-inside: avoid; }
+  ul, ol { margin: 0 0 4mm; padding-left: 5.5mm; max-width: 165mm; }
+  li { margin-bottom: 1.6mm; }
+  li::marker { color: var(--agua); font-weight: 700; }
+  strong { font-weight: 750; }
+  code, kbd {
+    font-family: "Cascadia Mono", Consolas, monospace; font-size: 9pt;
+    background: var(--fundo); border-radius: 4px; padding: .5px 4px;
+  }
+  pre {
+    font-family: "Cascadia Mono", Consolas, monospace; font-size: 9pt; line-height: 1.5;
+    background: #15171c; color: #eceef2; border-radius: 8px;
+    padding: 3.5mm 4.5mm; margin: 2mm 0 4mm; white-space: pre-wrap; break-inside: avoid;
+  }
+  pre .c { color: #a3a9b5; }
+  .passos pre { margin-bottom: 0; }
+
+  figure { margin: 3mm 0 6mm; break-inside: avoid; }
+  figure img {
+    display: block; width: 100%; border-radius: 10px;
+    border: 1px solid var(--linha);
+  }
+  figure.metade img { width: 62%; }
+  figure.celular { float: right; width: 52mm; margin: 0 0 4mm 7mm; }
+  figcaption { font-size: 9pt; color: var(--tinta-suave); margin-top: 2mm; }
+
+  .passos { list-style: none; padding: 0; counter-reset: passo; }
+  .passos > li {
+    counter-increment: passo; display: grid; grid-template-columns: 7mm 1fr; column-gap: 4mm;
+    align-items: start; margin-bottom: 5mm; break-inside: avoid;
+  }
+  .passos > li::before {
+    content: counter(passo);
+    margin-top: .3mm;
+    width: 7mm; height: 7mm; border-radius: 50%;
+    background: var(--agua); color: #fff; font-weight: 800; font-size: 10pt;
+    display: grid; place-items: center;
+  }
+
+  .nota {
+    border-radius: 8px; padding: 3mm 4.5mm; margin: 2mm 0 5mm;
+    background: var(--agua-clara); box-shadow: inset 0 0 0 1px #b5d6ff;
+    break-inside: avoid; max-width: 165mm;
+  }
+  .nota.cuidado { background: var(--atencao-fundo); box-shadow: inset 0 0 0 1px #f1c98a; }
+  .nota p:last-child { margin-bottom: 0; }
+
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 5mm; font-size: 9.8pt; }
+  th, td { text-align: left; vertical-align: top; padding: 2mm 3mm 2mm 0; border-bottom: 1px solid var(--linha); }
+  th { font-weight: 750; color: var(--tinta-suave); font-size: 9pt; }
+  tr { break-inside: avoid; }
+  td:first-child { white-space: nowrap; font-weight: 650; }
+
+  .sumario { list-style: none; padding: 0; margin: 4mm 0 0; }
+  .sumario li { display: flex; gap: 4mm; padding: 2.4mm 0; border-bottom: 1px solid var(--linha); margin: 0; }
+  .sumario li span:first-child { color: var(--agua); font-weight: 800; width: 6mm; }
+
+  .bom { color: var(--bom); font-weight: 700; }
+  .atencao { color: var(--atencao); font-weight: 700; }
+  .critico { color: var(--critico); font-weight: 700; }
+  .claro-fim { clear: both; }
+</style>
+</head>
+<body>
+
+<div class="capa">
+  <div class="marca">
+    <svg width="18" height="24" viewBox="0 0 18 24" aria-hidden="true"><path d="M9 0C9 0 0 10.5 0 15.5A9 9 0 0 0 18 15.5C18 10.5 9 0 9 0Z" fill="#0f6ad8"/></svg>
+    IrrigaTON
+  </div>
+  <h1>Guia de uso</h1>
+  <p class="sub">Como ligar o sistema, acompanhar a fazenda, regar, criar rotinas e cuidar dos aparelhos pelo painel.</p>
+  <div class="agua">
+    <svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z" fill="#8cc0ff"/></svg>
+  </div>
+  <figure><img src="imagens/fazenda.jpg" alt="A tela Fazenda do painel" /></figure>
+  <div class="rodape">
+    <strong>Irrigação inteligente com MQTT, .NET e Angular</strong>
+    Para quem vai operar o painel. A documentação técnica fica na pasta <code>docs</code> do projeto.
+  </div>
+</div>
+
+<main>
+
+<section class="nova-pagina">
+  <div class="abertura"><h2>O que tem neste guia</h2>
+  <p class="lead">O IrrigaTON rega cada área da fazenda quando o solo seca, a não ser que a chuva esteja chegando. Sensores medem a umidade, irrigadores ligam a água, e o painel mostra tudo ao vivo e deixa você regar na hora que quiser.</p>
+  </div>
+  <ol class="sumario">
+    <li><span>1</span><span>Ligar e desligar o sistema</span></li>
+    <li><span>2</span><span>Como o painel se organiza</span></li>
+    <li><span>3</span><span>A tela Fazenda</span></li>
+    <li><span>4</span><span>Regar e parar</span></li>
+    <li><span>5</span><span>Precisa de você</span></li>
+    <li><span>6</span><span>A tela de um irrigador</span></li>
+    <li><span>7</span><span>Agendamentos</span></li>
+    <li><span>8</span><span>Aparelhos: setores, irrigadores e sensores</span></li>
+    <li><span>9</span><span>Tema escuro e celular</span></li>
+    <li><span>10</span><span>Quando algo não sai como esperado</span></li>
+  </ol>
+
+  <h3>As palavras do painel</h3>
+  <table>
+    <tr><td>Irrigador</td><td>O aparelho que liga e desliga a água de uma área, como uma linha de gotejamento.</td></tr>
+    <tr><td>Sensor</td><td>Mede a umidade do solo, de 0% a 100%. Cada sensor mede para um irrigador.</td></tr>
+    <tr><td>Setor</td><td>Um grupo de irrigadores, como um talhão. Dá para regar o setor inteiro de uma vez.</td></tr>
+    <tr><td>Regra automática</td><td>Rega sozinha quando a média dos sensores de um irrigador fica abaixo de 30%, a não ser que venha chuva.</td></tr>
+    <tr><td>Agendamento</td><td>Uma rega de rotina, em horários fixos ou a cada tanto tempo.</td></tr>
+  </table>
+</section>
+
+<section class="nova-pagina">
+  <div class="abertura"><h2>1. Ligar e desligar o sistema</h2>
+  <p class="lead">Tudo roda no Docker: o broker MQTT, a fazenda simulada, a API, o banco e o painel. Não precisa instalar mais nada.</p>
+  </div>
+
+  <h3>Você vai precisar de</h3>
+  <ul>
+    <li><strong>Docker Desktop</strong>, ou outro Docker com o Compose.</li>
+    <li><strong>Internet</strong>, para a previsão do tempo. Sem ela o sistema funciona, mas rega sem consultar a chuva.</li>
+  </ul>
+
+  <h3>Na primeira vez</h3>
+  <ol class="passos">
+    <li><div><strong>Baixe o projeto</strong> e entre na pasta dele.
+      <pre>git clone https://github.com/jgltrindade/irrigaTON.git
+cd irrigaTON</pre></div></li>
+    <li><div><strong>Crie o arquivo de configuração</strong> a partir do exemplo.
+      <pre>copy .env.example .env</pre>
+      Abra o <code>.env</code> num editor de texto e troque <code>MYSQL_PASSWORD</code> e <code>MYSQL_ROOT_PASSWORD</code> por senhas suas. Esse arquivo não vai para o Git.</div></li>
+    <li><div><strong>Suba o sistema.</strong> Na primeira vez, o Docker baixa e compila tudo, o que leva alguns minutos.
+      <pre>docker compose up -d --build</pre></div></li>
+    <li><div><strong>Abra o painel</strong> em <code>http://localhost:8080</code>. Quando o canto do menu mostrar <span class="bom">Ao vivo</span>, os dados estão chegando.</div></li>
+  </ol>
+
+  <div class="nota">
+    <p>Com o banco vazio, o sistema já cria uma <strong>fazenda de exemplo</strong>: Talhão Norte e Talhão Sul, quatro irrigadores (Linha 1 a Linha 4), dois sensores em cada um e duas rotinas de rega. Para começar vazio, ponha <code>DEMONSTRACAO=false</code> no <code>.env</code> antes de subir.</p>
+  </div>
+
+  <h3>No dia a dia</h3>
+  <table>
+    <tr><th>Para</th><th>Rode na pasta do projeto</th></tr>
+    <tr><td>Ligar</td><td><code>docker compose up -d</code></td></tr>
+    <tr><td>Desligar, guardando os dados</td><td><code>docker compose down</code></td></tr>
+    <tr><td>Ver o que está rodando</td><td><code>docker compose ps</code></td></tr>
+    <tr><td>Apagar tudo e começar do zero</td><td><code>docker compose down -v</code>. Apaga o histórico e o cadastro</td></tr>
+  </table>
+
+  <div class="nota cuidado">
+    <p>A fazenda é simulada, e de vez em quando o simulador cria falhas de propósito: uma leitura repetida, um valor absurdo, um aparelho que cai e volta. Isso mostra como o sistema se defende. Para uma demonstração sem sustos, ponha <code>SIMULADOR_FALHAS=0</code> no <code>.env</code> e rode <code>docker compose up -d</code> de novo.</p>
+  </div>
+</section>
+
+<section>
+  <div class="abertura"><h2>2. Como o painel se organiza</h2>
+  <p>O menu à esquerda leva às três telas:</p>
+  <table>
+    <tr><td>Fazenda</td><td>A operação do dia a dia: quem está regando, o que precisa de atenção, e os botões para regar.</td></tr>
+    <tr><td>Agendamentos</td><td>As regas de rotina.</td></tr>
+    <tr><td>Aparelhos</td><td>O cadastro: setores, irrigadores, sensores e quem mede para quem.</td></tr>
+  </table>
+  <p>No pé do menu ficam o <strong>estado da conexão</strong> e o <strong>botão de tema</strong>, que troca entre claro e escuro.</p>
+  <table>
+    <tr><td><span class="bom">Ao vivo</span></td><td>Tudo chegando em tempo real. Não precisa recarregar a página.</td></tr>
+    <tr><td>Conectando</td><td>O painel acabou de abrir e está buscando os dados.</td></tr>
+    <tr><td><span class="atencao">Reconectando à API</span></td><td>A conexão caiu. O painel tenta de novo sozinho e, quando volta, busca tudo de novo para não perder nada.</td></tr>
+  </table>
+  <p>Todo estado aparece com um ícone e um texto, nunca só com a cor.</p>
+</section>
+
+<section>
+  <h2>3. A tela Fazenda</h2>
+  <p class="lead">É a tela de abertura. Em poucos segundos ela responde a três perguntas: o que está regando, o que precisa de mim, e se vai chover.</p>
+  <figure>
+    <img src="imagens/fazenda.jpg" alt="A tela Fazenda" />
+    <figcaption>A Fazenda com o resumo, a régua das próximas horas, os blocos de cada irrigador por setor e, à direita, o que precisa de você.</figcaption>
+  </figure>
+  </div>
+
+  <h3>Abas de setor</h3>
+  <p>Ao lado do título, <strong>Todos</strong> mostra a fazenda inteira, e cada setor mostra só os irrigadores dele.</p>
+
+  <h3>O resumo</h3>
+  <p>A faixa logo abaixo do título tem sempre as mesmas partes, para a página não pular quando algo muda:</p>
+  <ul>
+    <li><strong>Regando:</strong> quantos estão regando agora, e quais.</li>
+    <li><strong>Precisam de você:</strong> quantos problemas pedem uma ação sua (veja a seção 5).</li>
+    <li><strong>Offline:</strong> quantos aparelhos perderam a conexão.</li>
+    <li><strong>Chuva nas próximas 6 h:</strong> quanto deve chover e a maior chance no período, segundo o Open-Meteo.</li>
+    <li><strong>Parar todos:</strong> desliga de uma vez todos que estão regando. Fica apagado quando nada rega.</li>
+  </ul>
+  <p>Regando, Precisam de você e Offline também são filtros: um toque mostra só os irrigadores daquele grupo, e outro toque volta a mostrar todos.</p>
+
+  <h3>A régua das próximas horas</h3>
+  <p>Mostra as próximas 12 horas. A faixa listrada é a chuva prevista, e cada marca com horário é uma rega agendada. Passe o mouse ou o foco do teclado sobre uma marca para ver o nome do agendamento.</p>
+
+  <h3>Os blocos</h3>
+  <p>Cada irrigador tem um bloco com a umidade média do solo, o nome, a situação e quantos sensores entraram na média. Um toque no nome abre a tela do irrigador.</p>
+  <table>
+    <tr><td><span class="bom">Umidade adequada</span></td><td>30% ou mais. Não precisa regar.</td></tr>
+    <tr><td><span class="atencao">Solo seco</span></td><td>Abaixo de 30%. A regra vai regar, a não ser que venha chuva.</td></tr>
+    <tr><td><span class="critico">Umidade crítica</span></td><td>Abaixo de 15%. A regra rega mesmo com chuva prevista.</td></tr>
+    <tr><td>Regando, desliga em…</td><td>A água está ligada, com a contagem até desligar.</td></tr>
+    <tr><td><span class="critico">Offline</span></td><td>O aparelho perdeu a conexão. Os botões de regar ficam apagados até ele voltar.</td></tr>
+  </table>
+</section>
+
+<section>
+  <div class="abertura"><h2>4. Regar e parar</h2>
+  <p class="lead">Regar é um toque. O painel mostra o pedido saindo, chegando e sendo confirmado pelo aparelho.</p>
+  </div>
+
+  <h3>Um irrigador</h3>
+  <p>No bloco, toque em <strong>10 s</strong>, <strong>30 s</strong> ou <strong>1 min</strong> ao lado de <strong>Regar</strong>. Enquanto a água corre, o bloco <strong>enche como uma caixa d'água</strong>: começa vazio e fica cheio quando a rega termina. Para interromper antes, toque em <strong>Parar a rega</strong>.</p>
+  <figure class="metade">
+    <img src="imagens/bloco-regando.png" alt="Bloco da Linha 1 regando, cheio de água até quase o topo" />
+    <figcaption>A Linha 1 no fim de uma rega de 1 min: a água subiu quase até o topo. Embaixo, o andamento do pedido.</figcaption>
+  </figure>
+  <p>Embaixo do bloco aparece quem pediu e como está o pedido, por exemplo <span class="bom">Você pediu 1 min de rega: confirmado.</span> Os pedidos da regra automática aparecem da mesma forma: <em>A regra pediu 10 s de rega</em>.</p>
+
+  <h3>Um setor inteiro</h3>
+  <p>Ao lado do nome do setor há os mesmos botões. Eles regam todos os irrigadores do setor, e <strong>Parar</strong> aparece quando algum deles está regando. Irrigadores offline ficam de fora, e o painel avisa quais.</p>
+
+  <h3>Outra duração</h3>
+  <p>Na tela do irrigador, o campo <strong>Outra duração</strong> aceita de 1 a 300 segundos.</p>
+
+  <h3>O caminho de um pedido</h3>
+  <table>
+    <tr><td>Na fila</td><td>O pedido foi registrado e vai sair em instantes.</td></tr>
+    <tr><td>Esperando o aparelho</td><td>O pedido saiu. Sem resposta em 10 s, é enviado de novo, até 3 vezes.</td></tr>
+    <tr><td><span class="bom">Confirmado</span></td><td>O aparelho fez o que foi pedido.</td></tr>
+    <tr><td><span class="critico">Recusado</span></td><td>O aparelho respondeu que não pôde, com o motivo.</td></tr>
+    <tr><td><span class="atencao">Sem resposta</span></td><td>O aparelho não respondeu depois de 3 envios, ou o pedido passou de 1 min sem sair. Ele não é mais enviado, porque o solo pode ter mudado.</td></tr>
+  </table>
+  <div class="nota"><p>Um pedido repetido nunca rega duas vezes: o aparelho reconhece a repetição, confirma de novo e não repete a ação.</p></div>
+</section>
+
+<section>
+  <div class="abertura"><h2>5. Precisa de você</h2>
+  <p class="lead">A coluna à direita da Fazenda junta tudo que a regra e os agendamentos não resolvem sozinhos. Quando está vazia, mostra <span class="bom">Nada precisa de você agora</span>.</p>
+  </div>
+  <p>Cada item vem com o botão que resolve:</p>
+  <table>
+    <tr><th>Aviso</th><th>O que fazer</th></tr>
+    <tr><td>Linha 1 está offline</td><td>Verifique a energia e a rede do aparelho. Os pedidos voltam a funcionar quando ele reconectar.</td></tr>
+    <tr><td>Linha 1 não tem sensores</td><td><strong>Resolver em Aparelhos</strong>: associe pelo menos um sensor. Sem sensor, a regra não rega.</td></tr>
+    <tr><td>Linha 1 está sem leitura</td><td>Nenhum sensor dele mediu nos últimos 2 min. Veja os sensores em <strong>Ver irrigador</strong>.</td></tr>
+    <tr><td>Sensor 2, de Linha 1, parou de medir</td><td>Um sensor ficou fora da média. A média segue com os outros.</td></tr>
+    <tr><td>Linha 1 com solo seco</td><td>Aparece quando a regra automática dele está desligada. Regue pelo bloco ou ligue a regra.</td></tr>
+    <tr><td>Linha 1 não confirmou o pedido</td><td><strong>Pedir de novo</strong> reenvia o mesmo pedido.</td></tr>
+    <tr><td>2 sensores não medem para nenhum irrigador</td><td><strong>Resolver em Aparelhos</strong>: escolha para qual irrigador cada um mede.</td></tr>
+  </table>
+
+  <h3>Próximas regas e comandos recentes</h3>
+  <p>Abaixo dos avisos ficam as <strong>próximas regas agendadas</strong>, com o horário e quanto falta, e os <strong>comandos recentes</strong> da fazenda inteira, com quem pediu e a situação de cada um.</p>
+</section>
+
+<section>
+  <div class="abertura"><h2>6. A tela de um irrigador</h2>
+  <p class="lead">Abre com um toque no nome do irrigador. Tem tudo sobre ele: o solo agora, os últimos 30 minutos, e o porquê de cada rega.</p>
+  <figure>
+    <img src="imagens/irrigador.jpg" alt="Tela da Linha 1 regando, com o gráfico dos últimos 30 minutos" />
+    <figcaption>A Linha 1 no fim de uma rega: a umidade subiu de 13% para quase 100%.</figcaption>
+  </figure>
+  </div>
+  <ul>
+    <li><strong>O solo em corte</strong> mostra a umidade média e as linhas de 30% (mínima) e 15% (crítica).</li>
+    <li><strong>Os botões de rega</strong> e o campo <strong>Outra duração</strong>.</li>
+    <li><strong>Sensores:</strong> a leitura de cada um e há quanto tempo chegou. <strong>Associar ou desassociar sensores</strong> leva a Aparelhos.</li>
+    <li><strong>Chuva nas próximas 6 h</strong>, com o horário da última consulta ao Open-Meteo.</li>
+    <li><strong>Regra automática:</strong> desmarque <em>Regar sozinho quando o solo secar</em> para esse irrigador regar só por agendamento ou por você.</li>
+    <li><strong>Últimos 30 minutos:</strong> a linha é a umidade média, as faixas claras são as regas, e as linhas tracejadas são os limites da regra. <strong>Ver os últimos pontos em tabela</strong> mostra os mesmos números em texto.</li>
+  </ul>
+  <figure>
+    <img src="imagens/irrigador-historico.jpg" alt="Parte de baixo da tela do irrigador, com a regra automática, agendamentos e comandos" />
+    <figcaption>Mais abaixo: a regra automática, os agendamentos que regam este irrigador e a tabela de comandos.</figcaption>
+  </figure>
+  <h3>Por que regou, ou não</h3>
+  <p>No fim da tela, cada decisão da regra e dos agendamentos vem com o motivo em português: <em>Umidade adequada</em>, <em>Chuva prevista</em>, <em>Aguardando a água chegar aos sensores</em> e assim por diante. Se um irrigador não regou quando você esperava, a resposta está aqui.</p>
+</section>
+
+<section>
+  <div class="abertura"><h2>7. Agendamentos</h2>
+  <p class="lead">Para regas de rotina: todo dia às 6h, a cada 30 min durante a tarde, só nos dias úteis.</p>
+  <figure>
+    <img src="imagens/agendamentos.jpg" alt="Lista de agendamentos" />
+    <figcaption>Cada cartão diz quando roda, o que rega, se pula quando não precisa, e a próxima e a última vez.</figcaption>
+  </figure>
+  </div>
+  <table>
+    <tr><td>Ativo</td><td>Desmarque para pausar a rotina sem perder a configuração.</td></tr>
+    <tr><td>Rodar agora</td><td>Rega já, sem mudar os próximos horários.</td></tr>
+    <tr><td>Editar, Excluir</td><td>Mudam ou apagam a rotina.</td></tr>
+  </table>
+
+  <h3>Criar um agendamento</h3>
+  <ol class="passos">
+    <li><div>Toque em <strong>Novo agendamento</strong>.</div></li>
+    <li><div>Dê um <strong>nome</strong> e a <strong>duração da rega</strong>, de 1 a 300 segundos.</div></li>
+    <li><div>Em <strong>Quando</strong>, escolha <strong>Em horários fixos</strong> (use <strong>Adicionar horário</strong> para mais de um) ou <strong>A cada tanto tempo</strong>, com o intervalo, de no mínimo 5 min, e a janela do dia.</div></li>
+    <li><div>Marque os <strong>dias da semana</strong>. <strong>Todo dia</strong> e <strong>Dias úteis</strong> são atalhos.</div></li>
+    <li><div>Em <strong>O que regar</strong>, marque um setor inteiro, irrigadores soltos, ou os dois.</div></li>
+    <li><div>Deixe <strong>Pular se chover ou se o solo já estiver úmido</strong> marcado para a rotina só regar quando precisa. Desmarcado, ela rega sempre, como um timer.</div></li>
+    <li><div>Salve. A próxima rega aparece no cartão e na régua da Fazenda.</div></li>
+  </ol>
+  <figure>
+    <img src="imagens/agendamento-novo.jpg" alt="Formulário de novo agendamento" />
+    <figcaption>O formulário de um agendamento.</figcaption>
+  </figure>
+  <div class="nota">
+    <ul style="margin:0">
+      <li>Um <strong>setor inteiro</strong> inclui os irrigadores que entrarem nele depois.</li>
+      <li>Os horários são no fuso da fazenda, mostrado no topo da tela.</li>
+      <li>Se o sistema estava desligado e perdeu um horário por mais de 5 min, aquela rega é registrada como perdida e não acontece atrasada.</li>
+      <li>Dois agendamentos no mesmo horário para o mesmo irrigador regam uma vez só.</li>
+      <li>A regra automática continua valendo junto com os agendamentos.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="abertura"><h2>8. Aparelhos</h2>
+  <p class="lead">O cadastro da fazenda, organizado por setor. Cada sensor mede para um irrigador, e o irrigador decide pela média dos seus sensores.</p>
+  <figure>
+    <img src="imagens/aparelhos.jpg" alt="Tela Aparelhos com os setores Talhão Norte e Talhão Sul" />
+    <figcaption>Cada setor lista os irrigadores dele. Embaixo de cada irrigador ficam os sensores que medem para ele.</figcaption>
+  </figure>
+  </div>
+  <p>Em cada irrigador:</p>
+  <ul>
+    <li>O <strong>interruptor Regra automática</strong> liga ou desliga a rega sozinha.</li>
+    <li>O selo <span class="bom">Online</span> ou <span class="critico">Offline</span> mostra a conexão.</li>
+    <li><strong>Editar</strong> muda o nome e o setor, ou remove o irrigador. Os sensores dele mudam de setor junto.</li>
+  </ul>
+
+  <h3>Sensores</h3>
+  <p>Cada sensor aparece como uma etiqueta com a última leitura. Um toque na etiqueta abre a edição: o <strong>nome</strong>, <strong>para qual irrigador mede</strong> e <strong>Remover sensor</strong>. O sensor fica sempre no setor do irrigador para o qual mede.</p>
+  <figure>
+    <img src="imagens/aparelhos-sensor.jpg" alt="Edição do Sensor 4, com os campos nome e Mede para" />
+    <figcaption>Editando o Sensor 4. Para mudar de irrigador, escolha outro em <em>Mede para</em> e salve.</figcaption>
+  </figure>
+  <p>Para trazer um sensor para um irrigador, use <strong>+ Associar sensor</strong> ao lado das etiquetas e escolha o sensor. Ele deixa de medir para o irrigador anterior.</p>
+
+  <h3>Setores</h3>
+  <p><strong>Novo setor</strong> cria um setor vazio. O <strong>Editar</strong> do setor muda o nome ou exclui o setor. Ao excluir, os irrigadores dele ficam sem setor, e os agendamentos deixam de regar aquele setor. Nada é apagado além do setor.</p>
+
+  <h3>Cadastrar um aparelho</h3>
+  <p>Aparelhos novos que se conectam ao broker <strong>entram sozinhos</strong>, sem setor, e aparecem num aviso no topo da tela. Escolha o setor deles em <strong>Editar</strong>. Para cadastrar antes de o aparelho se conectar, use <strong>Cadastrar aparelho</strong>, escolha <strong>Irrigador</strong> ou <strong>Sensor de umidade</strong> e preencha o <strong>Id</strong>, que é o mesmo usado pelo aparelho no MQTT, por exemplo <code>irrigador-05</code>.</p>
+  <figure>
+    <img src="imagens/aparelhos-cadastro.jpg" alt="Painel Cadastrar aparelho com Id, Nome e Setor" />
+    <figcaption>Cadastrando um irrigador. Para um sensor, o painel pede para qual irrigador ele mede.</figcaption>
+  </figure>
+  <div class="nota"><p>Remover um aparelho guarda o histórico dele, e as mensagens que ele mandar depois são ignoradas. Para trazê-lo de volta, cadastre de novo com o mesmo Id: ele volta com o histórico.</p></div>
+</section>
+
+<section>
+  <h2>9. Tema escuro e celular</h2>
+  <h3>Tema</h3>
+  <p>O botão redondo no pé do menu, com a lua ou o sol, troca entre o tema claro e o escuro. Até você escolher, o painel segue o tema do sistema. Depois do primeiro toque, ele lembra da sua escolha neste navegador.</p>
+  <figure>
+    <img src="imagens/fazenda-escuro.jpg" alt="A Fazenda no tema escuro, com a Linha 3 regando" />
+    <figcaption>O tema escuro, com a Linha 3 regando por pedido da regra.</figcaption>
+  </figure>
+
+  <h3>Celular</h3>
+  <figure class="celular">
+    <img src="imagens/celular.jpg" alt="A Fazenda no celular" />
+    <figcaption>A Fazenda num celular.</figcaption>
+  </figure>
+  <p>O painel funciona no navegador do celular, na mesma rede do computador que roda o sistema. O menu vai para o topo, os blocos ficam um embaixo do outro, e o resumo rola de lado com <strong>Parar todos</strong> sempre à vista.</p>
+  <p>Por segurança, as portas do sistema só aceitam conexões do próprio computador. Para abrir no celular, é preciso liberar a porta do painel na rede local, de preferência numa rede de confiança.</p>
+  <div class="claro-fim"></div>
+</section>
+
+<section>
+  <h2>10. Quando algo não sai como esperado</h2>
+  <table>
+    <tr><th>O que acontece</th><th>O que fazer</th></tr>
+    <tr><td>O Compose para e pede o <code>.env</code></td><td>Faltou criar o <code>.env</code> ou preencher as duas senhas. Veja a seção 1.</td></tr>
+    <tr><td>A página não abre</td><td>Rode <code>docker compose ps</code> e veja se tudo está <em>running</em>. Se a porta 8080 já estiver em uso, mude <code>PAINEL_PORTA</code> no <code>.env</code>.</td></tr>
+    <tr><td>Reconectando à API</td><td>A API parou ou está reiniciando. Veja o motivo com <code>docker compose logs api</code>. O painel volta sozinho quando ela voltar.</td></tr>
+    <tr><td>Não foi possível carregar os dados</td><td>A API respondeu com erro. Confira se o MySQL está de pé com <code>docker compose ps</code>.</td></tr>
+    <tr><td>Um irrigador ficou offline</td><td>Na simulação, quedas fazem parte das falhas de propósito, e o aparelho volta em segundos. Se não voltar, rode <code>docker compose restart simulador</code>.</td></tr>
+    <tr><td>Os botões de regar estão apagados</td><td>O irrigador está offline. Os pedidos voltam quando ele reconectar.</td></tr>
+    <tr><td>Sem previsão</td><td>O Open-Meteo não respondeu, ou falta internet. A última previsão vale por 3 h. Depois disso, a regra rega sem olhar a chuva, por segurança.</td></tr>
+    <tr><td>A regra não regou o solo seco</td><td>Veja <strong>Por que regou, ou não</strong> na tela do irrigador. Os motivos mais comuns: chuva prevista, uma rega há menos de 2 min (a água ainda está chegando aos sensores), regra desligada ou nenhum sensor com leitura.</td></tr>
+    <tr><td>Um pedido ficou sem resposta</td><td>O aparelho não respondeu a 3 envios. Use <strong>Pedir de novo</strong> em Precisa de você.</td></tr>
+    <tr><td>Uma leitura absurda apareceu</td><td>Valores fora de 0% a 100% são guardados, mas ficam fora da média e da regra.</td></tr>
+  </table>
+
+  <h3>Para saber mais</h3>
+  <p>A pasta <code>docs</code> do projeto explica por dentro: a arquitetura, as mensagens MQTT, a API, a regra em detalhe, o painel, a configuração e como desenvolver.</p>
+</section>
+
+</main>
+</body>
+</html>

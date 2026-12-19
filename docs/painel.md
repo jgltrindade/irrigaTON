@@ -1,0 +1,119 @@
+# Painel
+
+O painel é um app Angular 22 com componentes *standalone*, *signals* e sem Zone.js. Em produção, o nginx serve os arquivos estáticos e repassa `/api` para a API, inclusive o fluxo de eventos. Em desenvolvimento, o `ng serve` faz o mesmo pelo `proxy.conf.json`.
+
+## Organização
+
+```
+frontend/src/
+├── index.html            o tema é aplicado aqui, antes do Angular subir
+├── styles.css            os tokens de cor, tipografia e raio, no claro e no escuro
+└── app/
+    ├── app.*             a moldura: menu lateral, estado da conexão e botão de tema
+    ├── app.routes.ts     as quatro telas, carregadas sob demanda
+    ├── dados/            estado, chamadas à API e contas, sem nada de tela
+    ├── componentes/      peças reutilizadas pelas telas
+    └── paginas/          uma pasta de arquivos por tela
+```
+
+| Rota | Tela | O que faz |
+| --- | --- | --- |
+| `/` | `PaginaFazenda` | Operação do dia a dia: resumo, régua das próximas horas, blocos por setor, pendências |
+| `/irrigadores/:id` | `PaginaIrrigador` | Um irrigador: solo, rega, sensores, gráfico de 30 min, agendamentos, comandos e decisões |
+| `/agendamentos` | `PaginaAgendamentos` | Lista e formulário de agendamentos |
+| `/aparelhos` | `PaginaAparelhos` | Cadastro: setores, irrigadores, sensores e associações |
+
+### `dados/`
+
+| Arquivo | Papel |
+| --- | --- |
+| `fazenda.store.ts` | O estado da fazenda em *signals*. Carrega pelos `GET`, aplica os eventos ao vivo e envia os comandos |
+| `api.service.ts` | Uma função por rota da API, e `mensagemDeErro`, que transforma um *Problem Details* numa frase para a tela |
+| `modelos.ts` | Os tipos que a API devolve |
+| `mesclagem.ts` | Funções puras para juntar um evento ao estado: substituir um item, mesclar um comando, andar a série de umidade, calcular a média dos sensores |
+| `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, sem sensor ou sem leitura, sensor parado, solo seco com a regra desligada, comando recusado ou sem resposta, sensores soltos |
+| `relogio.ts` | Um *signal* com a hora, atualizado a cada segundo. Faz os "há 5 s" contarem e a água subir no bloco |
+| `formatos.ts` | Números, durações e horários no fuso da fazenda |
+| `tema.ts` | Claro ou escuro |
+
+As contas ficam em funções puras, fora dos componentes, e têm testes no Vitest (`*.spec.ts`).
+
+### `componentes/`
+
+| Componente | Onde aparece |
+| --- | --- |
+| `cartao-de-irrigador` | O bloco de cada irrigador na Fazenda. Enquanto rega, enche de água do começo ao fim da rega |
+| `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do irrigador |
+| `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
+| `medidor-de-solo` | O solo em corte, na tela do irrigador |
+| `grafico-de-umidade` | A média dos últimos 30 min, com os trechos de rega e os limites da regra, e a tabela equivalente |
+| `tabela-de-comandos`, `lista-de-decisoes` | O histórico na tela do irrigador |
+| `situacao` | O texto da situação de um irrigador e o andamento de um pedido de rega |
+| `icone-de-estado` | Os ícones de bom, atenção, crítico e andamento, para que a cor nunca seja a única pista |
+
+## Estado e tempo real
+
+O `FazendaStore` é um serviço único (`providedIn: 'root'`). As telas leem *signals* e *computeds* dele, como `irrigadores()`, `regando()` e `pendencias()`, e nunca guardam cópia própria do cadastro.
+
+```mermaid
+sequenceDiagram
+  participant P as painel
+  participant A as api
+  P->>A: abre GET /api/eventos (EventSource)
+  A-->>P: conexão aberta
+  P->>A: GET configuracao, previsao, comandos, fazenda, agendamentos
+  A-->>P: estado inteiro
+  loop ao vivo
+    A-->>P: event: leitura / sensor / irrigador / comando / ...
+    P->>P: aplica o evento no signal certo
+  end
+  Note over P,A: a conexão cai
+  P->>P: "Reconectando à API"
+  P->>A: o EventSource reconecta sozinho
+  P->>A: recarrega tudo pelos GET
+```
+
+### Tempo real
+
+- **Ordem:** o painel abre o fluxo **antes** de carregar o estado. Assim, nada que aconteça durante a carga se perde.
+- **Reconexão:** o `EventSource` reconecta sozinho. A cada `onopen`, o store recarrega tudo, para cobrir o que aconteceu enquanto a conexão estava fora. O menu mostra "Conectando", "Ao vivo" ou "Reconectando à API".
+- **Cadastro:** o evento `cadastro` não traz o item, só avisa. O store junta avisos seguidos numa recarga só, depois de 250 ms.
+- **Resposta otimista:** quem acabou de salvar algo chama `atualizarLocal` com a resposta da API, sem esperar o evento.
+- **Irrigador aberto:** a série de umidade, as decisões e os comandos detalhados só são mantidos para o irrigador aberto na tela.
+
+### Comandos
+
+`regar`, `parar`, `comandarSetor` e `pararTodos` mostram o andamento de cada pedido. O store guarda quem está enviando (`enviando`), a última falha de cada alvo (`falhas`) e uma frase sobre a última ação em lote (`retorno`). O andamento depois disso vem dos eventos `comando`: esperando, confirmado, recusado ou sem resposta.
+
+## Tema claro e escuro
+
+- `styles.css` define os tokens do claro em `:root` e os do escuro em `:root[data-tema='escuro']`.
+- O `TemaService` decide o tema e o escreve em `data-tema` no `<html>`. Até a pessoa escolher, segue o `prefers-color-scheme` do sistema, inclusive se ele mudar com o painel aberto. Depois de um toque no botão, a escolha fica no `localStorage` (`irrigaton.tema`).
+- Um script curto no `index.html` aplica o tema antes do Angular subir. Sem ele, a página abriria clara por um instante antes de escurecer.
+
+Os componentes usam só os tokens (`var(--painel)`, `var(--agua)`...), nunca cores fixas. Por isso, trocar de tema não pede nada de cada componente.
+
+## Acessibilidade e movimento
+
+- Cada estado tem ícone e texto, além da cor.
+- Os botões com ícone têm `aria-label`. As áreas que mudam sozinhas, como o retorno de um pedido, usam `role="status"`.
+- O foco do teclado é visível em tudo que é clicável. A régua do dia mostra o detalhe de cada rega também no foco, não só no mouse.
+- Com "reduzir movimento" ligado no sistema, a água do bloco não ondula e as transições somem.
+- O resumo da Fazenda tem sempre as mesmas quatro partes, para a página não pular quando algo muda.
+
+## Build e servidor
+
+```powershell
+cd frontend
+npm install
+npm start                       # http://localhost:4200, com /api repassado para localhost:5080
+npx ng build                    # gera dist/painel
+npx ng test --watch=false       # Vitest
+```
+
+O `Dockerfile` do painel compila com Node e copia o resultado para um nginx. O `nginx.conf`:
+
+- repassa `/api/eventos` sem buffer e com leitura de até 1 h, como o SSE precisa;
+- resolve o nome `api` a cada 10 s, para um reinício da API não quebrar o painel;
+- guarda em cache para sempre os arquivos com hash no nome, e nunca o `index.html`;
+- devolve o `index.html` para qualquer rota desconhecida, para o roteador do Angular cuidar dela.
