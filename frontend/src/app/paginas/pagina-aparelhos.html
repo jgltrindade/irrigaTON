@@ -1,0 +1,232 @@
+<main>
+  <header class="cabeca">
+    <h1>Aparelhos</h1>
+    <p class="suave">
+      Aparelhos que se conectam ao broker e ainda não estão aqui entram sozinhos, sem setor.
+      Cada sensor mede para um irrigador, e o irrigador decide pela média dos seus sensores.
+    </p>
+  </header>
+
+  <p class="aviso" [class.erro]="aviso()?.erro" aria-live="polite">{{ aviso()?.texto }}</p>
+
+  <section class="setores" aria-labelledby="titulo-setores">
+    <h2 id="titulo-setores">Setores</h2>
+    <ul>
+      @for (s of store.setores(); track s.id) {
+        @let n = contagem().get(s.id);
+        <li>
+          @if (renomeando() === s.id) {
+            <form class="renomear" (ngSubmit)="renomearSetor(s)">
+              <input name="nome-setor" [(ngModel)]="nomeDoSetor" maxlength="80" aria-label="Novo nome do setor" />
+              <button type="submit" class="botao botao-agua">Salvar</button>
+              <button type="button" class="botao" (click)="renomeando.set(null)">Cancelar</button>
+            </form>
+          } @else {
+            <span class="nome">{{ s.nome }}</span>
+            <span class="suave">
+              {{ plural(n?.irrigadores ?? 0, 'irrigador', 'irrigadores') }}, {{ plural(n?.sensores ?? 0, 'sensor', 'sensores') }}
+            </span>
+            <span class="acoes">
+              <button type="button" class="botao-texto" (click)="comecarRenomear(s)">Renomear</button>
+              <button type="button" class="botao-texto perigo" (click)="excluirSetor(s)">Excluir</button>
+            </span>
+          }
+        </li>
+      } @empty {
+        @if (store.carregado()) { <li class="suave">Nenhum setor. Crie um para agrupar irrigadores e sensores.</li> }
+      }
+    </ul>
+    <form class="novo" (ngSubmit)="criarSetor()">
+      <label class="campo">
+        <span>Novo setor</span>
+        <input name="novo-setor" [(ngModel)]="novoSetor" maxlength="80" placeholder="Ex.: Pivô 3" />
+      </label>
+      <button type="submit" class="botao" [disabled]="!novoSetor.trim()">Criar setor</button>
+    </form>
+  </section>
+
+  <div class="filtro" role="group" aria-label="Mostrar aparelhos do setor">
+    <button type="button" [class.ativo]="filtro() === 'todos'" [attr.aria-pressed]="filtro() === 'todos'" (click)="filtro.set('todos')">Todos</button>
+    @for (s of store.setores(); track s.id) {
+      <button type="button" [class.ativo]="filtro() === s.id" [attr.aria-pressed]="filtro() === s.id" (click)="filtro.set(s.id)">{{ s.nome }}</button>
+    }
+    @if (temSemSetor()) {
+      <button type="button" [class.ativo]="filtro() === 'sem'" [attr.aria-pressed]="filtro() === 'sem'" (click)="filtro.set('sem')">Sem setor</button>
+    }
+  </div>
+
+  <section aria-labelledby="titulo-irrigadores">
+    <h2 id="titulo-irrigadores">Irrigadores</h2>
+    <div class="rolagem">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th scope="col">Irrigador</th>
+            <th scope="col">Setor</th>
+            <th scope="col">Sensores</th>
+            <th scope="col">Regra automática</th>
+            <th scope="col">Situação</th>
+            <th scope="col"><span class="sr-only">Ações</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of irrigadores(); track i.id) {
+            <tr>
+              <td>
+                <input class="nome-inline" [value]="i.nome" [attr.aria-label]="'Nome do ' + i.id" maxlength="80"
+                       (change)="atualizarIrrigador(i, { nome: valor($event).trim() }, 'Nome salvo.')" />
+                <a class="id" [routerLink]="['/irrigadores', i.id]">{{ i.id }}</a>
+              </td>
+              <td>
+                <select [attr.aria-label]="'Setor do ' + i.id" (change)="atualizarIrrigador(i, { setorId: setorDoSelect($event) }, (i.nome || i.id) + ' mudou de setor, com os sensores dele.')">
+                  <option value="" [selected]="i.setorId === null">Sem setor</option>
+                  @for (s of store.setores(); track s.id) {
+                    <option [value]="s.id" [selected]="i.setorId === s.id">{{ s.nome }}</option>
+                  }
+                </select>
+              </td>
+              <td>{{ sensoresDe(i.id) }}</td>
+              <td>
+                <label class="alternar">
+                  <input type="checkbox" [checked]="i.regaAutomatica"
+                         (change)="atualizarIrrigador(i, { regaAutomatica: $any($event.target).checked }, 'Regra automática ' + ($any($event.target).checked ? 'ligada' : 'desligada') + ' para ' + (i.nome || i.id) + '.')" />
+                  <span class="sr-only">Regra automática para {{ i.nome || i.id }}</span>
+                  {{ i.regaAutomatica ? 'ligada' : 'desligada' }}
+                </label>
+              </td>
+              <td>
+                @if (i.online) {
+                  <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Online</span>
+                } @else {
+                  <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
+                }
+              </td>
+              <td><button type="button" class="botao-texto perigo" (click)="removerIrrigador(i)">Remover</button></td>
+            </tr>
+          } @empty {
+            @if (store.carregado()) { <tr><td colspan="6" class="suave">Nenhum irrigador aqui.</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <details>
+      <summary>Cadastrar um irrigador</summary>
+      <form class="novo" (ngSubmit)="cadastrarIrrigador()">
+        <label class="campo">
+          <span>Id</span>
+          <input name="irrigador-id" [(ngModel)]="novoIrrigador.id" maxlength="64" placeholder="irrigador-05" />
+          <span class="ajuda">O mesmo do tópico MQTT do aparelho.</span>
+        </label>
+        <label class="campo">
+          <span>Nome</span>
+          <input name="irrigador-nome" [(ngModel)]="novoIrrigador.nome" maxlength="80" placeholder="Linha 5" />
+        </label>
+        <label class="campo">
+          <span>Setor</span>
+          <select name="irrigador-setor" [(ngModel)]="novoIrrigador.setorId">
+            <option [ngValue]="null">Sem setor</option>
+            @for (s of store.setores(); track s.id) { <option [ngValue]="s.id">{{ s.nome }}</option> }
+          </select>
+        </label>
+        <button type="submit" class="botao botao-agua" [disabled]="!novoIrrigador.id.trim()">Cadastrar irrigador</button>
+      </form>
+    </details>
+  </section>
+
+  <section aria-labelledby="titulo-sensores">
+    <h2 id="titulo-sensores">Sensores de umidade</h2>
+    <div class="rolagem">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th scope="col">Sensor</th>
+            <th scope="col">Mede para</th>
+            <th scope="col">Setor</th>
+            <th scope="col">Última leitura</th>
+            <th scope="col">Situação</th>
+            <th scope="col"><span class="sr-only">Ações</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of sensores(); track s.id) {
+            <tr>
+              <td>
+                <input class="nome-inline" [value]="s.nome" [attr.aria-label]="'Nome do ' + s.id" maxlength="80"
+                       (change)="atualizarSensor(s, { nome: valor($event).trim() }, 'Nome salvo.')" />
+                <span class="id">{{ s.id }}</span>
+              </td>
+              <td>
+                <select [attr.aria-label]="'Irrigador do ' + s.id" (change)="associar(s, $event)" [class.solto]="!s.irrigadorId">
+                  <option value="" [selected]="!s.irrigadorId">Nenhum irrigador</option>
+                  @for (i of store.irrigadores(); track i.id) {
+                    <option [value]="i.id" [selected]="s.irrigadorId === i.id">{{ i.nome || i.id }}</option>
+                  }
+                </select>
+              </td>
+              <td>
+                @if (s.irrigadorId) {
+                  <span class="suave" title="O sensor fica no setor do irrigador">{{ nomeDoSetorDe(setorDoIrrigador(s.irrigadorId)) }}</span>
+                } @else {
+                  <select [attr.aria-label]="'Setor do ' + s.id" (change)="atualizarSensor(s, { setorId: setorDoSelect($event) }, 'Setor do sensor salvo.')">
+                    <option value="" [selected]="s.setorId === null">Sem setor</option>
+                    @for (x of store.setores(); track x.id) {
+                      <option [value]="x.id" [selected]="s.setorId === x.id">{{ x.nome }}</option>
+                    }
+                  </select>
+                }
+              </td>
+              <td [class.suave]="!leituraRecente(s)">
+                @if (s.ultimaUmidade !== null) {
+                  <strong>{{ numero(s.ultimaUmidade) }}%</strong> {{ haQuanto(s.ultimaLeituraEm, agora()) }}
+                } @else { nunca leu }
+              </td>
+              <td>
+                @if (s.online) {
+                  <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Online</span>
+                } @else {
+                  <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
+                }
+              </td>
+              <td><button type="button" class="botao-texto perigo" (click)="removerSensor(s)">Remover</button></td>
+            </tr>
+          } @empty {
+            @if (store.carregado()) { <tr><td colspan="6" class="suave">Nenhum sensor aqui.</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <details>
+      <summary>Cadastrar um sensor</summary>
+      <form class="novo" (ngSubmit)="cadastrarSensor()">
+        <label class="campo">
+          <span>Id</span>
+          <input name="sensor-id" [(ngModel)]="novoSensor.id" maxlength="64" placeholder="sensor-09" />
+          <span class="ajuda">O mesmo do tópico MQTT do aparelho.</span>
+        </label>
+        <label class="campo">
+          <span>Nome</span>
+          <input name="sensor-nome" [(ngModel)]="novoSensor.nome" maxlength="80" placeholder="Sensor 9" />
+        </label>
+        <label class="campo">
+          <span>Mede para</span>
+          <select name="sensor-irrigador" [(ngModel)]="novoSensor.irrigadorId">
+            <option [ngValue]="null">Nenhum irrigador</option>
+            @for (i of store.irrigadores(); track i.id) { <option [ngValue]="i.id">{{ i.nome || i.id }}</option> }
+          </select>
+        </label>
+        @if (!novoSensor.irrigadorId) {
+          <label class="campo">
+            <span>Setor</span>
+            <select name="sensor-setor" [(ngModel)]="novoSensor.setorId">
+              <option [ngValue]="null">Sem setor</option>
+              @for (x of store.setores(); track x.id) { <option [ngValue]="x.id">{{ x.nome }}</option> }
+            </select>
+          </label>
+        }
+        <button type="submit" class="botao botao-agua" [disabled]="!novoSensor.id.trim()">Cadastrar sensor</button>
+      </form>
+    </details>
+  </section>
+</main>

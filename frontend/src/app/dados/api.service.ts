@@ -1,53 +1,122 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { Comando, Configuracao, Decisao, Dispositivo, Leitura, Previsao } from './modelos';
+import { Observable, firstValueFrom } from 'rxjs';
+import {
+  Acao, Agendamento, Comando, ComandosDoSetor, Configuracao, Decisao, Fazenda, Irrigador,
+  PedidoDeAgendamento, PontoDeUmidade, Previsao, Sensor, Setor,
+} from './modelos';
+
+const id = encodeURIComponent;
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
 
+  private pegar<T>(pedido: Observable<T>) {
+    return firstValueFrom(pedido);
+  }
+
   configuracao() {
-    return firstValueFrom(this.http.get<Configuracao>('/api/configuracao'));
+    return this.pegar(this.http.get<Configuracao>('/api/configuracao'));
   }
 
-  dispositivos() {
-    return firstValueFrom(this.http.get<Dispositivo[]>('/api/dispositivos'));
+  fazenda() {
+    return this.pegar(this.http.get<Fazenda>('/api/fazenda'));
   }
 
-  /** As leituras vêm da mais nova para a mais antiga. */
-  leituras(id: string, limite: number) {
-    return firstValueFrom(
-      this.http.get<Leitura[]>(`/api/dispositivos/${encodeURIComponent(id)}/leituras`, { params: { limite } }),
-    );
-  }
-
-  decisoes(id: string, limite: number) {
-    return firstValueFrom(
-      this.http.get<Decisao[]>(`/api/dispositivos/${encodeURIComponent(id)}/decisoes`, { params: { limite } }),
-    );
-  }
-
-  comandos(id: string, limite: number) {
-    return firstValueFrom(
-      this.http.get<Comando[]>(`/api/dispositivos/${encodeURIComponent(id)}/comandos`, { params: { limite } }),
-    );
+  agendamentos() {
+    return this.pegar(this.http.get<Agendamento[]>('/api/agendamentos'));
   }
 
   /** Nulo quando a API ainda não tem uma previsão confiável (ela responde 503). */
   async previsao(): Promise<Previsao | null> {
     try {
-      return await firstValueFrom(this.http.get<Previsao>('/api/previsao'));
+      return await this.pegar(this.http.get<Previsao>('/api/previsao'));
     } catch (erro) {
       if (erro instanceof HttpErrorResponse && erro.status === 503) return null;
       throw erro;
     }
   }
 
-  enviarComando(id: string, acao: 'Ligar' | 'Desligar', duracaoSegundos?: number) {
-    return firstValueFrom(
-      this.http.post<Comando>(`/api/dispositivos/${encodeURIComponent(id)}/comandos`, { acao, duracaoSegundos }),
+  // ---- Operação
+
+  umidade(irrigador: string, minutos: number) {
+    return this.pegar(this.http.get<PontoDeUmidade[]>(`/api/irrigadores/${id(irrigador)}/umidade`, { params: { minutos } }));
+  }
+
+  decisoes(irrigador: string, limite: number) {
+    return this.pegar(this.http.get<Decisao[]>(`/api/irrigadores/${id(irrigador)}/decisoes`, { params: { limite } }));
+  }
+
+  comandos(irrigador: string | null, limite: number) {
+    const url = irrigador ? `/api/irrigadores/${id(irrigador)}/comandos` : '/api/comandos';
+    return this.pegar(this.http.get<Comando[]>(url, { params: { limite } }));
+  }
+
+  comandarIrrigador(irrigador: string, acao: Acao, duracaoSegundos?: number) {
+    return this.pegar(this.http.post<Comando>(`/api/irrigadores/${id(irrigador)}/comandos`, { acao, duracaoSegundos }));
+  }
+
+  comandarSetor(setor: number, acao: Acao, duracaoSegundos?: number) {
+    return this.pegar(this.http.post<ComandosDoSetor>(`/api/setores/${setor}/comandos`, { acao, duracaoSegundos }));
+  }
+
+  // ---- Cadastro
+
+  criarSetor(nome: string) {
+    return this.pegar(this.http.post<Setor>('/api/setores', { nome }));
+  }
+
+  renomearSetor(setor: number, nome: string) {
+    return this.pegar(this.http.put<Setor>(`/api/setores/${setor}`, { nome }));
+  }
+
+  excluirSetor(setor: number) {
+    return this.pegar(this.http.delete<void>(`/api/setores/${setor}`));
+  }
+
+  cadastrarIrrigador(pedido: { id: string; nome: string; setorId: number | null }) {
+    return this.pegar(this.http.post<Irrigador>('/api/irrigadores', { ...pedido, regaAutomatica: true }));
+  }
+
+  atualizarIrrigador(irrigador: Irrigador, mudancas: Partial<Pick<Irrigador, 'nome' | 'setorId' | 'regaAutomatica'>>) {
+    const { nome, setorId, regaAutomatica } = { ...irrigador, ...mudancas };
+    return this.pegar(this.http.put<Irrigador>(`/api/irrigadores/${id(irrigador.id)}`, { nome, setorId, regaAutomatica }));
+  }
+
+  removerIrrigador(irrigador: string) {
+    return this.pegar(this.http.delete<void>(`/api/irrigadores/${id(irrigador)}`));
+  }
+
+  cadastrarSensor(pedido: { id: string; nome: string; setorId: number | null; irrigadorId: string | null }) {
+    return this.pegar(this.http.post<Sensor>('/api/sensores', pedido));
+  }
+
+  atualizarSensor(sensor: Sensor, mudancas: Partial<Pick<Sensor, 'nome' | 'setorId' | 'irrigadorId'>>) {
+    const { nome, setorId, irrigadorId } = { ...sensor, ...mudancas };
+    return this.pegar(this.http.put<Sensor>(`/api/sensores/${id(sensor.id)}`, { nome, setorId, irrigadorId }));
+  }
+
+  removerSensor(sensor: string) {
+    return this.pegar(this.http.delete<void>(`/api/sensores/${id(sensor)}`));
+  }
+
+  // ---- Agendamentos
+
+  salvarAgendamento(pedido: PedidoDeAgendamento, agendamento?: number) {
+    return this.pegar(
+      agendamento
+        ? this.http.put<Agendamento>(`/api/agendamentos/${agendamento}`, pedido)
+        : this.http.post<Agendamento>('/api/agendamentos', pedido),
     );
+  }
+
+  excluirAgendamento(agendamento: number) {
+    return this.pegar(this.http.delete<void>(`/api/agendamentos/${agendamento}`));
+  }
+
+  executarAgendamento(agendamento: number) {
+    return this.pegar(this.http.post<void>(`/api/agendamentos/${agendamento}/executar`, {}));
   }
 }
 
@@ -62,4 +131,11 @@ export function mensagemDeErro(erro: unknown): string {
     return `A API respondeu ${erro.status}.`;
   }
   return 'Algo deu errado ao falar com a API.';
+}
+
+/** Os erros de validação por campo, para mostrar ao lado de cada campo do formulário. */
+export function errosPorCampo(erro: unknown): Record<string, string> {
+  if (!(erro instanceof HttpErrorResponse)) return {};
+  const erros = (erro.error as { errors?: Record<string, string[]> } | null)?.errors ?? {};
+  return Object.fromEntries(Object.entries(erros).map(([campo, textos]) => [campo, textos[0]]));
 }

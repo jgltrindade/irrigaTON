@@ -19,6 +19,107 @@ namespace IrrigaTon.Api.Dados.Migracoes
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Agendamento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Dias")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("DuracaoSegundos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Horarios")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)");
+
+                    b.Property<int?>("IntervaloMinutos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("JanelaFim")
+                        .HasMaxLength(5)
+                        .HasColumnType("varchar(5)");
+
+                    b.Property<string>("JanelaInicio")
+                        .HasMaxLength(5)
+                        .HasColumnType("varchar(5)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<DateTime?>("ProximaExecucaoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("PularSeNaoPrecisar")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("UltimaExecucaoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ativo", "ProximaExecucaoEm");
+
+                    b.ToTable("agendamentos", (string)null);
+                });
+
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Aparelho", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<bool>("Online")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("RemovidoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("SetorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SetorId");
+
+                    b.ToTable("aparelhos", (string)null);
+
+                    b.HasDiscriminator<string>("Tipo");
+
+                    b.UseTphMappingStrategy();
+                });
+
             modelBuilder.Entity("IrrigaTon.Api.Dados.Comando", b =>
                 {
                     b.Property<string>("Id")
@@ -37,11 +138,6 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<long?>("DecisaoId")
                         .HasColumnType("bigint");
 
-                    b.Property<string>("DispositivoId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("varchar(64)");
-
                     b.Property<int?>("DuracaoSegundos")
                         .HasColumnType("int");
 
@@ -54,6 +150,11 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<string>("IrrigadorId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("Origem")
                         .IsRequired()
@@ -71,11 +172,13 @@ namespace IrrigaTon.Api.Dados.Migracoes
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CriadoEm");
+
                     b.HasIndex("DecisaoId");
 
-                    b.HasIndex("DispositivoId", "CriadoEm");
-
                     b.HasIndex("Estado", "CriadoEm");
+
+                    b.HasIndex("IrrigadorId", "CriadoEm");
 
                     b.ToTable("comandos", (string)null);
                 });
@@ -85,6 +188,9 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
+
+                    b.Property<int?>("AgendamentoId")
+                        .HasColumnType("int");
 
                     b.Property<double?>("ChuvaPrevistaMm")
                         .HasColumnType("double");
@@ -97,18 +203,23 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .HasMaxLength(300)
                         .HasColumnType("varchar(300)");
 
-                    b.Property<string>("DispositivoId")
+                    b.Property<int?>("DuracaoSegundos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IrrigadorId")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
-
-                    b.Property<int?>("DuracaoSegundos")
-                        .HasColumnType("int");
 
                     b.Property<string>("Motivo")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<DateTime?>("PrevisaoConsultadaEm")
                         .HasColumnType("datetime(6)");
@@ -119,34 +230,21 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<bool>("Regar")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<int>("SensoresUsados")
+                        .HasColumnType("int");
+
                     b.Property<double?>("UmidadeSolo")
                         .HasColumnType("double");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DispositivoId", "DecididaEm");
+                    b.HasIndex("AgendamentoId");
+
+                    b.HasIndex("DecididaEm");
+
+                    b.HasIndex("IrrigadorId", "DecididaEm");
 
                     b.ToTable("decisoes", (string)null);
-                });
-
-            modelBuilder.Entity("IrrigaTon.Api.Dados.Dispositivo", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(64)
-                        .HasColumnType("varchar(64)");
-
-                    b.Property<DateTime>("CriadoEm")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<bool>("Online")
-                        .HasColumnType("tinyint(1)");
-
-                    b.Property<DateTime?>("UltimaLeituraEm")
-                        .HasColumnType("datetime(6)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("dispositivos", (string)null);
                 });
 
             modelBuilder.Entity("IrrigaTon.Api.Dados.Leitura", b =>
@@ -154,14 +252,6 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
-
-                    b.Property<bool>("BombaLigada")
-                        .HasColumnType("tinyint(1)");
-
-                    b.Property<string>("DispositivoId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("varchar(64)");
 
                     b.Property<DateTime>("MedidaEm")
                         .HasColumnType("datetime(6)");
@@ -178,6 +268,11 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<DateTime>("RecebidaEm")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("SensorId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<double>("Temperatura")
                         .HasColumnType("double");
 
@@ -189,9 +284,109 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.HasIndex("MessageId")
                         .IsUnique();
 
-                    b.HasIndex("DispositivoId", "MedidaEm");
+                    b.HasIndex("SensorId", "MedidaEm");
 
                     b.ToTable("leituras", (string)null);
+                });
+
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Setor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nome")
+                        .IsUnique();
+
+                    b.ToTable("setores", (string)null);
+                });
+
+            modelBuilder.Entity("agendamento_irrigadores", b =>
+                {
+                    b.Property<int>("AgendamentoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IrrigadoresId")
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("AgendamentoId", "IrrigadoresId");
+
+                    b.HasIndex("IrrigadoresId");
+
+                    b.ToTable("agendamento_irrigadores");
+                });
+
+            modelBuilder.Entity("agendamento_setores", b =>
+                {
+                    b.Property<int>("AgendamentoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SetoresId")
+                        .HasColumnType("int");
+
+                    b.HasKey("AgendamentoId", "SetoresId");
+
+                    b.HasIndex("SetoresId");
+
+                    b.ToTable("agendamento_setores");
+                });
+
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Irrigador", b =>
+                {
+                    b.HasBaseType("IrrigaTon.Api.Dados.Aparelho");
+
+                    b.Property<DateTime?>("DesligaEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("EstadoInformadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("Ligado")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("RegaAutomatica")
+                        .HasColumnType("tinyint(1)");
+
+                    b.HasDiscriminator().HasValue("Irrigador");
+                });
+
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Sensor", b =>
+                {
+                    b.HasBaseType("IrrigaTon.Api.Dados.Aparelho");
+
+                    b.Property<string>("IrrigadorId")
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("UltimaLeituraEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<double?>("UltimaTemperatura")
+                        .HasColumnType("double");
+
+                    b.Property<double?>("UltimaUmidade")
+                        .HasColumnType("double");
+
+                    b.HasIndex("IrrigadorId");
+
+                    b.HasDiscriminator().HasValue("Sensor");
+                });
+
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Aparelho", b =>
+                {
+                    b.HasOne("IrrigaTon.Api.Dados.Setor", null)
+                        .WithMany()
+                        .HasForeignKey("SetorId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("IrrigaTon.Api.Dados.Comando", b =>
@@ -200,9 +395,9 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .WithMany()
                         .HasForeignKey("DecisaoId");
 
-                    b.HasOne("IrrigaTon.Api.Dados.Dispositivo", null)
+                    b.HasOne("IrrigaTon.Api.Dados.Irrigador", null)
                         .WithMany()
-                        .HasForeignKey("DispositivoId")
+                        .HasForeignKey("IrrigadorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -211,20 +406,63 @@ namespace IrrigaTon.Api.Dados.Migracoes
 
             modelBuilder.Entity("IrrigaTon.Api.Dados.Decisao", b =>
                 {
-                    b.HasOne("IrrigaTon.Api.Dados.Dispositivo", null)
+                    b.HasOne("IrrigaTon.Api.Dados.Agendamento", null)
                         .WithMany()
-                        .HasForeignKey("DispositivoId")
+                        .HasForeignKey("AgendamentoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("IrrigaTon.Api.Dados.Irrigador", null)
+                        .WithMany()
+                        .HasForeignKey("IrrigadorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("IrrigaTon.Api.Dados.Leitura", b =>
                 {
-                    b.HasOne("IrrigaTon.Api.Dados.Dispositivo", null)
+                    b.HasOne("IrrigaTon.Api.Dados.Sensor", null)
                         .WithMany()
-                        .HasForeignKey("DispositivoId")
+                        .HasForeignKey("SensorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("agendamento_irrigadores", b =>
+                {
+                    b.HasOne("IrrigaTon.Api.Dados.Agendamento", null)
+                        .WithMany()
+                        .HasForeignKey("AgendamentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("IrrigaTon.Api.Dados.Irrigador", null)
+                        .WithMany()
+                        .HasForeignKey("IrrigadoresId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("agendamento_setores", b =>
+                {
+                    b.HasOne("IrrigaTon.Api.Dados.Agendamento", null)
+                        .WithMany()
+                        .HasForeignKey("AgendamentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("IrrigaTon.Api.Dados.Setor", null)
+                        .WithMany()
+                        .HasForeignKey("SetoresId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Sensor", b =>
+                {
+                    b.HasOne("IrrigaTon.Api.Dados.Irrigador", null)
+                        .WithMany()
+                        .HasForeignKey("IrrigadorId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

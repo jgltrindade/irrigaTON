@@ -1,14 +1,14 @@
 import { Component, ElementRef, afterNextRender, computed, input, signal, viewChild } from '@angular/core';
 import { formatarHora, formatarHoraCurta, formatarNumero } from '../dados/formatos';
-import { JANELA_MS, trechosComBombaLigada } from '../dados/mesclagem';
-import { Leitura } from '../dados/modelos';
+import { JANELA_MS } from '../dados/mesclagem';
+import { PontoDeUmidade } from '../dados/modelos';
 
 const MARGEM = { topo: 12, direita: 92, base: 28, esquerda: 40 };
 const ALTURA = 280;
-/** Sem leitura por mais que isto, a linha é interrompida: o aparelho ficou fora do ar. */
+/** Sem leitura por mais que isto, a linha é interrompida: os sensores ficaram fora do ar. */
 const BURACO_MS = 30_000;
 
-/** Umidade dos últimos 30 minutos, com os trechos de bomba ligada e os limites da regra. */
+/** Umidade média dos últimos 30 minutos, com os trechos de rega e os limites da regra. */
 @Component({
   selector: 'app-grafico-de-umidade',
   template: `
@@ -21,10 +21,10 @@ const BURACO_MS = 30_000;
           <text class="eixo" [attr.x]="M.esquerda - 8" [attr.y]="y(v) + 4" text-anchor="end">{{ v }}%</text>
         }
 
-        <!-- trechos com a bomba ligada -->
+        <!-- trechos com o irrigador regando -->
         @for (t of trechos(); track t.inicio) {
-          <rect class="rega" [attr.x]="x(t.inicio)" [attr.y]="M.topo"
-                [attr.width]="Math.max(3, x(t.fim) - x(t.inicio))" [attr.height]="ALTURA - M.topo - M.base" />
+          <rect class="rega" [attr.x]="x(Math.max(t.inicio, inicio()))" [attr.y]="M.topo"
+                [attr.width]="Math.max(3, x(t.fim) - x(Math.max(t.inicio, inicio())))" [attr.height]="ALTURA - M.topo - M.base" />
         }
 
         <!-- limites da regra, com o nome na ponta -->
@@ -42,7 +42,7 @@ const BURACO_MS = 30_000;
 
         @if (pontoAtual(); as p) {
           <circle class="ponto-atual" [attr.cx]="p.x" [attr.cy]="p.y" r="5" />
-          <text class="rotulo-atual" [attr.x]="p.x + 10" [attr.y]="p.y + 4">{{ numero(p.valor) }}%</text>
+          <text class="rotulo-atual" [attr.x]="p.x + 10" [attr.y]="p.rotuloY + 4">{{ numero(p.valor) }}%</text>
         }
 
         @if (destaque(); as d) {
@@ -53,30 +53,30 @@ const BURACO_MS = 30_000;
 
       @if (destaque(); as d) {
         <div class="dica" [style.left.px]="d.x" [style.top.px]="d.y" [class.a-esquerda]="d.x > largura() / 2">
-          <strong>{{ hora(d.leitura.medidaEm) }}</strong>
-          <span>Umidade {{ numero(d.leitura.umidadeSolo) }}%</span>
-          <span>Temperatura {{ numero(d.leitura.temperatura) }} °C</span>
-          <span>Bomba {{ d.leitura.bombaLigada ? 'ligada' : 'desligada' }}</span>
+          <strong>{{ hora(d.ponto.em) }}</strong>
+          <span>Umidade média {{ numero(d.ponto.umidade) }}%</span>
+          <span>{{ d.ponto.sensores === 1 ? '1 sensor' : d.ponto.sensores + ' sensores' }} na média</span>
+          <span>{{ regando(d.ponto) ? 'Regando' : 'Sem rega' }}</span>
         </div>
       }
     </div>
 
     <p class="chave">
-      <span class="amostra-linha" aria-hidden="true"></span> umidade do solo
-      <span class="amostra-rega" aria-hidden="true"></span> bomba ligada
+      <span class="amostra-linha" aria-hidden="true"></span> umidade média do solo
+      <span class="amostra-rega" aria-hidden="true"></span> regando
     </p>
 
     <details>
-      <summary>Ver as últimas leituras em tabela</summary>
+      <summary>Ver os últimos pontos em tabela</summary>
       <table>
-        <thead><tr><th scope="col">Hora</th><th scope="col">Umidade</th><th scope="col">Temperatura</th><th scope="col">Bomba</th></tr></thead>
+        <thead><tr><th scope="col">Hora</th><th scope="col">Umidade média</th><th scope="col">Sensores</th><th scope="col">Rega</th></tr></thead>
         <tbody>
-          @for (l of ultimas(); track l.id) {
+          @for (p of ultimos(); track p.em) {
             <tr>
-              <td>{{ hora(l.medidaEm) }}</td>
-              <td>{{ numero(l.umidadeSolo) }}%</td>
-              <td>{{ numero(l.temperatura) }} °C</td>
-              <td>{{ l.bombaLigada ? 'ligada' : 'desligada' }}</td>
+              <td>{{ hora(p.em) }}</td>
+              <td>{{ numero(p.umidade) }}%</td>
+              <td>{{ p.sensores }}</td>
+              <td>{{ regando(p) ? 'regando' : 'sem rega' }}</td>
             </tr>
           } @empty {
             <tr><td colspan="4">Nenhuma leitura nos últimos 30 minutos.</td></tr>
@@ -95,7 +95,8 @@ export class GraficoDeUmidade {
   protected readonly horaCurta = formatarHoraCurta;
   protected readonly numero = formatarNumero;
 
-  readonly leituras = input.required<Leitura[]>();
+  readonly pontos = input.required<PontoDeUmidade[]>();
+  readonly rega = input<{ inicio: number; fim: number }[]>([]);
   readonly agora = input.required<number>();
   readonly minima = input(30);
   readonly critica = input(15);
@@ -112,7 +113,7 @@ export class GraficoDeUmidade {
     });
   }
 
-  private readonly inicio = computed(() => this.agora() - JANELA_MS);
+  protected readonly inicio = computed(() => this.agora() - JANELA_MS);
 
   protected x(t: number) {
     const util = this.largura() - MARGEM.esquerda - MARGEM.direita;
@@ -123,9 +124,12 @@ export class GraficoDeUmidade {
     return MARGEM.topo + (1 - v / 100) * (ALTURA - MARGEM.topo - MARGEM.base);
   }
 
-  protected readonly trechos = computed(() =>
-    trechosComBombaLigada(this.leituras()).filter((t) => t.fim >= this.inicio()),
-  );
+  protected readonly trechos = computed(() => this.rega().filter((t) => t.fim >= this.inicio()));
+
+  protected regando(p: PontoDeUmidade) {
+    const t = Date.parse(p.em);
+    return this.trechos().some((r) => t >= r.inicio && t <= r.fim);
+  }
 
   protected readonly limites = computed(() => [
     { valor: this.minima(), texto: `mínima ${this.minima()}%` },
@@ -143,50 +147,57 @@ export class GraficoDeUmidade {
   protected readonly caminho = computed(() => {
     let d = '';
     let anterior: number | null = null;
-    for (const l of this.leituras()) {
-      const t = Date.parse(l.medidaEm);
+    for (const p of this.pontos()) {
+      const t = Date.parse(p.em);
       if (t < this.inicio()) continue;
       const comando = anterior === null || t - anterior > BURACO_MS ? 'M' : 'L';
-      d += `${comando}${this.x(t).toFixed(1)},${this.y(l.umidadeSolo).toFixed(1)}`;
+      d += `${comando}${this.x(t).toFixed(1)},${this.y(p.umidade).toFixed(1)}`;
       anterior = t;
     }
     return d;
   });
 
   protected readonly pontoAtual = computed(() => {
-    const ultima = this.leituras().at(-1);
-    if (!ultima || this.indice() !== null) return null;
-    return { x: this.x(Date.parse(ultima.medidaEm)), y: this.y(ultima.umidadeSolo), valor: ultima.umidadeSolo };
+    const ultimo = this.pontos().at(-1);
+    if (!ultimo || this.indice() !== null) return null;
+    const y = this.y(ultimo.umidade);
+    // O rótulo do valor fica na mesma coluna dos rótulos dos limites: se cair em cima de um, desvia
+    let rotuloY = y;
+    for (const l of this.limites()) {
+      const yl = this.y(l.valor);
+      if (Math.abs(rotuloY - yl) < 15) rotuloY = rotuloY <= yl ? yl - 15 : yl + 15;
+    }
+    return { x: this.x(Date.parse(ultimo.em)), y, rotuloY, valor: ultimo.umidade };
   });
 
   protected readonly destaque = computed(() => {
     const i = this.indice();
-    const leitura = i === null ? undefined : this.leituras()[i];
-    if (!leitura) return null;
-    return { leitura, x: this.x(Date.parse(leitura.medidaEm)), y: this.y(leitura.umidadeSolo) };
+    const ponto = i === null ? undefined : this.pontos()[i];
+    if (!ponto) return null;
+    return { ponto, x: this.x(Date.parse(ponto.em)), y: this.y(ponto.umidade) };
   });
 
-  protected readonly ultimas = computed(() => this.leituras().slice(-20).reverse());
+  protected readonly ultimos = computed(() => this.pontos().slice(-20).reverse());
 
   protected readonly resumo = computed(() => {
-    const l = this.leituras();
+    const l = this.pontos();
     if (l.length === 0) return 'Gráfico de umidade: nenhuma leitura nos últimos 30 minutos.';
-    const valores = l.map((x) => x.umidadeSolo);
-    return `Gráfico de umidade dos últimos 30 minutos: de ${formatarNumero(Math.min(...valores))}% a ` +
+    const valores = l.map((x) => x.umidade);
+    return `Gráfico da umidade média dos últimos 30 minutos: de ${formatarNumero(Math.min(...valores))}% a ` +
       `${formatarNumero(Math.max(...valores))}%, agora ${formatarNumero(valores.at(-1)!)}%. ` +
       `${this.trechos().length} rega(s) no período.`;
   });
 
-  /** A leitura mais próxima do ponteiro, na horizontal. */
+  /** O ponto mais próximo do ponteiro, na horizontal. */
   protected apontar(evento: PointerEvent) {
-    const lista = this.leituras();
+    const lista = this.pontos();
     if (lista.length === 0) return;
     const caixa = (evento.currentTarget as SVGElement).getBoundingClientRect();
     const px = evento.clientX - caixa.left;
     let melhor = 0;
     let menor = Infinity;
-    lista.forEach((l, i) => {
-      const distancia = Math.abs(this.x(Date.parse(l.medidaEm)) - px);
+    lista.forEach((p, i) => {
+      const distancia = Math.abs(this.x(Date.parse(p.em)) - px);
       if (distancia < menor) [melhor, menor] = [i, distancia];
     });
     this.indice.set(menor < 40 ? melhor : null);

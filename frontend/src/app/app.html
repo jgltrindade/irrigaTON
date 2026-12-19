@@ -1,18 +1,11 @@
 <header class="topo">
-  <h1>IrrigaTON</h1>
+  <a class="marca" routerLink="/">IrrigaTON</a>
 
-  @if (store.dispositivos().length > 1) {
-    <label class="vaso">
-      <span class="sr-only">Vaso</span>
-      <select [value]="store.selecionado()" (change)="trocarVaso($event)">
-        @for (d of store.dispositivos(); track d.id) {
-          <option [value]="d.id">{{ d.id }}</option>
-        }
-      </select>
-    </label>
-  } @else if (store.selecionado()) {
-    <p class="vaso">{{ store.selecionado() }}</p>
-  }
+  <nav aria-label="Seções">
+    <a routerLink="/" routerLinkActive="ativo" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Fazenda</a>
+    <a routerLink="/agendamentos" routerLinkActive="ativo" ariaCurrentWhenActive="page">Agendamentos</a>
+    <a routerLink="/aparelhos" routerLinkActive="ativo" ariaCurrentWhenActive="page">Aparelhos</a>
+  </nav>
 
   <p class="conexao" role="status">
     @switch (store.conexao()) {
@@ -33,91 +26,4 @@
   <p class="faixa-erro" role="alert">{{ erro }} Confira se a API está rodando em http://localhost:5080.</p>
 }
 
-@if (store.dispositivo(); as vaso) {
-  <main class="painel">
-    <section class="vaso-agora" aria-labelledby="titulo-vaso">
-      <h2 id="titulo-vaso" class="sr-only">Situação do vaso</h2>
-      <app-medidor-de-solo
-        [umidade]="leituraRecente()?.umidadeSolo ?? null"
-        [minima]="regras()?.umidadeMinima ?? 30"
-        [critica]="regras()?.umidadeCritica ?? 15"
-        [bombaLigada]="leituraRecente()?.bombaLigada ?? false"
-        [online]="vaso.online"
-      />
-
-      <dl class="fatos">
-        <div>
-          <dt>Aparelho</dt>
-          <dd>
-            @if (vaso.online) {
-              <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Online</span>
-            } @else {
-              <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
-            }
-            <small>última leitura {{ haQuanto(vaso.ultimaLeituraEm, agora()) }}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Temperatura</dt>
-          <dd class="numero">
-            {{ leituraRecente() ? numero(leituraRecente()!.temperatura) + ' °C' : '—' }}
-          </dd>
-        </div>
-        <div>
-          <dt>Chuva nas próximas {{ store.previsao()?.horas ?? 6 }} h</dt>
-          <dd>
-            @if (store.previsao(); as p) {
-              <span class="numero">{{ numero(p.chuvaMm) }} mm</span>
-              <small>
-                @if (p.probabilidadeMaxima !== null) { até {{ p.probabilidadeMaxima }}% de chance, }
-                Open-Meteo às {{ horaCurta(p.consultadaEm) }}
-              </small>
-            } @else {
-              <span class="estado estado-atencao"><app-icone-de-estado tom="atencao" /> Sem previsão</span>
-              <small>Sem previsão, a regra rega por segurança.</small>
-            }
-          </dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="historico" aria-labelledby="titulo-historico">
-      <h2 id="titulo-historico">Últimos 30 minutos</h2>
-      <app-grafico-de-umidade
-        [leituras]="store.leituras()"
-        [agora]="agora()"
-        [minima]="regras()?.umidadeMinima ?? 30"
-        [critica]="regras()?.umidadeCritica ?? 15"
-      />
-    </section>
-
-    <section class="controle" aria-labelledby="titulo-controle">
-      <h2 id="titulo-controle">Regar agora</h2>
-      <app-controle-da-bomba
-        [dispositivoId]="vaso.id"
-        [online]="vaso.online"
-        [duracaoPadrao]="regras()?.duracaoDaRegaSegundos ?? 10"
-        [maximo]="store.configuracao()?.duracaoMaximaSegundos ?? 300"
-      />
-    </section>
-
-    <section class="comandos" aria-labelledby="titulo-comandos">
-      <h2 id="titulo-comandos">Comandos da bomba</h2>
-      <app-tabela-de-comandos [comandos]="store.comandos()" />
-    </section>
-
-    <section class="decisoes" aria-labelledby="titulo-decisoes">
-      <h2 id="titulo-decisoes">Por que regou, ou não</h2>
-      <app-lista-de-decisoes [decisoes]="store.decisoes()" [agora]="agora()" />
-    </section>
-  </main>
-} @else if (!store.erroAoCarregar()) {
-  <main class="vazio">
-    @if (store.conexao() === 'conectando') {
-      <p>Carregando o painel.</p>
-    } @else {
-      <h2>Nenhum vaso enviou leituras ainda</h2>
-      <p>Suba o simulador com <code>docker compose up -d</code>. O vaso aparece aqui na primeira leitura.</p>
-    }
-  </main>
-}
+<router-outlet />

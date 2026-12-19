@@ -1,9 +1,9 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
-import { PainelStore } from '../dados/painel.store';
+import { FazendaStore } from '../dados/fazenda.store';
 
-/** Ligar ou desligar a bomba na mão. O resultado aparece na tabela de comandos, ao vivo. */
+/** Ligar ou desligar o irrigador na mão. O resultado aparece na tabela de comandos, ao vivo. */
 @Component({
   selector: 'app-controle-da-bomba',
   imports: [FormsModule],
@@ -17,7 +17,7 @@ import { PainelStore } from '../dados/painel.store';
       </div>
       <div class="acoes">
         <button type="submit" class="principal" [disabled]="!online() || enviando()">
-          Ligar a bomba
+          Ligar o irrigador
         </button>
         <button type="button" (click)="desligar()" [disabled]="!online() || enviando()">
           Desligar
@@ -25,7 +25,7 @@ import { PainelStore } from '../dados/painel.store';
       </div>
       <p class="aviso" aria-live="polite">
         @if (!online()) {
-          O aparelho está offline. Os comandos voltam a funcionar quando ele reconectar.
+          O irrigador está offline. Os comandos voltam a funcionar quando ele reconectar.
         } @else if (erro()) {
           {{ erro() }}
         }
@@ -62,9 +62,9 @@ import { PainelStore } from '../dados/painel.store';
 })
 export class ControleDaBomba {
   private readonly api = inject(ApiService);
-  private readonly store = inject(PainelStore);
+  private readonly store = inject(FazendaStore);
 
-  readonly dispositivoId = input.required<string>();
+  readonly irrigadorId = input.required<string>();
   readonly online = input(false);
   readonly duracaoPadrao = input(10);
   readonly maximo = input(300);
@@ -86,7 +86,7 @@ export class ControleDaBomba {
     this.enviando.set(true);
     this.erro.set(null);
     try {
-      this.store.registrarComando(await this.api.enviarComando(this.dispositivoId(), acao, duracao));
+      this.store.registrarComando(await this.api.comandarIrrigador(this.irrigadorId(), acao, duracao));
     } catch (e) {
       this.erro.set(mensagemDeErro(e));
     } finally {

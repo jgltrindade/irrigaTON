@@ -1,0 +1,186 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { ApiService } from './api.service';
+import { definirFuso } from './formatos';
+import {
+  UltimasLeituras, avancarSerie, mesclarComando, mesclarDecisao, substituir,
+} from './mesclagem';
+import {
+  Agendamento, Comando, Configuracao, Decisao, Irrigador, Leitura, PontoDeUmidade, Previsao, Sensor, Setor,
+} from './modelos';
+
+export type EstadoDaConexao = 'conectando' | 'ao-vivo' | 'reconectando';
+
+const LIMITE_DA_LISTA = 30;
+const COMANDOS_DA_FAZENDA = 12;
+
+/**
+ * O estado do painel. Carrega tudo pelos GETs e depois só aplica os eventos ao vivo.
+ * A cada reconexão carrega de novo, para não ficar um buraco com o que se perdeu.
+ * Mudanças de cadastro chegam como um aviso, e aí a fazenda é recarregada inteira.
+ */
+@Injectable({ providedIn: 'root' })
+export class FazendaStore {
+  private readonly api = inject(ApiService);
+  private fonte: EventSource | null = null;
+  private recarga: ReturnType<typeof setTimeout> | null = null;
+  private ultimas: UltimasLeituras = {};
+
+  readonly conexao = signal<EstadoDaConexao>('conectando');
+  readonly carregado = signal(false);
+  readonly erroAoCarregar = signal<string | null>(null);
+
+  readonly configuracao = signal<Configuracao | null>(null);
+  readonly previsao = signal<Previsao | null>(null);
+  readonly setores = signal<Setor[]>([]);
+  readonly irrigadores = signal<Irrigador[]>([]);
+  readonly sensores = signal<Sensor[]>([]);
+  readonly agendamentos = signal<Agendamento[]>([]);
+  readonly comandosDaFazenda = signal<Comando[]>([]);
+
+  // O irrigador aberto na página de detalhe
+  readonly aberto = signal<string | null>(null);
+  readonly serie = signal<PontoDeUmidade[]>([]);
+  readonly decisoes = signal<Decisao[]>([]);
+  readonly comandos = signal<Comando[]>([]);
+
+  readonly regras = computed(() => this.configuracao()?.irrigacao ?? null);
+  readonly validadeMs = computed(() => (this.regras()?.leituraValidaPorMinutos ?? 2) * 60_000);
+
+  readonly sensoresPorIrrigador = computed(() => {
+    const mapa = new Map<string, Sensor[]>();
+    for (const s of this.sensores()) {
+      if (!s.irrigadorId) continue;
+      mapa.set(s.irrigadorId, [...(mapa.get(s.irrigadorId) ?? []), s]);
+    }
+    return mapa;
+  });
+
+  readonly nomeDoSetor = computed(() => new Map(this.setores().map((s) => [s.id, s.nome])));
+  readonly nomeDoIrrigador = computed(() => new Map(this.irrigadores().map((i) => [i.id, i.nome || i.id])));
+
+  iniciar() {
+    if (this.fonte) return;
+    const fonte = new EventSource('/api/eventos');
+    this.fonte = fonte;
+
+    fonte.onopen = () => {
+      this.conexao.set('ao-vivo');
+      void this.carregarTudo();
+    };
+    // O EventSource tenta de novo sozinho; aqui só avisa quem está olhando
+    fonte.onerror = () => this.conexao.set('reconectando');
+
+    const ouvir = <T>(tipo: string, aplicar: (dados: T) => void) =>
+      fonte.addEventListener(tipo, (e) => aplicar(JSON.parse((e as MessageEvent<string>).data) as T));
+
+    ouvir<Leitura>('leitura', (l) => this.aplicarLeitura(l));
+    ouvir<Sensor>('sensor', (s) => {
+      if (!s.removidoEm) this.sensores.update((lista) => substituir(lista, s));
+    });
+    ouvir<Irrigador>('irrigador', (i) => {
+      if (!i.removidoEm) this.irrigadores.update((lista) => substituir(lista, i));
+    });
+    ouvir<Decisao>('decisao', (d) => {
+      if (d.irrigadorId === this.aberto()) this.decisoes.update((lista) => mesclarDecisao(lista, d, LIMITE_DA_LISTA));
+    });
+    ouvir<Comando>('comando', (c) => this.registrarComando(c));
+    ouvir<Previsao>('previsao', (p) => this.previsao.set(p));
+    ouvir<Agendamento>('agendamento', (a) => this.agendamentos.update((lista) => substituir(lista, a)));
+    ouvir<unknown>('cadastro', () => this.recarregarCadastro());
+  }
+
+  registrarComando(c: Comando) {
+    this.comandosDaFazenda.update((lista) => mesclarComando(lista, c, COMANDOS_DA_FAZENDA));
+    if (c.irrigadorId === this.aberto()) this.comandos.update((lista) => mesclarComando(lista, c, LIMITE_DA_LISTA));
+  }
+
+  /** Quem acabou de salvar algo não precisa esperar o evento para ver a mudança. */
+  atualizarLocal(item: Irrigador | Sensor | Agendamento) {
+    if ('tipo' in item && item.tipo === 'Irrigador') this.irrigadores.update((l) => substituir(l, item));
+    else if ('tipo' in item && item.tipo === 'Sensor') this.sensores.update((l) => substituir(l, item));
+    else this.agendamentos.update((l) => substituir(l, item as Agendamento));
+  }
+
+  abrirIrrigador(id: string) {
+    if (id === this.aberto()) return;
+    this.aberto.set(id);
+    this.serie.set([]);
+    this.decisoes.set([]);
+    this.comandos.set([]);
+    void this.carregarIrrigador(id);
+  }
+
+  fecharIrrigador() {
+    this.aberto.set(null);
+  }
+
+  /** Vários avisos de cadastro seguidos viram uma recarga só. */
+  recarregarCadastro() {
+    if (this.recarga) clearTimeout(this.recarga);
+    this.recarga = setTimeout(() => {
+      this.recarga = null;
+      void this.carregarCadastro();
+    }, 250);
+  }
+
+  private aplicarLeitura(l: Leitura) {
+    const aberto = this.aberto();
+    if (!aberto) return;
+    const sensor = this.sensores().find((s) => s.id === l.sensorId);
+    if (sensor?.irrigadorId !== aberto) return;
+
+    const { serie, ultimas } = avancarSerie(this.serie(), this.ultimas, l, this.validadeMs(), Date.now());
+    this.ultimas = ultimas;
+    this.serie.set(serie);
+  }
+
+  private async carregarTudo() {
+    try {
+      const [configuracao, previsao, comandos] = await Promise.all([
+        this.api.configuracao(),
+        this.api.previsao(),
+        this.api.comandos(null, COMANDOS_DA_FAZENDA),
+      ]);
+      definirFuso(configuracao.fusoHorario);
+      this.configuracao.set(configuracao);
+      this.previsao.set(previsao);
+      this.comandosDaFazenda.set(comandos);
+      await this.carregarCadastro();
+      this.erroAoCarregar.set(null);
+
+      const aberto = this.aberto();
+      if (aberto) await this.carregarIrrigador(aberto);
+    } catch {
+      this.erroAoCarregar.set('Não foi possível carregar os dados da API.');
+    } finally {
+      this.carregado.set(true);
+    }
+  }
+
+  private async carregarCadastro() {
+    const [fazenda, agendamentos] = await Promise.all([this.api.fazenda(), this.api.agendamentos()]);
+    this.setores.set(fazenda.setores);
+    this.irrigadores.set(fazenda.irrigadores);
+    this.sensores.set(fazenda.sensores);
+    this.agendamentos.set(agendamentos);
+  }
+
+  private async carregarIrrigador(id: string) {
+    const [serie, decisoes, comandos] = await Promise.all([
+      this.api.umidade(id, 30),
+      this.api.decisoes(id, LIMITE_DA_LISTA),
+      this.api.comandos(id, LIMITE_DA_LISTA),
+    ]);
+    if (id !== this.aberto()) return; // trocou de irrigador no meio
+
+    // A série ao vivo continua da última leitura conhecida de cada sensor
+    this.ultimas = Object.fromEntries(
+      (this.sensoresPorIrrigador().get(id) ?? [])
+        .filter((s) => s.ultimaLeituraEm && s.ultimaUmidade !== null)
+        .map((s) => [s.id, { em: Date.parse(s.ultimaLeituraEm!), umidade: s.ultimaUmidade! }]),
+    );
+    this.serie.set(serie);
+    this.decisoes.set(decisoes);
+    this.comandos.set(comandos);
+  }
+}

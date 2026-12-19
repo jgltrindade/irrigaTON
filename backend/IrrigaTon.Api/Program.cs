@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using IrrigaTon.Api.Agendamentos;
+using IrrigaTon.Api.Cadastro;
 using IrrigaTon.Api.Comandos;
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
@@ -27,7 +29,7 @@ builder.Services.AddSingleton<MqttWorker>();
 builder.Services.AddSingleton<IPublicadorMqtt>(s => s.GetRequiredService<MqttWorker>());
 builder.Services.AddHostedService(s => s.GetRequiredService<MqttWorker>());
 
-// Comandos da bomba
+// Comandos para os irrigadores
 builder.Services.Configure<OpcoesDeComando>(builder.Configuration.GetSection("Comandos"));
 builder.Services.AddHostedService<DespachanteDeComandos>();
 
@@ -38,9 +40,11 @@ builder.Services.AddHttpClient<ClienteOpenMeteo>((servicos, http) =>
     .AddStandardResilienceHandler();
 builder.Services.AddSingleton<ServicoDePrevisao>();
 
-// Regra de irrigação
+// Regra automática e agendamentos
 builder.Services.Configure<RegrasDeIrrigacao>(builder.Configuration.GetSection("Irrigacao"));
+builder.Services.Configure<OpcoesDeAgendamento>(builder.Configuration.GetSection("Agendamentos"));
 builder.Services.AddHostedService<AvaliadorDeIrrigacao>();
+builder.Services.AddHostedService<ExecutorDeAgendamentos>();
 
 var app = builder.Build();
 
@@ -48,102 +52,16 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("AplicarMigracoes"))
 {
     using var escopo = app.Services.CreateScope();
-    await escopo.ServiceProvider.GetRequiredService<IrrigaTonDbContext>().Database.MigrateAsync();
+    var db = escopo.ServiceProvider.GetRequiredService<IrrigaTonDbContext>();
+    await db.Database.MigrateAsync();
+
+    if (app.Configuration.GetValue<bool>("Demonstracao:Semear"))
+        await FazendaDeDemonstracao.SemearAsync(db, TimeProvider.System.GetUtcNow().UtcDateTime,
+            app.Services.GetRequiredService<IOptions<OpcoesDeAgendamento>>().Value.Fuso(), CancellationToken.None);
 }
 
-app.MapGet("/api/dispositivos", async (IrrigaTonDbContext db, CancellationToken ct) =>
-    await db.Dispositivos.AsNoTracking().OrderBy(d => d.Id).ToListAsync(ct));
-
-app.MapGet("/api/dispositivos/{id}/leituras", async (
-    string id, IrrigaTonDbContext db, CancellationToken ct, int limite = 100, bool incluirInvalidas = false) =>
-{
-    if (!await db.Dispositivos.AnyAsync(d => d.Id == id, ct)) return Results.NotFound();
-
-    var leituras = await db.Leituras.AsNoTracking()
-        .Where(l => l.DispositivoId == id && (incluirInvalidas || l.MotivoInvalida == null))
-        .OrderByDescending(l => l.MedidaEm)
-        .Take(Math.Clamp(limite, 1, 1000))
-        .ToListAsync(ct);
-
-    return Results.Ok(leituras);
-});
-
-app.MapGet("/api/dispositivos/{id}/decisoes", async (
-    string id, IrrigaTonDbContext db, CancellationToken ct, int limite = 50) =>
-{
-    if (!await db.Dispositivos.AnyAsync(d => d.Id == id, ct)) return Results.NotFound();
-
-    var decisoes = await db.Decisoes.AsNoTracking()
-        .Where(d => d.DispositivoId == id)
-        .OrderByDescending(d => d.DecididaEm)
-        .Take(Math.Clamp(limite, 1, 1000))
-        .ToListAsync(ct);
-
-    return Results.Ok(decisoes);
-});
-
-app.MapGet("/api/dispositivos/{id}/comandos", async (
-    string id, IrrigaTonDbContext db, CancellationToken ct, int limite = 50) =>
-{
-    if (!await db.Dispositivos.AnyAsync(d => d.Id == id, ct)) return Results.NotFound();
-
-    var comandos = await db.Comandos.AsNoTracking()
-        .Where(c => c.DispositivoId == id)
-        .OrderByDescending(c => c.CriadoEm)
-        .Take(Math.Clamp(limite, 1, 1000))
-        .ToListAsync(ct);
-
-    return Results.Ok(comandos);
-});
-
-// Comando manual. Responde 202 na hora: o envio e a confirmação acontecem depois,
-// e o estado pode ser acompanhado em GET /api/comandos/{id}.
-app.MapPost("/api/dispositivos/{id}/comandos", async (
-    string id, PedidoDeComando pedido, IrrigaTonDbContext db, CanalDeEventos eventos, TimeProvider relogio,
-    CancellationToken ct) =>
-{
-    var dispositivo = await db.Dispositivos.FindAsync([id], ct);
-    if (dispositivo is null) return Results.NotFound();
-
-    if (pedido.Acao == AcaoDaBomba.Ligar && pedido.DuracaoSegundos is not (>= 1 and <= Comando.DuracaoMaximaSegundos))
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["duracaoSegundos"] = [$"Para ligar, informe de 1 a {Comando.DuracaoMaximaSegundos} segundos."]
-        });
-
-    if (!dispositivo.Online)
-        return Results.Problem("O aparelho está offline: o comando não chegaria.",
-            statusCode: StatusCodes.Status409Conflict);
-
-    var comando = Comando.Novo(
-        id, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, relogio.GetUtcNow().UtcDateTime);
-    db.Comandos.Add(comando);
-    await db.SaveChangesAsync(ct);
-    eventos.Publicar(TipoDeEvento.Comando, comando);
-
-    return Results.Accepted($"/api/comandos/{comando.Id}", comando);
-});
-
-app.MapGet("/api/comandos/{comandoId:guid}", async (Guid comandoId, IrrigaTonDbContext db, CancellationToken ct) =>
-    await db.Comandos.AsNoTracking().FirstOrDefaultAsync(c => c.Id == comandoId, ct) is { } comando
-        ? Results.Ok(comando)
-        : Results.NotFound());
-
-app.MapGet("/api/previsao", async (ServicoDePrevisao previsoes, CancellationToken ct) =>
-    await previsoes.ObterAsync(ct) is { } previsao
-        ? Results.Ok(previsao)
-        : Results.Problem("Previsão indisponível: o Open-Meteo não respondeu e não há previsão recente guardada.",
-            statusCode: StatusCodes.Status503ServiceUnavailable));
-
-// Os limites que o painel desenha no gráfico, para não ficarem duplicados no frontend
-app.MapGet("/api/configuracao", (IOptionsMonitor<RegrasDeIrrigacao> regras) => Results.Ok(new
-{
-    Irrigacao = regras.CurrentValue,
-    DuracaoMaximaSegundos = Comando.DuracaoMaximaSegundos
-}));
-
-// Tudo o que acontece, em tempo real (Server-Sent Events). Ao reconectar, o painel recarrega pelos GETs acima.
-app.MapGet("/api/eventos", (CanalDeEventos eventos, CancellationToken ct) =>
-    TypedResults.ServerSentEvents(eventos.AssinarAsync(ct)));
+EndpointsDeCadastro.Mapear(app);
+EndpointsDeOperacao.Mapear(app);
+EndpointsDeAgendamentos.Mapear(app);
 
 app.Run();

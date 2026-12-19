@@ -161,3 +161,145 @@ select {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Campos e botões das telas de cadastro e de agendamento */
+input:not([type='checkbox']):not([type='radio']),
+select {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--tinta-suave);
+  border-radius: var(--raio);
+  background: var(--pedra);
+  min-width: 0;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--agua);
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+
+input:disabled,
+select:disabled {
+  opacity: 0.55;
+}
+
+.botao {
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--raio);
+  border: 1px solid var(--tinta);
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.botao:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.botao-agua {
+  background: var(--agua);
+  border-color: var(--agua);
+  color: #fff;
+}
+
+.botao-perigo {
+  border-color: var(--critico);
+  color: var(--critico);
+}
+
+/* Botão que parece texto: ações de linha em tabelas */
+.botao-texto {
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--agua);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.botao-texto.perigo {
+  color: var(--critico);
+}
+
+.campo {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+}
+
+.campo > span:first-child,
+.campo > legend {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.campo .ajuda {
+  font-size: 0.8125rem;
+  color: var(--tinta-suave);
+}
+
+.erro-de-campo {
+  font-size: 0.8125rem;
+  color: var(--critico);
+}
+
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.tabela {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9375rem;
+}
+
+.tabela th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  font-size: 0.8125rem;
+  padding: 0 0.75rem 0.5rem 0;
+  white-space: nowrap;
+}
+
+.tabela td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-top: 1px solid var(--linha);
+  vertical-align: middle;
+}
+
+.tabela th:last-child,
+.tabela td:last-child {
+  padding-right: 0;
+  text-align: right;
+}
+
+.rolagem {
+  overflow-x: auto;
+}
+
+.suave {
+  color: var(--tinta-suave);
+}
+
+a {
+  color: var(--agua);
+}
+
+.tabela td[colspan] {
+  text-align: left;
+}
+
+/* Em tela estreita, a tabela rola de lado em vez de espremer as colunas */
+.rolagem > .tabela {
+  min-width: 46rem;
+}

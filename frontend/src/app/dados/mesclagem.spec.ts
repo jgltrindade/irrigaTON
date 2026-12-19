@@ -1,69 +1,99 @@
 import { describe, expect, it } from 'vitest';
-import { mesclarComando, mesclarLeitura, trechosComBombaLigada } from './mesclagem';
-import { Comando, Leitura } from './modelos';
+import {
+  avancarSerie, descreverQuando, mesclarComando, trechosDeRega, umidadeMedia,
+} from './mesclagem';
+import { Agendamento, Comando, Leitura, Sensor } from './modelos';
 
 const agora = Date.parse('2026-12-18T12:00:00Z');
+const iso = (segundosAtras: number) => new Date(agora - segundosAtras * 1000).toISOString();
 
-function leitura(id: number, segundosAtras: number, extra: Partial<Leitura> = {}): Leitura {
-  const medida = new Date(agora - segundosAtras * 1000).toISOString();
+function comando(id: string, segundosAtras: number, extra: Partial<Comando> = {}): Comando {
   return {
-    id, dispositivoId: 'vaso-01', medidaEm: medida, recebidaEm: medida,
-    umidadeSolo: 40, temperatura: 25, bombaLigada: false, motivoInvalida: null, ...extra,
+    id, irrigadorId: 'irrigador-01', acao: 'Ligar', duracaoSegundos: 10, origem: 'Regra',
+    criadoEm: iso(segundosAtras), estado: 'Confirmado', tentativas: 1,
+    ultimoEnvioEm: iso(segundosAtras), respondidoEm: iso(segundosAtras), erro: null, ...extra,
   };
 }
 
-function comando(id: string, criadoEm: string, estado: Comando['estado']): Comando {
+function sensor(id: string, umidade: number | null, segundosAtras: number, online = true): Sensor {
   return {
-    id, dispositivoId: 'vaso-01', acao: 'Ligar', duracaoSegundos: 10, origem: 'Regra', criadoEm,
-    estado, tentativas: 1, ultimoEnvioEm: null, respondidoEm: null, erro: null,
+    id, tipo: 'Sensor', nome: id, setorId: 1, online, criadoEm: iso(9999), removidoEm: null,
+    irrigadorId: 'irrigador-01', ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimaTemperatura: 25,
   };
 }
 
-describe('mesclarLeitura', () => {
-  it('coloca uma leitura atrasada no lugar da medição', () => {
-    const lista = [leitura(1, 30), leitura(3, 10)];
-    const resultado = mesclarLeitura(lista, leitura(2, 20), agora);
-    expect(resultado.map((l) => l.id)).toEqual([1, 2, 3]);
+function leitura(sensorId: string, segundosAtras: number, umidadeSolo: number, motivoInvalida: string | null = null): Leitura {
+  return { id: Math.random(), sensorId, medidaEm: iso(segundosAtras), recebidaEm: iso(segundosAtras), umidadeSolo, temperatura: 25, motivoInvalida };
+}
+
+describe('umidadeMedia', () => {
+  it('faz a média só dos sensores online com leitura recente, como a regra', () => {
+    const sensores = [sensor('a', 40, 10), sensor('b', 20, 30), sensor('c', 90, 500), sensor('d', 90, 5, false)];
+    expect(umidadeMedia(sensores, agora, 120_000)).toEqual({ valor: 30, usados: 2, total: 4 });
   });
 
-  it('ignora repetidas, inválidas e as que estão fora da janela', () => {
-    const lista = [leitura(1, 30)];
-    expect(mesclarLeitura(lista, leitura(1, 30), agora)).toBe(lista);
-    expect(mesclarLeitura(lista, leitura(2, 5, { motivoInvalida: 'umidade fora de 0 a 100%' }), agora)).toBe(lista);
-    expect(mesclarLeitura(lista, leitura(3, 31 * 60), agora)).toBe(lista);
+  it('sem sensor válido não inventa número', () => {
+    expect(umidadeMedia([sensor('a', 40, 500)], agora, 120_000).valor).toBeNull();
+  });
+});
+
+describe('avancarSerie', () => {
+  it('cada leitura vira a média da última leitura de cada sensor', () => {
+    let estado = { serie: [], ultimas: {} } as ReturnType<typeof avancarSerie>;
+    estado = avancarSerie(estado.serie, estado.ultimas, leitura('a', 20, 40), 120_000, agora);
+    estado = avancarSerie(estado.serie, estado.ultimas, leitura('b', 10, 20), 120_000, agora);
+    expect(estado.serie.map((p) => [p.umidade, p.sensores])).toEqual([[40, 1], [30, 2]]);
   });
 
-  it('descarta as leituras que saíram da janela de 30 minutos', () => {
-    const lista = [leitura(1, 31 * 60), leitura(2, 60)];
-    expect(mesclarLeitura(lista, leitura(3, 1), agora).map((l) => l.id)).toEqual([2, 3]);
+  it('deixa de fora leituras inválidas e atrasadas', () => {
+    const inicio = avancarSerie([], {}, leitura('a', 10, 40), 120_000, agora);
+    expect(avancarSerie(inicio.serie, inicio.ultimas, leitura('b', 5, 999, 'fora da faixa'), 120_000, agora)).toEqual(inicio);
+    expect(avancarSerie(inicio.serie, inicio.ultimas, leitura('b', 60, 20), 120_000, agora)).toEqual(inicio);
+  });
+});
+
+describe('trechosDeRega', () => {
+  it('rega da confirmação até o fim da duração', () => {
+    expect(trechosDeRega([comando('1', 60)], agora)).toEqual([{ inicio: agora - 60_000, fim: agora - 50_000 }]);
+  });
+
+  it('um desligar confirmado encurta a rega, e comandos sem confirmação não contam', () => {
+    const lista = [
+      comando('1', 60, { duracaoSegundos: 30 }),
+      comando('2', 55, { acao: 'Desligar', duracaoSegundos: null }),
+      comando('3', 20, { estado: 'Recusado' }),
+    ];
+    expect(trechosDeRega(lista, agora)).toEqual([{ inicio: agora - 60_000, fim: agora - 55_000 }]);
+  });
+
+  it('uma rega em andamento vai até agora', () => {
+    expect(trechosDeRega([comando('1', 4)], agora)).toEqual([{ inicio: agora - 4000, fim: agora }]);
   });
 });
 
 describe('mesclarComando', () => {
-  it('atualiza o estado sem duplicar o comando', () => {
-    const lista = [comando('a', '2026-12-18T11:59:00Z', 'Enviado')];
-    const resultado = mesclarComando(lista, comando('a', '2026-12-18T11:59:00Z', 'Confirmado'), 30);
-    expect(resultado).toHaveLength(1);
-    expect(resultado[0].estado).toBe('Confirmado');
-  });
-
-  it('mantém os mais novos primeiro', () => {
-    const lista = [comando('b', '2026-12-18T11:59:00Z', 'Confirmado')];
-    const resultado = mesclarComando(lista, comando('a', '2026-12-18T11:58:00Z', 'Confirmado'), 30);
-    expect(resultado.map((c) => c.id)).toEqual(['b', 'a']);
+  it('um comando que muda de estado é substituído, sem duplicar', () => {
+    const lista = [comando('b', 10, { estado: 'Enviado' }), comando('a', 20)];
+    const resultado = mesclarComando(lista, comando('b', 10), 10);
+    expect(resultado.map((c) => [c.id, c.estado])).toEqual([['b', 'Confirmado'], ['a', 'Confirmado']]);
   });
 });
 
-describe('trechosComBombaLigada', () => {
-  it('junta leituras seguidas com a bomba ligada num trecho só', () => {
-    const lista = [
-      leitura(1, 40), leitura(2, 35, { bombaLigada: true }), leitura(3, 30, { bombaLigada: true }),
-      leitura(4, 25), leitura(5, 20, { bombaLigada: true }),
-    ];
-    const trechos = trechosComBombaLigada(lista);
-    expect(trechos).toEqual([
-      { inicio: agora - 40_000, fim: agora - 25_000 },
-      { inicio: agora - 25_000, fim: agora - 20_000 },
-    ]);
+describe('descreverQuando', () => {
+  const base: Pick<Agendamento, 'tipo' | 'horarios' | 'intervaloMinutos' | 'janelaInicio' | 'janelaFim' | 'dias'> = {
+    tipo: 'Horarios', horarios: ['06:00', '18:00'], intervaloMinutos: null, janelaInicio: null, janelaFim: null,
+    dias: [0, 1, 2, 3, 4, 5, 6],
+  };
+
+  it('horários fixos', () => {
+    expect(descreverQuando(base)).toBe('Todo dia às 06:00 e 18:00');
+    expect(descreverQuando({ ...base, dias: [6] , horarios: ['07:30'] })).toBe('Aos sábados às 07:30');
+  });
+
+  it('intervalo, com e sem janela', () => {
+    const intervalo = { ...base, tipo: 'Intervalo' as const, intervaloMinutos: 15, dias: [1, 2, 3, 4, 5] };
+    expect(descreverQuando({ ...intervalo, janelaInicio: '06:00', janelaFim: '18:00' }))
+      .toBe('De segunda a sexta, a cada 15 min, das 06:00 às 18:00');
+    expect(descreverQuando({ ...intervalo, intervaloMinutos: 120, dias: [1, 3, 5] })).toBe('Seg, qua e sex, a cada 2 h');
   });
 });

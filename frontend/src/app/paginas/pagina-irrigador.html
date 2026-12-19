@@ -1,0 +1,155 @@
+@let regras = store.regras();
+
+@if (irrigador(); as irrigador) {
+  <main class="irrigador">
+    <header class="cabeca">
+      <p class="trilha">
+        <a routerLink="/">Fazenda</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ setor() ?? 'Sem setor' }}</span>
+      </p>
+      <h1>{{ irrigador.nome || irrigador.id }}</h1>
+      <p class="suave">{{ irrigador.id }}</p>
+    </header>
+
+    <div class="painel">
+      <section class="solo" aria-labelledby="titulo-solo">
+        <h2 id="titulo-solo" class="sr-only">Situação do solo</h2>
+        <app-medidor-de-solo
+          [umidade]="umidade().valor"
+          [minima]="regras?.umidadeMinima ?? 30"
+          [critica]="regras?.umidadeCritica ?? 15"
+          [bombaLigada]="ligado()"
+          [online]="irrigador.online"
+          [legenda]="descricaoDosSensores().toLowerCase()"
+        />
+
+        <dl class="fatos">
+          <div>
+            <dt>Irrigador</dt>
+            <dd>
+              @if (!irrigador.online) {
+                <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
+              } @else if (ligado()) {
+                <span class="estado estado-andamento"><app-icone-de-estado tom="andamento" /> Regando</span>
+              } @else {
+                <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Online, parado</span>
+              }
+              <small>estado informado {{ haQuanto(irrigador.estadoInformadoEm, agora()) }}</small>
+            </dd>
+          </div>
+
+          <div>
+            <dt>Sensores</dt>
+            <dd class="sensores">
+              <ul>
+                @for (s of sensores(); track s.id) {
+                  <li [class.fora]="!leituraValida(s)">
+                    <span class="nome-sensor">{{ s.nome || s.id }}</span>
+                    <span class="umidade-sensor">{{ s.ultimaUmidade === null ? '—' : numero(s.ultimaUmidade) + '%' }}</span>
+                    <small>
+                      @if (!s.online) { offline }
+                      @else if (!leituraValida(s)) { sem leitura recente, fica fora da média }
+                      @else { {{ haQuanto(s.ultimaLeituraEm, agora()) }} }
+                    </small>
+                  </li>
+                } @empty {
+                  <li class="suave">Nenhum sensor associado. Sem sensor, a regra não rega este irrigador.</li>
+                }
+              </ul>
+              <a routerLink="/aparelhos">Associar ou desassociar sensores</a>
+            </dd>
+          </div>
+
+          <div>
+            <dt>Chuva nas próximas {{ store.previsao()?.horas ?? 6 }} h</dt>
+            <dd>
+              @if (store.previsao(); as p) {
+                <span class="numero">{{ numero(p.chuvaMm) }} mm</span>
+                <small>
+                  @if (p.probabilidadeMaxima !== null) { até {{ p.probabilidadeMaxima }}% de chance, }
+                  Open-Meteo às {{ horaCurta(p.consultadaEm) }}
+                </small>
+              } @else {
+                <span class="estado estado-atencao"><app-icone-de-estado tom="atencao" /> Sem previsão</span>
+              }
+            </dd>
+          </div>
+
+          <div>
+            <dt>Regra automática</dt>
+            <dd>
+              <label class="alternar">
+                <input type="checkbox" [checked]="irrigador.regaAutomatica" (change)="alternarRegra($event)" />
+                Regar sozinho quando o solo secar
+              </label>
+              <small>
+                @if (irrigador.regaAutomatica) {
+                  Abaixo de {{ regras?.umidadeMinima ?? 30 }}%, a regra rega por {{ regras?.duracaoDaRegaSegundos ?? 10 }} s,
+                  a não ser que venha chuva.
+                } @else {
+                  Só os agendamentos e você ligam este irrigador.
+                }
+              </small>
+              @if (erro()) { <small class="erro-de-campo">{{ erro() }}</small> }
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="historico" aria-labelledby="titulo-historico">
+        <h2 id="titulo-historico">Últimos 30 minutos</h2>
+        <app-grafico-de-umidade
+          [pontos]="store.serie()"
+          [rega]="rega()"
+          [agora]="agora()"
+          [minima]="regras?.umidadeMinima ?? 30"
+          [critica]="regras?.umidadeCritica ?? 15"
+        />
+      </section>
+
+      <div class="lateral">
+        <section aria-labelledby="titulo-controle">
+          <h2 id="titulo-controle">Regar agora</h2>
+          <app-controle-da-bomba
+            [irrigadorId]="irrigador.id"
+            [online]="irrigador.online"
+            [duracaoPadrao]="regras?.duracaoDaRegaSegundos ?? 10"
+            [maximo]="store.configuracao()?.duracaoMaximaSegundos ?? 300"
+          />
+        </section>
+
+        <section aria-labelledby="titulo-agenda">
+          <h2 id="titulo-agenda">Agendamentos</h2>
+          <ul class="agenda">
+            @for (a of agendamentos(); track a.id) {
+              <li [class.inativo]="!a.ativo">
+                <strong>{{ a.nome }}</strong>
+                <span>{{ a.quando }}, {{ a.duracaoSegundos }} s</span>
+                <small>{{ a.ativo ? (a.proxima ? 'próxima ' + a.proxima : 'sem próxima rega') : 'pausado' }}</small>
+              </li>
+            } @empty {
+              <li class="suave">Nenhum agendamento rega este irrigador.</li>
+            }
+          </ul>
+          <a routerLink="/agendamentos">Gerenciar agendamentos</a>
+        </section>
+      </div>
+
+      <section class="comandos" aria-labelledby="titulo-comandos">
+        <h2 id="titulo-comandos">Comandos</h2>
+        <app-tabela-de-comandos [comandos]="store.comandos()" />
+      </section>
+
+      <section class="decisoes" aria-labelledby="titulo-decisoes">
+        <h2 id="titulo-decisoes">Por que regou, ou não</h2>
+        <app-lista-de-decisoes [decisoes]="store.decisoes()" [agora]="agora()" />
+      </section>
+    </div>
+  </main>
+} @else if (store.carregado()) {
+  <main class="vazio">
+    <h1>Irrigador não encontrado</h1>
+    <p>Ele pode ter sido removido. <a routerLink="/">Voltar para a fazenda</a></p>
+  </main>
+}

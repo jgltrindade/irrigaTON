@@ -1,0 +1,143 @@
+@let regras = store.regras();
+
+@if (store.irrigadores().length === 0) {
+  @if (store.carregado()) {
+    <main class="vazio">
+      <h1>Nenhum irrigador na fazenda ainda</h1>
+      <p>
+        Suba o simulador com <code>docker compose up -d</code> na pasta <code>iot</code>: cada aparelho que se
+        conecta ao broker entra sozinho no cadastro. Ou cadastre um irrigador em <a routerLink="/aparelhos">Aparelhos</a>.
+      </p>
+    </main>
+  } @else {
+    <main class="vazio"><p>Carregando a fazenda.</p></main>
+  }
+} @else {
+  <main class="fazenda">
+    <h1 class="sr-only">Fazenda</h1>
+
+    <dl class="resumo">
+      <div>
+        <dt>Chuva nas próximas {{ store.previsao()?.horas ?? 6 }} h</dt>
+        <dd>
+          @if (store.previsao(); as p) {
+            <span class="numero">{{ numero(p.chuvaMm) }} mm</span>
+            <small>
+              @if (p.probabilidadeMaxima !== null) { até {{ p.probabilidadeMaxima }}% de chance, }
+              Open-Meteo às {{ horaCurta(p.consultadaEm) }}
+            </small>
+          } @else {
+            <span class="estado estado-atencao"><app-icone-de-estado tom="atencao" /> Sem previsão</span>
+            <small>Sem previsão, a regra rega por segurança.</small>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Regando agora</dt>
+        <dd>
+          <span class="numero">{{ regando() }}</span>
+          <small>de {{ plural(store.irrigadores().length, 'irrigador', 'irrigadores') }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Fora do ar</dt>
+        <dd>
+          @if (foraDoAr().irrigadores + foraDoAr().sensores === 0) {
+            <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Tudo online</span>
+          } @else {
+            <span class="numero">{{ foraDoAr().irrigadores + foraDoAr().sensores }}</span>
+            <small>
+              @if (foraDoAr().irrigadores) { {{ plural(foraDoAr().irrigadores, 'irrigador', 'irrigadores') }} }
+              @if (foraDoAr().irrigadores && foraDoAr().sensores) { e }
+              @if (foraDoAr().sensores) { {{ plural(foraDoAr().sensores, 'sensor', 'sensores') }} }
+            </small>
+          }
+        </dd>
+      </div>
+    </dl>
+
+    <div class="corpo">
+      <div class="setores">
+        @for (g of grupos(); track g.id) {
+          <section class="setor" [attr.aria-labelledby]="'setor-' + g.id">
+            <header>
+              <div>
+                <h2 [id]="'setor-' + g.id">{{ g.nome }}</h2>
+                <p class="suave">
+                  {{ plural(g.irrigadores.length, 'irrigador', 'irrigadores') }}@if (g.id !== null) {, {{ plural(g.sensores, 'sensor', 'sensores') }}}
+                </p>
+              </div>
+              @if (g.id !== null && g.irrigadores.length) {
+                <app-comando-de-setor [setorId]="g.id" [duracaoPadrao]="regras?.duracaoDaRegaSegundos ?? 10"
+                                      [maximo]="store.configuracao()?.duracaoMaximaSegundos ?? 300" />
+              }
+            </header>
+
+            @if (g.irrigadores.length) {
+              <ul class="cartoes">
+                @for (i of g.irrigadores; track i.id) {
+                  <li>
+                    <app-cartao-de-irrigador
+                      [irrigador]="i"
+                      [sensoresDoIrrigador]="store.sensoresPorIrrigador().get(i.id) ?? []"
+                      [agora]="agora()"
+                      [validadeMs]="store.validadeMs()"
+                      [minima]="regras?.umidadeMinima ?? 30"
+                      [critica]="regras?.umidadeCritica ?? 15" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="suave">Nenhum irrigador neste setor. Mova um para cá em <a routerLink="/aparelhos">Aparelhos</a>.</p>
+            }
+          </section>
+        }
+
+        @if (sensoresSoltos()) {
+          <p class="aviso">
+            <app-icone-de-estado tom="atencao" />
+            {{ plural(sensoresSoltos(), 'sensor está', 'sensores estão') }} sem irrigador e não
+            {{ sensoresSoltos() === 1 ? 'entra' : 'entram' }} em nenhuma média.
+            <a routerLink="/aparelhos">Associar em Aparelhos</a>
+          </p>
+        }
+      </div>
+
+      <aside>
+        <section aria-labelledby="titulo-proximas">
+          <h2 id="titulo-proximas">Próximas regas agendadas</h2>
+          <ol class="proximas">
+            @for (a of proximas(); track a.id) {
+              <li>
+                <span class="quando">{{ a.quando }}</span>
+                <span class="falta">{{ a.falta }}</span>
+                <span class="o-que">{{ a.nome }}: {{ a.alvos }}, {{ a.duracaoSegundos }} s</span>
+              </li>
+            } @empty {
+              <li class="suave">Nenhum agendamento ativo.</li>
+            }
+          </ol>
+          <a routerLink="/agendamentos">Ver e criar agendamentos</a>
+        </section>
+
+        <section aria-labelledby="titulo-recentes">
+          <h2 id="titulo-recentes">Comandos recentes</h2>
+          <ol class="recentes">
+            @for (c of store.comandosDaFazenda(); track c.id) {
+              <li>
+                <time [attr.datetime]="c.criadoEm">{{ horaCurta(c.criadoEm) }}</time>
+                <a [routerLink]="['/irrigadores', c.irrigadorId]">{{ nome(c.irrigadorId) }}</a>
+                <span class="suave">{{ pedido(c) }}</span>
+                <span [class]="'estado estado-' + estado(c).tom" [title]="hora(c.criadoEm)">
+                  <app-icone-de-estado [tom]="estado(c).tom" /> {{ estado(c).texto }}
+                </span>
+              </li>
+            } @empty {
+              <li class="suave">Nenhum comando ainda.</li>
+            }
+          </ol>
+        </section>
+      </aside>
+    </div>
+  </main>
+}

@@ -1,6 +1,6 @@
 # IrrigaTON
 
-Irrigação inteligente: um vaso simulado envia a umidade do solo por MQTT, e o sistema cruza a leitura com a previsão do tempo para decidir se liga a bomba.
+Irrigação inteligente para uma fazenda: sensores de umidade do solo enviam leituras por MQTT, e o sistema cruza a média dos sensores de cada irrigador com a previsão do tempo para decidir se liga a água. Irrigadores e sensores ficam agrupados em setores, e regas de rotina podem ser agendadas.
 
 **Stack:** C# (.NET 10), Angular, MySQL, Mosquitto (MQTT) e API do Open-Meteo.
 
@@ -12,6 +12,7 @@ Irrigação inteligente: um vaso simulado envia a umidade do solo por MQTT, e o 
 - [x] Previsão do tempo e regra de decisão
 - [x] Comandos da bomba com confirmação do aparelho
 - [x] Painel em tempo real
+- [x] Fazenda: setores, vários irrigadores e sensores, associação entre eles e agendamentos
 
 ## Arquitetura
 
@@ -20,7 +21,7 @@ O projeto é dividido em duas stacks, que só se falam pelo broker MQTT:
 ```
  stack iot (iot/)                          stack backend (backend/)
 ┌──────────────────────────────┐          ┌──────────────────────────────┐
-│ simulador ──► mosquitto ◄────┼── MQTT ──┼── api ──► mysql              │
+│ fazenda   ──► mosquitto ◄────┼── MQTT ──┼── api ──► mysql              │
 └──────────────────────────────┘          │   ▲ └────────── HTTPS ───────┼──► Open-Meteo
                                           │   │ HTTP e SSE               │
                                           │   painel (nginx) ◄───────────┼─── navegador
@@ -29,7 +30,7 @@ O projeto é dividido em duas stacks, que só se falam pelo broker MQTT:
 
 Redes Docker: `irrigaton-iot` (simulador e broker), `irrigaton-mqtt` (broker e API) e `irrigaton-backend` (API, banco e painel).
 
-- O **simulador** está só na rede `irrigaton-iot`: alcança o broker, mas não a API nem o banco.
+- O **simulador** (a fazenda: cada irrigador e cada sensor com a própria conexão) está só na rede `irrigaton-iot`: alcança o broker, mas não a API nem o banco.
 - A **API** está na rede `irrigaton-backend`, com o banco, e na `irrigaton-mqtt`, onde só existe o broker. Ela não alcança o simulador.
 - O broker é o único ponto de contato. Como a API usa sessão persistente, o broker guarda as mensagens enquanto ela estiver fora do ar e entrega tudo quando ela volta.
 
@@ -42,7 +43,9 @@ copy .env.example .env      # depois troque as senhas no .env
 docker compose up -d --build
 ```
 
-Isso sobe as duas stacks. Ao iniciar, a API cria ou atualiza as tabelas do banco.
+Isso sobe as duas stacks. Ao iniciar, a API cria ou atualiza as tabelas do banco e, com o banco vazio, cadastra uma fazenda de exemplo que combina com o simulador: os setores Talhão Norte e Talhão Sul, 4 irrigadores com 2 sensores cada e 2 agendamentos. Para começar sem nada cadastrado, use `DEMONSTRACAO=false` no `.env`: os aparelhos do simulador entram sozinhos, sem setor, quando se conectam.
+
+> **Vindo da versão de um vaso só?** A migração `Fazenda` troca a tabela `dispositivos` por `aparelhos` e apaga as leituras, decisões e comandos antigos, que eram todos do simulador.
 
 - Painel: `http://localhost:8080`
 - API: `http://localhost:5080`
@@ -89,17 +92,27 @@ dotnet tool restore
 dotnet ef migrations add NomeDaMudanca --project IrrigaTon.Api --output-dir Dados/Migracoes
 ```
 
+### Modelo da fazenda
+
+- **Setor:** um grupo de aparelhos, como um talhão ou um pivô. Cada aparelho está em no máximo um setor. Comandos e agendamentos podem mirar um setor inteiro.
+- **Irrigador:** liga e desliga a água de uma área. Decide pela **média** dos sensores associados a ele.
+- **Sensor:** mede a umidade e mede para no máximo um irrigador. Quando é associado, passa para o setor do irrigador; quando o irrigador muda de setor, os sensores dele vão junto.
+
+Os ids dos aparelhos são os mesmos dos tópicos MQTT (`irrigador-01`, `sensor-03`). Por isso:
+
+- **Descoberta:** um aparelho que se conecta e não está cadastrado entra sozinho, sem setor e sem associação.
+- **Remoção:** remover um aparelho guarda o histórico e passa a ignorar as mensagens dele. Remover um irrigador desassocia os sensores e tira ele dos agendamentos. Cadastrar de novo o mesmo id traz o aparelho de volta.
+
 ### Painel
 
-O painel é um app Angular servido pelo nginx, que também repassa `/api` para a API. Ele mostra:
+O painel é um app Angular servido pelo nginx, que também repassa `/api` para a API. Tem quatro telas:
 
-- o vaso em corte, com a terra molhada na altura da umidade atual e as gotas caindo enquanto a bomba está ligada;
-- a umidade dos últimos 30 minutos, com as faixas em que a bomba ficou ligada e os limites da regra (passe o mouse para ver cada leitura, ou abra a tabela);
-- um controle para ligar e desligar a bomba na mão;
-- os comandos enviados, do pedido até a confirmação do aparelho;
-- as decisões da regra, com o motivo de cada uma.
+- **Fazenda:** cada setor com os seus irrigadores. Cada irrigador aparece como um testemunho de solo, com a terra molhada na altura da umidade média, e a situação ao lado. Dá para regar ou desligar um setor inteiro. Ao lado, as próximas regas agendadas e os comandos recentes.
+- **Irrigador:** o solo em corte, os sensores com a leitura de cada um, a umidade média dos últimos 30 minutos com os trechos de rega e os limites da regra (passe o mouse ou abra a tabela), o controle manual, os agendamentos que o regam, os comandos e o motivo de cada decisão.
+- **Agendamentos:** a lista, com a próxima e a última execução, e o formulário para criar ou editar.
+- **Aparelhos:** setores, irrigadores e sensores. Aqui se associa um sensor a um irrigador, muda um aparelho de setor, liga ou desliga a regra automática de um irrigador, cadastra e remove.
 
-Tudo chega em tempo real por Server-Sent Events (`GET /api/eventos`): a API publica cada leitura, mudança de status, decisão, comando e previsão assim que grava no banco. Se a conexão cair, o navegador reconecta sozinho e o painel recarrega o estado antes de voltar a ouvir, para não perder nada do intervalo.
+Os horários aparecem no fuso da fazenda, o mesmo dos agendamentos. Tudo chega em tempo real por Server-Sent Events (`GET /api/eventos`): a API publica cada leitura, mudança de status, decisão, comando e previsão assim que grava no banco, e avisa quando o cadastro muda, para o painel recarregar. Se a conexão cair, o navegador reconecta sozinho e o painel recarrega o estado antes de voltar a ouvir, para não perder nada do intervalo.
 
 Para mexer no painel fora do Docker (precisa do Node.js 22, 24 ou 26), com a API rodando em `localhost:5080`:
 
@@ -113,22 +126,30 @@ Ele abre em `http://localhost:4200` e repassa `/api` para a API pelo [proxy.conf
 
 ### API
 
-| Endpoint | O que devolve |
+| Endpoint | O que faz |
 | --- | --- |
-| `GET /api/dispositivos` | Aparelhos, com status e horário da última leitura |
-| `GET /api/dispositivos/{id}/leituras` | Leituras mais recentes primeiro. Aceita `?limite=100` e `?incluirInvalidas=true` |
-| `GET /api/dispositivos/{id}/decisoes` | Decisões da regra, mais recentes primeiro, com os dados usados em cada uma. Aceita `?limite=50` |
-| `GET /api/previsao` | A previsão que a regra está usando agora, ou `503` se não houver nenhuma confiável |
-| `GET /api/dispositivos/{id}/comandos` | Comandos da bomba, mais recentes primeiro, com estado e tentativas. Aceita `?limite=50` |
-| `POST /api/dispositivos/{id}/comandos` | Comando manual. Responde `202` na hora; o envio e a confirmação acontecem depois |
+| `GET /api/fazenda` | Setores, irrigadores e sensores de uma vez |
+| `GET, POST /api/setores` e `PUT, DELETE /api/setores/{id}` | Setores. Excluir deixa os aparelhos sem setor |
+| `GET, POST /api/irrigadores` e `PUT, DELETE /api/irrigadores/{id}` | Irrigadores: nome, setor e regra automática |
+| `GET, POST /api/sensores` e `PUT, DELETE /api/sensores/{id}` | Sensores: nome, setor e irrigador |
+| `PUT, DELETE /api/sensores/{id}/irrigador` | Associa ou desassocia um sensor. O corpo do `PUT` é `{"irrigadorId": "..."}` |
+| `GET /api/sensores/{id}/leituras` | Leituras mais recentes primeiro. Aceita `?limite=100` e `?incluirInvalidas=true` |
+| `GET /api/irrigadores/{id}/umidade` | A umidade média dos sensores do irrigador, ponto a ponto. Aceita `?minutos=30` |
+| `GET /api/decisoes` e `GET /api/irrigadores/{id}/decisoes` | Decisões da regra e dos agendamentos, com os dados usados. Aceita `?limite=50` |
+| `GET /api/comandos` e `GET /api/irrigadores/{id}/comandos` | Comandos, com estado e tentativas. Aceita `?limite=50` |
+| `POST /api/irrigadores/{id}/comandos` | Comando manual. Responde `202` na hora; o envio e a confirmação acontecem depois |
+| `POST /api/setores/{id}/comandos` | O mesmo comando para cada irrigador online do setor. Diz quais ficaram de fora por estarem offline |
 | `GET /api/comandos/{comandoId}` | Um comando, para acompanhar até a confirmação |
-| `GET /api/configuracao` | Os limites da regra em uso e a duração máxima de um comando, para o painel desenhar as marcas |
-| `GET /api/eventos` | Fluxo de Server-Sent Events: `leitura`, `dispositivo`, `decisao`, `comando` e `previsao` |
+| `GET, POST /api/agendamentos` e `GET, PUT, DELETE /api/agendamentos/{id}` | Agendamentos |
+| `POST /api/agendamentos/{id}/executar` | Roda um agendamento agora, sem mexer nos próximos horários |
+| `GET /api/previsao` | A previsão que a regra está usando agora, ou `503` se não houver nenhuma confiável |
+| `GET /api/configuracao` | Os limites da regra, a duração máxima de um comando e o fuso da fazenda |
+| `GET /api/eventos` | Server-Sent Events: `leitura`, `sensor`, `irrigador`, `decisao`, `comando`, `previsao`, `agendamento` e `cadastro` |
 
-Para ligar a bomba na mão:
+Para regar um setor inteiro por 15 s:
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:5080/api/dispositivos/vaso-01/comandos -ContentType application/json -Body '{"acao":"ligar","duracaoSegundos":15}'
+Invoke-RestMethod -Method Post -Uri http://localhost:5080/api/setores/1/comandos -ContentType application/json -Body '{"acao":"ligar","duracaoSegundos":15}'
 ```
 
 Como a API trata as falhas:
@@ -140,19 +161,20 @@ Como a API trata as falhas:
 
 ### Regra de irrigação
 
-A cada 30 segundos, a API avalia cada aparelho na ordem abaixo. A primeira condição que se aplica decide.
+A cada 30 segundos, a API avalia cada irrigador com a regra automática ligada, na ordem abaixo. A primeira condição que se aplica decide. A umidade é a média dos sensores associados que estão online e mandaram leitura válida nos últimos 2 min; os outros ficam fora da conta.
 
 | # | Condição | Decisão |
 | --- | --- | --- |
-| 1 | Aparelho offline | Não rega |
-| 2 | Nenhuma leitura válida nos últimos 2 min | Não rega |
-| 3 | Bomba já ligada | Não rega |
-| 4 | Comando de ligar há menos de 2 min, confirmado ou a caminho | Não rega: a água ainda está chegando ao sensor |
-| 5 | Umidade de 30% ou mais | Não rega |
-| 6 | Umidade abaixo de 15% | **Rega**, sem olhar a previsão |
-| 7 | Previsão indisponível | **Rega**, por segurança |
-| 8 | Pelo menos 2 mm de chuva nas próximas 6 h, com 60% de chance ou mais | Adia a rega |
-| 9 | Nenhuma das anteriores | **Rega** por 10 s |
+| 1 | Irrigador offline | Não rega |
+| 2 | Irrigador já ligado | Não rega |
+| 3 | Nenhum sensor associado | Não rega |
+| 4 | Nenhum sensor com leitura válida nos últimos 2 min | Não rega |
+| 5 | Comando de ligar há menos de 2 min, confirmado ou a caminho | Não rega: a água ainda está chegando aos sensores |
+| 6 | Umidade média de 30% ou mais | Não rega |
+| 7 | Umidade média abaixo de 15% | **Rega**, sem olhar a previsão |
+| 8 | Previsão indisponível | **Rega**, por segurança |
+| 9 | Pelo menos 2 mm de chuva nas próximas 6 h, com 60% de chance ou mais | Adia a rega |
+| 10 | Nenhuma das anteriores | **Rega** por 10 s |
 
 Todos os limites ficam na seção `Irrigacao` do `appsettings.json`. Os padrões combinam com o simulador, onde o solo seca em minutos.
 
@@ -160,24 +182,41 @@ A regra ([MotorDeDecisao.cs](backend/IrrigaTon.Api/Irrigacao/MotorDeDecisao.cs))
 
 Cada decisão é gravada com a umidade e a previsão usadas. Para o histórico não virar ruído, a decisão só é gravada quando o motivo muda ou quando a regra decide regar.
 
+### Agendamentos
+
+Um agendamento rega irrigadores escolhidos, setores inteiros ou os dois, por um tempo fixo:
+
+- **Em horários fixos:** por exemplo, às 06:00 e às 18:00.
+- **A cada tanto tempo:** por exemplo, a cada 30 min, das 06:00 às 20:00. Sem início e fim, vale o dia todo.
+
+Os dois tipos escolhem os dias da semana. Os horários são no fuso da fazenda (`Agendamentos:FusoHorario`, padrão `America/Sao_Paulo`), inclusive em mudanças de horário de verão.
+
+- **Setor:** quem está no setor na hora de rodar é quem rega. Um irrigador que entrar no setor depois já entra na próxima rega.
+- **Pular se não precisar** (marcado por padrão): na hora marcada, o irrigador com umidade de 30% ou mais, ou acima de 15% com chuva prevista, fica sem regar. Desmarcado, rega sempre, como um timer.
+- **Cada rodada deixa uma decisão** para cada irrigador, regando ou não, com o motivo. Um irrigador offline ou já ligado não recebe comando.
+- **Dois agendamentos na mesma hora** para o mesmo irrigador regam uma vez só.
+- **API fora do ar:** uma rodada com mais de 5 min de atraso é registrada como perdida e não rega. A próxima segue o calendário.
+
+A regra automática continua valendo junto com os agendamentos. Para um irrigador regar só pelos agendamentos, desligue a regra dele em Aparelhos.
+
 ### Comandos da bomba
 
 ```
- regra ──► decisão + comando (Pendente) ─── mesma transação no MySQL
+ regra ou agendamento ──► decisão + comando (Pendente) ─── mesma transação no MySQL
                         │
-           despachante ─┼─► publica em irrigacao/{id}/comando ──► Enviado
+           despachante ─┼─► publica em irrigacao/irrigadores/{id}/comando ──► Enviado
                         │
- aparelho ── irrigacao/{id}/comando/ack ──► Confirmado ou Recusado
+ irrigador ── irrigacao/irrigadores/{id}/comando/ack ──► Confirmado ou Recusado
                         │
             sem resposta em 10 s ──► reenvia (até 3 vezes) ──► SemResposta
 ```
 
 - **Outbox:** a regra não publica nada. Ela grava a decisão e o comando juntos, e o despachante publica o que estiver pendente. Se a API cair entre decidir e publicar, o comando continua no banco e sai quando ela voltar.
 - **Entrega pelo menos uma vez:** sem confirmação em 10 s, o comando é reenviado com o mesmo `comandoId`. O aparelho reconhece a repetição: responde de novo, mas não repete a ação.
-- **Validade:** um comando com mais de 60 s não é mais enviado, porque a situação do vaso pode ter mudado. Ele fica como `SemResposta`, e a regra pode decidir de novo na próxima rodada.
+- **Validade:** um comando com mais de 60 s não é mais enviado, porque a situação do solo pode ter mudado. Ele fica como `SemResposta`, e a regra pode decidir de novo na próxima rodada.
 - **Resposta atrasada:** se a confirmação chegar depois de a API desistir, ela vale. O que importa é o que de fato aconteceu com a bomba.
 - **Corrida:** a confirmação pode chegar enquanto o despachante grava o mesmo comando. O `Estado` é um token de concorrência no EF, então quem gravar com o estado velho recebe erro e relê, em vez de sobrescrever.
-- **Comando manual:** é recusado com `409` se o aparelho estiver offline, e com `400` se a duração estiver fora de 1 a 300 s (o mesmo limite do aparelho).
+- **Comando manual:** é recusado com `409` se o irrigador estiver offline, e com `400` se a duração estiver fora de 1 a 300 s (o mesmo limite do aparelho).
 
 Os tempos ficam na seção `Comandos` do `appsettings.json`.
 
@@ -196,9 +235,9 @@ cd backend
 dotnet test
 ```
 
-Cobrem cada caminho da regra, a leitura da resposta do Open-Meteo (horas sem dado, erros), o cache da previsão, os estados de um comando e o recebimento das confirmações. Usam um relógio falso e, onde precisam de banco, o provedor em memória do EF.
+Cobrem cada caminho da regra (com a média de vários sensores e os agendamentos), o calendário dos agendamentos (dias, janelas, horário de verão), a execução deles (alvos por setor, atrasos, dois na mesma hora), o cadastro (associação, mudança de setor, remoção e volta de um aparelho), o recebimento das mensagens e das confirmações, a leitura da resposta do Open-Meteo, o cache da previsão e os estados de um comando. Usam um relógio falso e, onde precisam de banco, o provedor em memória do EF.
 
-No painel, os testes cobrem como cada evento novo entra na lista que já está na tela (ordem, repetidos, leituras inválidas e a janela de 30 minutos):
+No painel, os testes cobrem as contas feitas na tela: a média dos sensores, a série que anda com as leituras ao vivo, os trechos de rega tirados dos comandos e a descrição de cada agendamento:
 
 ```powershell
 cd frontend
@@ -207,29 +246,32 @@ npx ng test --watch=false
 
 ### Opções do simulador
 
-No Docker, as opções vêm do `.env` (`SIMULADOR_ID`, `SIMULADOR_UMIDADE`, `SIMULADOR_INTERVALO` e `SIMULADOR_FALHAS`). Por exemplo, `SIMULADOR_UMIDADE=32` faz a regra decidir regar em poucos minutos. Fora do Docker:
+O simulador é uma fazenda: cada irrigador molha uma área, e os sensores daquela área medem a umidade dela. Cada área seca num ritmo diferente, e cada sensor tem um pequeno desvio próprio. Com `--sensores 2`, os sensores `sensor-01` e `sensor-02` ficam na área do `irrigador-01`, e assim por diante. Quem diz para a API qual sensor é de qual irrigador é o cadastro: trocar a associação no painel muda a média, não a física.
+
+No Docker, as opções vêm do `.env` (`SIMULADOR_IRRIGADORES`, `SIMULADOR_SENSORES`, `SIMULADOR_UMIDADE`, `SIMULADOR_INTERVALO` e `SIMULADOR_FALHAS`). Fora do Docker:
 
 ```powershell
-dotnet run iot/simulador/simulador.cs -- --id vaso-02 --umidade 35 --intervalo 2 --falhas 0.2
+dotnet run iot/simulador/simulador.cs -- --irrigadores 6 --sensores 3 --umidade 35 --intervalo 2 --falhas 0.1
 ```
 
 | Opção | Padrão | O que faz |
 | --- | --- | --- |
-| `--id` | `vaso-01` | Identificação do aparelho |
-| `--umidade` | `45` | Umidade inicial do solo, em % |
+| `--irrigadores` | `4` | Quantos irrigadores |
+| `--sensores` | `2` | Quantos sensores na área de cada irrigador |
+| `--umidade` | `45` | Umidade inicial do solo, em %, com variação entre as áreas |
 | `--intervalo` | `5` | Segundos entre as leituras |
-| `--falhas` | `0.1` | Chance de falha por leitura, de 0 a 1 |
+| `--falhas` | `0.05` | Chance de falha por leitura, de 0 a 1 |
 | `--host` e `--porta` | `localhost` e `1883` | Endereço do broker |
 
-As falhas são propositais: mensagem duplicada, leitura absurda ou perda de conexão. O backend lida com todas.
+As falhas são propositais: mensagem duplicada, leitura absurda ou perda de conexão de um aparelho. O backend lida com todas.
 
 ## Tópicos MQTT
 
-Todos começam com `irrigacao/{id}/`.
-
 | Tópico | Sentido | Conteúdo |
 | --- | --- | --- |
-| `telemetria` | aparelho → backend | `messageId`, `deviceId`, `timestamp`, `umidadeSolo`, `temperatura`, `bombaLigada` |
-| `status` | aparelho → backend | `online` ou `offline`, retido no broker |
-| `comando` | backend → aparelho | `comandoId`, `acao` (`LIGAR` ou `DESLIGAR`), `duracaoSegundos` |
-| `comando/ack` | aparelho → backend | `comandoId`, `sucesso`, `erro` |
+| `irrigacao/sensores/{id}/telemetria` | sensor → backend | `messageId`, `deviceId`, `timestamp`, `umidadeSolo`, `temperatura` |
+| `irrigacao/sensores/{id}/status` | sensor → backend | `online` ou `offline`, retido no broker |
+| `irrigacao/irrigadores/{id}/status` | irrigador → backend | `online` ou `offline`, retido no broker |
+| `irrigacao/irrigadores/{id}/estado` | irrigador → backend | `ligado`, `desligaEm`, `timestamp`, retido. Publicado ao conectar, ao ligar e ao desligar, inclusive quando a rega termina sozinha |
+| `irrigacao/irrigadores/{id}/comando` | backend → irrigador | `comandoId`, `acao` (`LIGAR` ou `DESLIGAR`), `duracaoSegundos` |
+| `irrigacao/irrigadores/{id}/comando/ack` | irrigador → backend | `comandoId`, `sucesso`, `erro` |

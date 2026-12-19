@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace IrrigaTon.Api.Irrigacao;
 
-/// <summary>De tempos em tempos, aplica a regra a cada aparelho e grava o que decidiu.</summary>
+/// <summary>De tempos em tempos, aplica a regra automática a cada irrigador e grava o que decidiu.</summary>
 public class AvaliadorDeIrrigacao(
     IServiceScopeFactory escopos,
     ServicoDePrevisao previsoes,
@@ -24,7 +24,9 @@ public class AvaliadorDeIrrigacao(
         {
             try
             {
-                await AvaliarTodosAsync(ct);
+                await using var escopo = escopos.CreateAsyncScope();
+                var db = escopo.ServiceProvider.GetRequiredService<IrrigaTonDbContext>();
+                await AvaliarTodosAsync(db, ct);
             }
             catch (Exception erro) when (!ct.IsCancellationRequested)
             {
@@ -35,82 +37,61 @@ public class AvaliadorDeIrrigacao(
         while (await timer.WaitForNextTickAsync(ct));
     }
 
-    private async Task AvaliarTodosAsync(CancellationToken ct)
+    public async Task AvaliarTodosAsync(IrrigaTonDbContext db, CancellationToken ct)
     {
-        await using var escopo = escopos.CreateAsyncScope();
-        var db = escopo.ServiceProvider.GetRequiredService<IrrigaTonDbContext>();
         var r = regras.CurrentValue;
 
-        // Uma previsão por rodada: os vasos estão todos no mesmo lugar
+        // Uma previsão por rodada: a fazenda toda está no mesmo lugar
         var previsao = await previsoes.ObterAsync(ct);
         var agora = relogio.GetUtcNow().UtcDateTime;
 
+        var irrigadores = await db.Irrigadores.AsNoTracking()
+            .Where(i => i.RemovidoEm == null && i.RegaAutomatica)
+            .ToListAsync(ct);
+        var estados = await EstadoDosIrrigadores.CarregarAsync(db, irrigadores, agora, ct);
+
+        // O último motivo da regra automática de cada irrigador, para não repetir a mesma decisão
+        var motivosAnteriores = (await db.Decisoes.AsNoTracking()
+                .Where(d => d.Origem == OrigemDaDecisao.Regra && d.Id == db.Decisoes
+                    .Where(x => x.IrrigadorId == d.IrrigadorId && x.Origem == OrigemDaDecisao.Regra)
+                    .Max(x => x.Id))
+                .Select(d => new { d.IrrigadorId, d.Motivo })
+                .ToListAsync(ct))
+            .ToDictionary(d => d.IrrigadorId, d => d.Motivo);
+
         var novos = new List<object>(); // publicados no painel depois de gravar
 
-        foreach (var dispositivo in await db.Dispositivos.AsNoTracking().ToListAsync(ct))
+        foreach (var irrigador in irrigadores)
         {
-            var id = dispositivo.Id;
-
-            var ultimaLeitura = await db.Leituras.AsNoTracking()
-                .Where(l => l.DispositivoId == id && l.MotivoInvalida == null)
-                .OrderByDescending(l => l.MedidaEm)
-                .FirstOrDefaultAsync(ct);
-
-            // Conta como rega o comando de ligar que deu certo ou ainda está a caminho.
-            // Se o aparelho recusou ou não respondeu, a regra pode tentar de novo na próxima rodada.
-            var ultimaRegaEm = await db.Comandos.AsNoTracking()
-                .Where(c => c.DispositivoId == id && c.Acao == AcaoDaBomba.Ligar
-                    && (c.Estado == EstadoDoComando.Pendente
-                        || c.Estado == EstadoDoComando.Enviado
-                        || c.Estado == EstadoDoComando.Confirmado))
-                .OrderByDescending(c => c.CriadoEm)
-                .Select(c => (DateTime?)c.CriadoEm)
-                .FirstOrDefaultAsync(ct);
-
-            var motivoAnterior = await db.Decisoes.AsNoTracking()
-                .Where(d => d.DispositivoId == id)
-                .OrderByDescending(d => d.DecididaEm)
-                .Select(d => (MotivoDaDecisao?)d.Motivo)
-                .FirstOrDefaultAsync(ct);
-
-            var veredito = MotorDeDecisao.Decidir(
-                new EstadoDoVaso(dispositivo.Online, ultimaLeitura, ultimaRegaEm), previsao, r, agora);
+            var veredito = MotorDeDecisao.Decidir(estados[irrigador.Id], previsao, r, agora);
 
             // Repetir "umidade adequada" a cada 30 s não acrescenta nada ao histórico
-            if (!veredito.Regar && veredito.Motivo == motivoAnterior) continue;
+            if (!veredito.Regar && motivosAnteriores.TryGetValue(irrigador.Id, out var anterior)
+                && anterior == veredito.Motivo)
+                continue;
 
-            var decisao = new Decisao
-            {
-                DispositivoId = id,
-                DecididaEm = agora,
-                Regar = veredito.Regar,
-                Motivo = veredito.Motivo,
-                Descricao = veredito.Descricao,
-                DuracaoSegundos = veredito.DuracaoSegundos,
-                UmidadeSolo = ultimaLeitura?.UmidadeSolo,
-                ChuvaPrevistaMm = previsao?.ChuvaMm,
-                ProbabilidadeDeChuva = previsao?.ProbabilidadeMaxima,
-                PrevisaoConsultadaEm = previsao?.ConsultadaEm
-            };
+            var decisao = EstadoDosIrrigadores.Registrar(irrigador.Id, veredito, previsao, agora);
             db.Decisoes.Add(decisao);
             novos.Add(decisao);
 
             // Decisão e comando são gravados juntos: nunca fica uma decisão de regar sem o comando.
-            // Quem publica é o DespachanteDeComandos.
+            // Quem publica no MQTT é o DespachanteDeComandos.
             if (veredito.Regar)
             {
                 var comando = Comando.Novo(
-                    id, AcaoDaBomba.Ligar, veredito.DuracaoSegundos, OrigemDoComando.Regra, agora, decisao);
+                    irrigador.Id, AcaoDaBomba.Ligar, veredito.DuracaoSegundos, OrigemDoComando.Regra, agora, decisao);
                 db.Comandos.Add(comando);
                 novos.Add(comando);
+                log.LogInformation("{Id}: REGAR por {Duracao}s, {Descricao}",
+                    irrigador.Id, veredito.DuracaoSegundos, veredito.Descricao);
             }
-
-            if (veredito.Regar)
-                log.LogInformation("{Id}: REGAR por {Duracao}s, {Descricao}", id, veredito.DuracaoSegundos, veredito.Descricao);
             else
-                log.LogInformation("{Id}: não regar, {Descricao}", id, veredito.Descricao);
+            {
+                log.LogInformation("{Id}: não regar, {Descricao}", irrigador.Id, veredito.Descricao);
+            }
         }
 
+        if (novos.Count == 0) return;
         await db.SaveChangesAsync(ct);
 
         foreach (var item in novos)

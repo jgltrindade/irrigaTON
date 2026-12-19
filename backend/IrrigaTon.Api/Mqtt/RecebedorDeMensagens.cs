@@ -5,7 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IrrigaTon.Api.Mqtt;
 
-/// <summary>Interpreta as mensagens dos aparelhos e grava no banco. Não conhece a conexão MQTT.</summary>
+/// <summary>
+/// Interpreta as mensagens dos aparelhos e grava no banco. Não conhece a conexão MQTT.
+/// Um aparelho desconhecido que se apresenta é cadastrado sozinho, sem setor e sem associação;
+/// um aparelho removido é ignorado até ser cadastrado de novo.
+/// </summary>
 public class RecebedorDeMensagens(
     IrrigaTonDbContext db, CanalDeEventos eventos, TimeProvider relogio, ILogger<RecebedorDeMensagens> log)
 {
@@ -19,16 +23,21 @@ public class RecebedorDeMensagens(
 
     public async Task ReceberAsync(string topico, string conteudo, CancellationToken ct)
     {
-        // irrigacao/{id}/{tipo}, ou irrigacao/{id}/comando/ack
         switch (topico.Split('/'))
         {
-            case ["irrigacao", { Length: > 0 and <= 64 } id, "telemetria"]:
+            case ["irrigacao", "sensores", { Length: > 0 and <= 64 } id, "telemetria"]:
                 await ReceberTelemetriaAsync(id, conteudo, ct);
                 break;
-            case ["irrigacao", { Length: > 0 and <= 64 } id, "status"]:
-                await ReceberStatusAsync(id, conteudo, ct);
+            case ["irrigacao", "sensores", { Length: > 0 and <= 64 } id, "status"]:
+                await ReceberStatusAsync<Sensor>(id, conteudo, ct);
                 break;
-            case ["irrigacao", { Length: > 0 and <= 64 } id, "comando", "ack"]:
+            case ["irrigacao", "irrigadores", { Length: > 0 and <= 64 } id, "status"]:
+                await ReceberStatusAsync<Irrigador>(id, conteudo, ct);
+                break;
+            case ["irrigacao", "irrigadores", { Length: > 0 and <= 64 } id, "estado"]:
+                await ReceberEstadoAsync(id, conteudo, ct);
+                break;
+            case ["irrigacao", "irrigadores", { Length: > 0 and <= 64 } id, "comando", "ack"]:
                 await ReceberRespostaDeComandoAsync(id, conteudo, ct);
                 break;
             default:
@@ -37,17 +46,98 @@ public class RecebedorDeMensagens(
         }
     }
 
-    private async Task ReceberRespostaDeComandoAsync(string id, string conteudo, CancellationToken ct)
+    private async Task ReceberTelemetriaAsync(string id, string conteudo, CancellationToken ct)
     {
-        RespostaDeComando? r;
-        try { r = JsonSerializer.Deserialize<RespostaDeComando>(conteudo, Json); }
-        catch (JsonException erro)
+        if (Ler<Telemetria>(id, conteudo) is not { } t) return;
+
+        if (t.DeviceId != id)
         {
-            log.LogWarning("Resposta de comando ilegível de {Id}, ignorada: {Erro}", id, erro.Message);
+            log.LogWarning("Telemetria de {Id} ignorada: o deviceId não bate com o tópico", id);
             return;
         }
 
-        if (r is null || !Guid.TryParse(r.ComandoId, out var comandoId))
+        // O MQTT garante "pelo menos uma vez", então a mesma leitura pode chegar de novo.
+        if (await db.Leituras.AnyAsync(l => l.MessageId == t.MessageId, ct))
+        {
+            log.LogInformation("Leitura {MessageId} de {Id} repetida, ignorada", t.MessageId, id);
+            return;
+        }
+
+        var agora = Agora;
+        if (await ObterOuCadastrarAsync<Sensor>(id, agora, ct) is not { } sensor) return;
+
+        var medidaEm = t.Timestamp.UtcDateTime;
+        var motivo = MotivoParaInvalidar(t, agora);
+
+        // Leituras guardadas durante uma queda chegam atrasadas: a última leitura só anda para a frente.
+        if (motivo is null && (sensor.UltimaLeituraEm is null || medidaEm > sensor.UltimaLeituraEm))
+        {
+            sensor.UltimaLeituraEm = medidaEm;
+            sensor.UltimaUmidade = t.UmidadeSolo;
+            sensor.UltimaTemperatura = t.Temperatura;
+        }
+
+        var leitura = new Leitura
+        {
+            MessageId = t.MessageId,
+            SensorId = id,
+            MedidaEm = medidaEm,
+            RecebidaEm = agora,
+            UmidadeSolo = t.UmidadeSolo,
+            Temperatura = t.Temperatura,
+            MotivoInvalida = motivo
+        };
+        db.Leituras.Add(leitura);
+        await db.SaveChangesAsync(ct);
+
+        eventos.Publicar(TipoDeEvento.Leitura, leitura);
+        eventos.Publicar(TipoDeEvento.Sensor, sensor);
+
+        if (motivo is null)
+            log.LogDebug("{Id}: umidade {Umidade}%, {Temperatura}°C", id, t.UmidadeSolo, t.Temperatura);
+        else
+            log.LogWarning("{Id}: leitura inválida gravada, {Motivo}", id, motivo);
+    }
+
+    private async Task ReceberStatusAsync<T>(string id, string conteudo, CancellationToken ct) where T : Aparelho
+    {
+        if (conteudo is not ("online" or "offline"))
+        {
+            log.LogWarning("Status desconhecido de {Id}, ignorado: {Status}", id, conteudo);
+            return;
+        }
+
+        if (await ObterOuCadastrarAsync<T>(id, Agora, ct) is not { } aparelho) return;
+
+        aparelho.Online = conteudo == "online";
+        await db.SaveChangesAsync(ct);
+        Publicar(aparelho);
+        log.LogInformation("{Id} está {Status}", id, conteudo);
+    }
+
+    /// <summary>O irrigador avisa quando liga e quando desliga, inclusive sozinho, no fim do tempo pedido.</summary>
+    private async Task ReceberEstadoAsync(string id, string conteudo, CancellationToken ct)
+    {
+        if (Ler<EstadoInformado>(id, conteudo) is not { } e) return;
+        if (await ObterOuCadastrarAsync<Irrigador>(id, Agora, ct) is not { } irrigador) return;
+
+        // O estado é retido no broker: ao reconectar, a API pode receber de novo um aviso antigo.
+        var informadoEm = e.Timestamp.UtcDateTime;
+        if (irrigador.EstadoInformadoEm is { } anterior && informadoEm <= anterior) return;
+
+        irrigador.Ligado = e.Ligado;
+        irrigador.DesligaEm = e.Ligado ? e.DesligaEm?.UtcDateTime : null;
+        irrigador.EstadoInformadoEm = informadoEm;
+        await db.SaveChangesAsync(ct);
+        Publicar(irrigador);
+        log.LogInformation("{Id}: {Estado}", id, e.Ligado ? "regando" : "parado");
+    }
+
+    private async Task ReceberRespostaDeComandoAsync(string id, string conteudo, CancellationToken ct)
+    {
+        if (Ler<RespostaDeComando>(id, conteudo) is not { } r) return;
+
+        if (!Guid.TryParse(r.ComandoId, out var comandoId))
         {
             log.LogWarning("Resposta de comando de {Id} ignorada: comandoId inválido", id);
             return;
@@ -56,7 +146,7 @@ public class RecebedorDeMensagens(
         // O despachante pode estar gravando o mesmo comando agora: se perder a corrida, relê e tenta de novo.
         for (var tentativa = 1; ; tentativa++)
         {
-            var comando = await db.Comandos.FirstOrDefaultAsync(c => c.Id == comandoId && c.DispositivoId == id, ct);
+            var comando = await db.Comandos.FirstOrDefaultAsync(c => c.Id == comandoId && c.IrrigadorId == id, ct);
             if (comando is null)
             {
                 log.LogWarning("{Id} respondeu a um comando desconhecido: {ComandoId}", id, comandoId);
@@ -94,86 +184,50 @@ public class RecebedorDeMensagens(
         }
     }
 
-    private async Task ReceberTelemetriaAsync(string id, string conteudo, CancellationToken ct)
+    /// <returns>Nulo se o aparelho foi removido ou se o Id já é de outro tipo de aparelho.</returns>
+    private async Task<T?> ObterOuCadastrarAsync<T>(string id, DateTime agora, CancellationToken ct) where T : Aparelho
     {
-        Telemetria? t;
-        try { t = JsonSerializer.Deserialize<Telemetria>(conteudo, Json); }
+        var aparelho = await db.Aparelhos.FirstOrDefaultAsync(a => a.Id == id, ct);
+
+        switch (aparelho)
+        {
+            case null:
+                T novo = typeof(T) == typeof(Sensor)
+                    ? (T)(Aparelho)new Sensor { Id = id, CriadoEm = agora }
+                    : (T)(Aparelho)new Irrigador { Id = id, CriadoEm = agora };
+                db.Aparelhos.Add(novo);
+                eventos.Publicar(TipoDeEvento.Cadastro, new { aparelhoNovo = id });
+                log.LogInformation("Aparelho novo: {Id}, cadastrado sem setor", id);
+                return novo;
+
+            case { RemovidoEm: not null }:
+                log.LogInformation("{Id} foi removido: mensagem ignorada", id);
+                return null;
+
+            case T certo:
+                return certo;
+
+            default:
+                log.LogWarning("{Id} é um {Tipo}, mas mandou mensagem como {Esperado}: ignorada",
+                    id, aparelho.Tipo, typeof(T).Name);
+                return null;
+        }
+    }
+
+    private void Publicar(Aparelho aparelho) =>
+        eventos.Publicar(aparelho is Sensor ? TipoDeEvento.Sensor : TipoDeEvento.Irrigador, aparelho);
+
+    private T? Ler<T>(string id, string conteudo) where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(conteudo, Json);
+        }
         catch (JsonException erro)
         {
-            log.LogWarning("Telemetria ilegível de {Id}, ignorada: {Erro}", id, erro.Message);
-            return;
+            log.LogWarning("Mensagem ilegível de {Id} ({Tipo}), ignorada: {Erro}", id, typeof(T).Name, erro.Message);
+            return null;
         }
-
-        if (t is null || t.DeviceId != id)
-        {
-            log.LogWarning("Telemetria de {Id} ignorada: o deviceId não bate com o tópico", id);
-            return;
-        }
-
-        // O MQTT garante "pelo menos uma vez", então a mesma leitura pode chegar de novo.
-        if (await db.Leituras.AnyAsync(l => l.MessageId == t.MessageId, ct))
-        {
-            log.LogInformation("Leitura {MessageId} de {Id} repetida, ignorada", t.MessageId, id);
-            return;
-        }
-
-        var agora = Agora;
-        var medidaEm = t.Timestamp.UtcDateTime;
-        var motivo = MotivoParaInvalidar(t, agora);
-
-        var dispositivo = await ObterOuCriarAsync(id, agora, ct);
-
-        // Leituras guardadas durante uma queda chegam atrasadas: a data só anda para a frente.
-        if (motivo is null && (dispositivo.UltimaLeituraEm is null || medidaEm > dispositivo.UltimaLeituraEm))
-            dispositivo.UltimaLeituraEm = medidaEm;
-
-        var leitura = new Leitura
-        {
-            MessageId = t.MessageId,
-            DispositivoId = id,
-            MedidaEm = medidaEm,
-            RecebidaEm = agora,
-            UmidadeSolo = t.UmidadeSolo,
-            Temperatura = t.Temperatura,
-            BombaLigada = t.BombaLigada,
-            MotivoInvalida = motivo
-        };
-        db.Leituras.Add(leitura);
-        await db.SaveChangesAsync(ct);
-
-        eventos.Publicar(TipoDeEvento.Leitura, leitura);
-        eventos.Publicar(TipoDeEvento.Dispositivo, dispositivo);
-
-        if (motivo is null)
-            log.LogInformation("{Id}: umidade {Umidade}%, {Temperatura}°C", id, t.UmidadeSolo, t.Temperatura);
-        else
-            log.LogWarning("{Id}: leitura inválida gravada, {Motivo}", id, motivo);
-    }
-
-    private async Task ReceberStatusAsync(string id, string conteudo, CancellationToken ct)
-    {
-        if (conteudo is not ("online" or "offline"))
-        {
-            log.LogWarning("Status desconhecido de {Id}, ignorado: {Status}", id, conteudo);
-            return;
-        }
-
-        var dispositivo = await ObterOuCriarAsync(id, Agora, ct);
-        dispositivo.Online = conteudo == "online";
-        await db.SaveChangesAsync(ct);
-        eventos.Publicar(TipoDeEvento.Dispositivo, dispositivo);
-        log.LogInformation("{Id} está {Status}", id, conteudo);
-    }
-
-    private async Task<Dispositivo> ObterOuCriarAsync(string id, DateTime agora, CancellationToken ct)
-    {
-        var dispositivo = await db.Dispositivos.FindAsync([id], ct);
-        if (dispositivo is null)
-        {
-            dispositivo = new Dispositivo { Id = id, CriadoEm = agora };
-            db.Dispositivos.Add(dispositivo);
-        }
-        return dispositivo;
     }
 
     private static string? MotivoParaInvalidar(Telemetria t, DateTime agora) => t switch
@@ -185,8 +239,9 @@ public class RecebedorDeMensagens(
     };
 
     private record Telemetria(
-        Guid MessageId, string DeviceId, DateTimeOffset Timestamp,
-        double UmidadeSolo, double Temperatura, bool BombaLigada);
+        Guid MessageId, string DeviceId, DateTimeOffset Timestamp, double UmidadeSolo, double Temperatura);
+
+    private record EstadoInformado(bool Ligado, DateTimeOffset? DesligaEm, DateTimeOffset Timestamp);
 
     private record RespostaDeComando(string ComandoId, bool Sucesso, string? Erro);
 }

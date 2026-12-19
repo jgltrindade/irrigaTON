@@ -58,7 +58,7 @@ public class DespachanteDeComandos(
                     if (!await SalvarAsync(db, ct)) break;
                     eventos.Publicar(TipoDeEvento.Comando, comando);
                     log.LogWarning("{Id}: comando {ComandoId} sem resposta, {Erro}",
-                        comando.DispositivoId, comando.Id, comando.Erro);
+                        comando.IrrigadorId, comando.Id, comando.Erro);
                     break;
 
                 // Sem broker, espera: o comando expira sozinho se a queda demorar
@@ -71,15 +71,15 @@ public class DespachanteDeComandos(
 
                     try
                     {
-                        await mqtt.PublicarAsync($"irrigacao/{comando.DispositivoId}/comando", comando.ParaMqtt(), ct);
+                        await mqtt.PublicarAsync($"irrigacao/irrigadores/{comando.IrrigadorId}/comando", comando.ParaMqtt(), ct);
                         log.LogInformation("{Id}: comando {ComandoId} enviado ({Acao}, tentativa {Tentativa})",
-                            comando.DispositivoId, comando.Id, comando.Acao, comando.Tentativas);
+                            comando.IrrigadorId, comando.Id, comando.Acao, comando.Tentativas);
                     }
                     catch (Exception erro) when (!ct.IsCancellationRequested)
                     {
                         // Fica como enviado: depois da espera, vai de novo, como se a mensagem tivesse se perdido
                         log.LogWarning("{Id}: falha ao publicar o comando {ComandoId}: {Erro}",
-                            comando.DispositivoId, comando.Id, erro.Message);
+                            comando.IrrigadorId, comando.Id, erro.Message);
                     }
                     break;
             }

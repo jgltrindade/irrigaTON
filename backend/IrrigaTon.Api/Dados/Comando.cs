@@ -6,7 +6,7 @@ namespace IrrigaTon.Api.Dados;
 
 public enum AcaoDaBomba { Ligar, Desligar }
 
-public enum OrigemDoComando { Regra, Manual }
+public enum OrigemDoComando { Regra, Manual, Agendamento }
 
 public enum EstadoDoComando
 {
@@ -23,7 +23,7 @@ public enum EstadoDoComando
 public enum ProximoPasso { Aguardar, Enviar, Desistir }
 
 /// <summary>
-/// Um comando para a bomba. É gravado antes de ser publicado (outbox):
+/// Um comando para um irrigador. É gravado antes de ser publicado (outbox):
 /// se a API cair no meio, o comando continua no banco e o despachante retoma.
 /// </summary>
 public class Comando
@@ -31,13 +31,13 @@ public class Comando
     public const int DuracaoMaximaSegundos = 300; // o mesmo limite do aparelho
 
     public Guid Id { get; private init; }
-    public required string DispositivoId { get; init; }
+    public required string IrrigadorId { get; init; }
     public AcaoDaBomba Acao { get; private init; }
     public int? DuracaoSegundos { get; private init; }
     public OrigemDoComando Origem { get; private init; }
     public DateTime CriadoEm { get; private init; }
 
-    /// <summary>A decisão da regra que gerou o comando. Nulo quando foi manual.</summary>
+    /// <summary>A decisão (da regra ou de um agendamento) que gerou o comando. Nulo quando foi manual.</summary>
     public long? DecisaoId { get; private set; }
 
     [JsonIgnore]
@@ -50,11 +50,11 @@ public class Comando
     public string? Erro { get; private set; }
 
     public static Comando Novo(
-        string dispositivoId, AcaoDaBomba acao, int? duracaoSegundos, OrigemDoComando origem, DateTime agora,
+        string irrigadorId, AcaoDaBomba acao, int? duracaoSegundos, OrigemDoComando origem, DateTime agora,
         Decisao? decisao = null) => new()
     {
         Id = Guid.NewGuid(),
-        DispositivoId = dispositivoId,
+        IrrigadorId = irrigadorId,
         Acao = acao,
         DuracaoSegundos = acao == AcaoDaBomba.Ligar ? duracaoSegundos : null,
         Origem = origem,
@@ -114,7 +114,7 @@ public class Comando
         return true;
     }
 
-    /// <summary>A mensagem para o tópico irrigacao/{id}/comando, no formato que o aparelho espera.</summary>
+    /// <summary>A mensagem para o tópico irrigacao/irrigadores/{id}/comando, no formato que o aparelho espera.</summary>
     public string ParaMqtt() => JsonSerializer.Serialize(new
     {
         comandoId = Id,

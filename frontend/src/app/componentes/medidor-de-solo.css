@@ -38,17 +38,24 @@ svg {
   opacity: 0.18;
 }
 
-.vaso {
+.perfil {
   fill: none;
   stroke: var(--tinta);
-  stroke-width: 3;
+  stroke-width: 2;
   stroke-linejoin: round;
 }
 
-.borda {
-  fill: var(--painel);
+.superficie {
   stroke: var(--tinta);
   stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.capim {
+  fill: none;
+  stroke: var(--bom);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .marca {

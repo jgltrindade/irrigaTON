@@ -1,14 +1,20 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace IrrigaTon.Api.Dados;
 
 public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : DbContext(options)
 {
-    public DbSet<Dispositivo> Dispositivos => Set<Dispositivo>();
+    public DbSet<Setor> Setores => Set<Setor>();
+    public DbSet<Aparelho> Aparelhos => Set<Aparelho>();
+    public DbSet<Sensor> Sensores => Set<Sensor>();
+    public DbSet<Irrigador> Irrigadores => Set<Irrigador>();
     public DbSet<Leitura> Leituras => Set<Leitura>();
     public DbSet<Decisao> Decisoes => Set<Decisao>();
     public DbSet<Comando> Comandos => Set<Comando>();
+    public DbSet<Agendamento> Agendamentos => Set<Agendamento>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder config)
     {
@@ -18,38 +24,61 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
 
     protected override void OnModelCreating(ModelBuilder model)
     {
-        model.Entity<Dispositivo>(e =>
+        model.Entity<Setor>(e =>
         {
-            e.ToTable("dispositivos");
-            e.Property(d => d.Id).HasMaxLength(64);
+            e.ToTable("setores");
+            e.Property(s => s.Nome).HasMaxLength(80);
+            e.HasIndex(s => s.Nome).IsUnique();
+        });
+
+        // Sensores e irrigadores na mesma tabela, separados pela coluna Tipo
+        model.Entity<Aparelho>(e =>
+        {
+            e.ToTable("aparelhos");
+            e.Property(a => a.Id).HasMaxLength(64);
+            e.Property(a => a.Nome).HasMaxLength(80);
+            e.Property(a => a.Tipo).HasConversion<string>().HasMaxLength(20);
+            e.HasDiscriminator(a => a.Tipo)
+                .HasValue<Sensor>(TipoDeAparelho.Sensor)
+                .HasValue<Irrigador>(TipoDeAparelho.Irrigador);
+            // Excluir um setor deixa os aparelhos dele sem setor
+            e.HasOne<Setor>().WithMany().HasForeignKey(a => a.SetorId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<Sensor>(e =>
+        {
+            e.HasOne<Irrigador>().WithMany().HasForeignKey(s => s.IrrigadorId).OnDelete(DeleteBehavior.Restrict);
         });
 
         model.Entity<Leitura>(e =>
         {
             e.ToTable("leituras");
             e.Property(l => l.MessageId).HasConversion<string>().HasMaxLength(36);
-            e.Property(l => l.DispositivoId).HasMaxLength(64);
+            e.Property(l => l.SensorId).HasMaxLength(64);
             e.Property(l => l.MotivoInvalida).HasMaxLength(200);
             e.HasIndex(l => l.MessageId).IsUnique();
-            e.HasIndex(l => new { l.DispositivoId, l.MedidaEm });
-            e.HasOne<Dispositivo>().WithMany().HasForeignKey(l => l.DispositivoId);
+            e.HasIndex(l => new { l.SensorId, l.MedidaEm });
+            e.HasOne<Sensor>().WithMany().HasForeignKey(l => l.SensorId);
         });
 
         model.Entity<Decisao>(e =>
         {
             e.ToTable("decisoes");
-            e.Property(d => d.DispositivoId).HasMaxLength(64);
+            e.Property(d => d.IrrigadorId).HasMaxLength(64);
+            e.Property(d => d.Origem).HasConversion<string>().HasMaxLength(20);
             e.Property(d => d.Motivo).HasConversion<string>().HasMaxLength(40);
             e.Property(d => d.Descricao).HasMaxLength(300);
-            e.HasIndex(d => new { d.DispositivoId, d.DecididaEm });
-            e.HasOne<Dispositivo>().WithMany().HasForeignKey(d => d.DispositivoId);
+            e.HasIndex(d => new { d.IrrigadorId, d.DecididaEm });
+            e.HasIndex(d => d.DecididaEm);
+            e.HasOne<Irrigador>().WithMany().HasForeignKey(d => d.IrrigadorId);
+            e.HasOne<Agendamento>().WithMany().HasForeignKey(d => d.AgendamentoId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<Comando>(e =>
         {
             e.ToTable("comandos");
             e.Property(c => c.Id).HasConversion<string>().HasMaxLength(36);
-            e.Property(c => c.DispositivoId).HasMaxLength(64);
+            e.Property(c => c.IrrigadorId).HasMaxLength(64);
             e.Property(c => c.Acao).HasConversion<string>().HasMaxLength(20);
             e.Property(c => c.Origem).HasConversion<string>().HasMaxLength(20);
             e.Property(c => c.Erro).HasMaxLength(300);
@@ -59,11 +88,48 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             e.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
 
             e.HasIndex(c => new { c.Estado, c.CriadoEm });
-            e.HasIndex(c => new { c.DispositivoId, c.CriadoEm });
-            e.HasOne<Dispositivo>().WithMany().HasForeignKey(c => c.DispositivoId);
+            e.HasIndex(c => new { c.IrrigadorId, c.CriadoEm });
+            e.HasIndex(c => c.CriadoEm);
+            e.HasOne<Irrigador>().WithMany().HasForeignKey(c => c.IrrigadorId);
             e.HasOne(c => c.Decisao).WithMany().HasForeignKey(c => c.DecisaoId);
         });
+
+        model.Entity<Agendamento>(e =>
+        {
+            e.ToTable("agendamentos");
+            e.Property(a => a.Nome).HasMaxLength(80);
+            e.Property(a => a.Tipo).HasConversion<string>().HasMaxLength(20);
+
+            // Listas curtas, guardadas como texto: "06:00,18:30" e "1,2,3,4,5"
+            e.Property(a => a.Horarios).HasMaxLength(400).HasConversion(
+                new ValueConverter<List<TimeOnly>, string>(
+                    l => string.Join(",", l.Select(h => h.ToString("HH:mm", CultureInfo.InvariantCulture))),
+                    s => s.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(h => TimeOnly.ParseExact(h, "HH:mm", CultureInfo.InvariantCulture)).ToList()),
+                Comparador<TimeOnly>());
+            e.Property(a => a.Dias).HasMaxLength(20).HasConversion(
+                new ValueConverter<List<DayOfWeek>, string>(
+                    l => string.Join(",", l.Select(d => (int)d)),
+                    s => s.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(d => (DayOfWeek)int.Parse(d, CultureInfo.InvariantCulture)).ToList()),
+                Comparador<DayOfWeek>());
+            e.Property(a => a.JanelaInicio).HasMaxLength(5).HasConversion(HoraComoTexto);
+            e.Property(a => a.JanelaFim).HasMaxLength(5).HasConversion(HoraComoTexto);
+            e.HasIndex(a => new { a.Ativo, a.ProximaExecucaoEm });
+
+            e.HasMany(a => a.Irrigadores).WithMany().UsingEntity("agendamento_irrigadores");
+            e.HasMany(a => a.Setores).WithMany().UsingEntity("agendamento_setores");
+        });
     }
+
+    private static readonly ValueConverter<TimeOnly, string> HoraComoTexto = new(
+        h => h.ToString("HH:mm", CultureInfo.InvariantCulture),
+        s => TimeOnly.ParseExact(s, "HH:mm", CultureInfo.InvariantCulture));
+
+    private static ValueComparer<List<T>> Comparador<T>() => new(
+        (a, b) => a!.SequenceEqual(b!),
+        l => l.Aggregate(0, (hash, item) => HashCode.Combine(hash, item!.GetHashCode())),
+        l => l.ToList());
 
     private class UtcConverter() : ValueConverter<DateTime, DateTime>(
         d => d.ToUniversalTime(),
