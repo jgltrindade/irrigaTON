@@ -30,7 +30,7 @@ h1 {
 
 .solo { grid-area: solo; }
 .historico { grid-area: historico; }
-.lateral { grid-area: lateral; display: grid; gap: 1rem; position: sticky; top: 1rem; }
+.lateral { grid-area: lateral; display: grid; gap: 1rem; position: sticky; top: calc(var(--altura-do-topo) + 0.5rem); }
 .comandos { grid-area: comandos; }
 .decisoes { grid-area: decisoes; }
 
@@ -87,39 +87,11 @@ section > h2 {
   letter-spacing: -0.02em;
 }
 
-.sensores {
-  display: grid !important;
-}
-
-.sensores ul {
-  list-style: none;
-  margin: 0.25rem 0 0.5rem;
-  padding: 0;
-}
-
-.sensores li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 0.75rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--linha);
-}
-
-.sensores small {
-  grid-column: 1 / -1;
-}
-
-.nome-sensor {
-  font-weight: 600;
-}
-
-.umidade-sensor {
-  font-weight: 750;
-}
-
-.sensores .fora .umidade-sensor {
-  color: var(--tinta-suave);
-  text-decoration: line-through;
+/* O que a página põe dentro do medidor, embaixo da legenda */
+.associar {
+  justify-self: start;
+  font-size: 0.875rem;
+  font-weight: 650;
 }
 
 .alternar {
@@ -167,7 +139,8 @@ section > h2 {
   gap: 0.5rem;
 }
 
-@media (max-width: 900px) {
+/* Sem o menu lateral, a página ganha 240 px: as duas colunas cabem até 700 px */
+@media (max-width: 700px) {
   .lateral {
     position: static;
   }

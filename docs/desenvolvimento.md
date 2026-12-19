@@ -112,7 +112,7 @@ cd frontend
 npx ng test --watch=false
 ```
 
-Cobrem as contas feitas na tela: a média dos sensores, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências e quanto da rega já passou.
+Cobrem as contas feitas na tela: a média dos sensores, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências e quanto da rega já passou. O `fazenda.store.spec.ts` usa uma API e um `EventSource` falsos para checar que os eventos que chegam durante a carga esperam por ela.
 
 ## Migrações
 

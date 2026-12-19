@@ -5,83 +5,93 @@
 
 .medidor {
   margin: 0;
-  display: grid;
-  grid-template-columns: minmax(150px, 44%) 1fr;
-  align-items: end;
-  gap: 1rem 1.5rem;
+}
+
+/* O desenho ocupa a largura do cartão, até um limite; a ponta de baixo fica atrás da legenda */
+.desenho {
+  max-width: 26rem;
+  margin: 0 auto;
+  container-type: inline-size;
 }
 
 svg {
+  display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
+  margin-bottom: -10cqi;
 }
 
-.terra-seca {
-  fill: var(--terra-seca);
-}
+.seca { fill: var(--terra-seca); }
+.seca-clara { fill: var(--terra-seca-clara); }
+.molhada { fill: var(--terra-molhada); }
+.molhada-clara { fill: var(--terra-molhada-clara); }
 
-.terra-molhada {
-  fill: var(--terra-molhada);
-}
-
-.frente {
-  fill: var(--agua);
-}
-
-.umida {
+/* O nível sobe e desce devagar quando a leitura muda */
+.nivel {
   transition: transform 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
-.grao {
-  fill: var(--tinta);
-  opacity: 0.18;
-}
+.pedra { fill: rgb(0 0 0 / 0.11); }
+.pedra-clara { fill: rgb(255 255 255 / 0.18); }
 
-.perfil {
+.camada {
   fill: none;
-  stroke: var(--tinta);
-  stroke-width: 2;
-  stroke-linejoin: round;
+  stroke: rgb(0 0 0 / 0.1);
+  stroke-width: 1.5;
 }
 
-.superficie {
-  stroke: var(--tinta);
+/* 30% e 15%: tracejadas em volta do cubo, claras na terra molhada e escuras na seca */
+.marca {
+  fill: none;
+  stroke: var(--marca-na-seca);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+}
+
+.marca.na-molhada {
+  stroke: var(--marca-na-molhada);
+}
+
+.linha-da-agua {
+  fill: none;
+  stroke: var(--gota);
   stroke-width: 3;
+  stroke-linejoin: round;
   stroke-linecap: round;
+}
+
+.grama { fill: var(--grama); transition: fill 400ms var(--curva); }
+.grama.regada { fill: var(--grama-regada); }
+
+.quina {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.12);
+  stroke-width: 2;
 }
 
 .capim {
   fill: none;
-  stroke: var(--bom);
-  stroke-width: 2;
+  stroke: var(--capim);
+  stroke-width: 2.2;
   stroke-linecap: round;
 }
 
-.marca {
-  stroke: var(--painel);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 4;
-  opacity: 0.9;
+.mangueira {
+  stroke: var(--mangueira);
+  stroke-width: 4.5;
+  stroke-linecap: round;
 }
 
-.marca-fora {
-  stroke: var(--tinta-suave);
-  stroke-width: 1.5;
-}
+.gotejador { fill: var(--gotejador); }
 
-.rotulo {
-  font-size: 13px;
-  fill: var(--tinta-suave);
-}
-
-.bico {
-  fill: var(--tinta-suave);
+.molhado-em-volta {
+  fill: var(--gota);
+  opacity: 0.35;
 }
 
 .gota {
-  fill: var(--agua);
-  animation: cair 0.85s ease-in infinite;
+  fill: var(--gota);
+  animation: cair 0.9s ease-in infinite;
 }
 
 @keyframes cair {
@@ -90,33 +100,149 @@ svg {
     opacity: 1;
   }
   to {
-    transform: translateY(30px);
+    transform: translateY(24px);
     opacity: 0;
   }
 }
 
+.haste-do-sensor {
+  stroke: var(--tinta-suave);
+  stroke-width: 1.5;
+}
+
+.sensor { fill: var(--sensor); }
+.luz { fill: var(--sensor-luz); }
+.numero { fill: var(--tinta); }
+
+.numero-texto {
+  fill: var(--painel);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Embaixo: por cima do cubo, com uma linha fina separando */
 figcaption {
+  position: relative;
   display: grid;
-  justify-items: start;
-  gap: 0.25rem;
-  padding-bottom: 0.5rem;
+  gap: 0.875rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--linha);
+  background: var(--painel);
+}
+
+.leitura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
 }
 
 .valor {
-  /* Cresce com a coluna, para "100%" nunca ser cortado */
-  font-size: clamp(2.5rem, 12.5cqi, 5.5rem);
-  font-weight: 700;
+  font-size: clamp(2.5rem, 15cqi, 4rem);
+  font-weight: 800;
   line-height: 0.9;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .legenda {
+  margin-top: 0.4rem;
   color: var(--tinta-suave);
-  margin-bottom: 0.5rem;
 }
 
-@container (max-width: 340px) {
-  .medidor {
-    grid-template-columns: 1fr;
+/* Cada sensor com o mesmo número que ele tem no cubo */
+.sensores {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
+  gap: 0.5rem;
+}
+
+.sensores li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--raio);
+  background: var(--painel-2);
+}
+
+.numero-do-sensor {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--tinta);
+  color: var(--painel);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.nome {
+  display: grid;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  line-height: 1.25;
+}
+
+.nome,
+.nome small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nome small {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.sensores b {
+  font-weight: 800;
+}
+
+/* Fora da média: o número apagado, a explicação embaixo do nome */
+.sensores li.fora b {
+  color: var(--tinta-suave);
+  text-decoration: line-through;
+}
+
+.sensores li.fora .numero-do-sensor {
+  background: var(--tinta-suave);
+}
+
+.regra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+
+.regra span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.regra i {
+  width: 1.125rem;
+  border-top: 2px dashed var(--tinta-suave);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gota {
+    animation: none;
+  }
+
+  .nivel {
+    transition: none;
   }
 }

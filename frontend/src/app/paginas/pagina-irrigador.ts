@@ -5,7 +5,7 @@ import { BotoesDeRega } from '../componentes/botoes-de-rega';
 import { GraficoDeUmidade } from '../componentes/grafico-de-umidade';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ListaDeDecisoes } from '../componentes/lista-de-decisoes';
-import { MedidorDeSolo } from '../componentes/medidor-de-solo';
+import { LeituraDoSensor, MedidorDeSolo } from '../componentes/medidor-de-solo';
 import { TabelaDeComandos } from '../componentes/tabela-de-comandos';
 import { descreverSensores, retornoDoComando } from '../componentes/situacao';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
@@ -39,6 +39,22 @@ export class PaginaIrrigador implements OnDestroy {
   protected readonly sensores = computed(() => this.store.sensoresPorIrrigador().get(this.id()) ?? []);
   protected readonly umidade = computed(() => umidadeMedia(this.sensores(), this.agora(), this.store.validadeMs()));
   protected readonly descricaoDosSensores = computed(() => descreverSensores(this.umidade()));
+
+  /** Cada sensor para a lista embaixo do cubo, com o mesmo número que ele tem no desenho. */
+  protected readonly leituras = computed(() => this.sensores().map((s): LeituraDoSensor => {
+    const valida = this.leituraValida(s);
+    const detalhe = !s.online ? 'offline' : !valida ? 'fora da média' : this.haQuanto(s.ultimaLeituraEm, this.agora());
+    return {
+      id: s.id,
+      nome: s.nome || s.id,
+      umidade: s.ultimaUmidade,
+      detalhe,
+      fora: !valida,
+      explicacao: !s.online ? 'Offline: fica fora da média.'
+        : !valida ? 'Sem leitura recente: fica fora da média.'
+        : `Última leitura ${detalhe}.`,
+    };
+  }));
   protected readonly ligado = computed(() => {
     const i = this.irrigador();
     return i !== null && irrigadorLigado(i, this.agora());

@@ -29,7 +29,13 @@
           [bombaLigada]="ligado()"
           [online]="irrigador.online"
           [legenda]="descricaoDosSensores().toLowerCase()"
-        />
+          [sensores]="leituras()"
+        >
+          @if (sensores().length === 0) {
+            <p class="suave">Nenhum sensor associado. Sem sensor, a regra não rega este irrigador.</p>
+          }
+          <a class="associar" routerLink="/aparelhos">Associar ou desassociar sensores</a>
+        </app-medidor-de-solo>
 
         <div class="regar">
           <app-botoes-de-rega [irrigadorId]="irrigador.id" [nome]="irrigador.nome || irrigador.id" [online]="irrigador.online" [grande]="true" />
@@ -57,28 +63,6 @@
                 <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Online, parado</span>
               }
               <small>estado informado {{ haQuanto(irrigador.estadoInformadoEm, agora()) }}</small>
-            </dd>
-          </div>
-
-          <div>
-            <dt>Sensores</dt>
-            <dd class="sensores">
-              <ul>
-                @for (s of sensores(); track s.id) {
-                  <li [class.fora]="!leituraValida(s)">
-                    <span class="nome-sensor">{{ s.nome || s.id }}</span>
-                    <span class="umidade-sensor">{{ s.ultimaUmidade === null ? '—' : numero(s.ultimaUmidade) + '%' }}</span>
-                    <small>
-                      @if (!s.online) { offline }
-                      @else if (!leituraValida(s)) { sem leitura recente, fica fora da média }
-                      @else { {{ haQuanto(s.ultimaLeituraEm, agora()) }} }
-                    </small>
-                  </li>
-                } @empty {
-                  <li class="suave">Nenhum sensor associado. Sem sensor, a regra não rega este irrigador.</li>
-                }
-              </ul>
-              <a routerLink="/aparelhos">Associar ou desassociar sensores</a>
             </dd>
           </div>
 
