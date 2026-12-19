@@ -73,8 +73,15 @@ nav a.ativo {
   background: var(--painel-2);
 }
 
-.conexao {
+.rodape {
   margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.conexao {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -99,6 +106,34 @@ nav a.ativo {
 .ponto.atencao {
   background: var(--atencao);
   box-shadow: 0 0 0 4px var(--atencao-fundo);
+}
+
+.tema {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--painel-2);
+  color: var(--tinta);
+  cursor: pointer;
+  transition: background-color 160ms var(--curva);
+}
+
+.tema:hover {
+  background: var(--linha);
+}
+
+.tema svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .conteudo {
@@ -141,9 +176,17 @@ nav a.ativo {
     font-size: 1.125rem;
   }
 
-  .conexao {
+  .rodape {
     margin: 0 0 0 auto;
+  }
+
+  .conexao {
     padding: 0.25rem 0.5rem;
+  }
+
+  .tema {
+    width: 2.25rem;
+    height: 2.25rem;
   }
 
   nav {

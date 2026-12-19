@@ -43,3 +43,17 @@ export function retornoDoComando(c: Comando | undefined, agora: number): { tom: 
     default: return { tom: 'andamento', texto: `${pedido}: esperando o irrigador.` };
   }
 }
+
+/**
+ * Quanto da rega já passou, de 0 a 1: o bloco enche de água de acordo.
+ * A duração vem do último pedido de rega do irrigador; sem ele (ou sem hora para desligar), é null.
+ */
+export function progressoDaRega(irrigador: Irrigador, ultimo: Comando | undefined, agora: number): number | null {
+  if (!irrigadorLigado(irrigador, agora) || !irrigador.desligaEm) return null;
+  if (!ultimo || ultimo.acao !== 'Ligar' || !ultimo.duracaoSegundos) return null;
+  const total = ultimo.duracaoSegundos * 1000;
+  const falta = Date.parse(irrigador.desligaEm) - agora;
+  // Uma folga para o atraso entre o pedido e o aparelho; além disso, o pedido é de outra rega
+  if (falta > total + 5_000) return null;
+  return Math.min(1, Math.max(0, 1 - falta / total));
+}

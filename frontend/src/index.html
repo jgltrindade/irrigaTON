@@ -7,6 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Painel do IrrigaTON: umidade do solo, decisões de rega e comandos da bomba, ao vivo.">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <!-- O tema antes do Angular subir, para a página não piscar no tema errado (a mesma chave do TemaService) -->
+  <script>
+    try {
+      var t = localStorage.getItem('irrigaton.tema');
+      document.documentElement.dataset.tema = t === 'claro' || t === 'escuro' ? t
+        : (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro');
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <app-root></app-root>

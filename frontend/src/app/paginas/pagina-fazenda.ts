@@ -86,6 +86,25 @@ export class PaginaFazenda {
     };
   });
 
+  /** A segunda linha de cada parte da barra. O retorno de "Parar todos" aparece na parte de quem rega. */
+  protected readonly resumo = computed(() => {
+    const nomes = (lista: readonly Irrigador[]) => {
+      const n = lista.map((i) => i.nome || i.id);
+      return n.length <= 2 ? n.join(' e ') : `${n.slice(0, 2).join(', ')} e mais ${n.length - 2}`;
+    };
+    const falha = this.store.falhas()['todos'];
+    const retorno = this.store.retorno()?.alvo === 'todos' ? this.store.retorno()!.texto : null;
+    const regando = this.store.regando();
+    const offline = this.store.irrigadores().filter((i) => !i.online);
+    return {
+      regando: falha ? { texto: falha, tom: 'critico' }
+        : retorno ? { texto: retorno, tom: 'neutro' }
+        : { texto: regando.length ? nomes(regando) : `de ${plural(this.contagem().todos, 'irrigador', 'irrigadores')}`, tom: 'neutro' },
+      pendentes: this.store.pendencias()[0]?.texto ?? 'Tudo em ordem',
+      offline: offline.length ? `${nomes(offline)} sem contato` : 'Todos conectados',
+    };
+  });
+
   private passa(i: Irrigador): boolean {
     switch (this.filtro()) {
       case 'pendentes': return this.pendenciaPorIrrigador().has(i.id);

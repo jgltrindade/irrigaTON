@@ -1,5 +1,18 @@
+main {
+  display: grid;
+  gap: 1rem;
+}
+
+/* Título, explicação curta e as duas ações de criar */
 .cabeca {
-  margin-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.titulo {
+  flex: 1 1 28rem;
   max-width: 70ch;
 }
 
@@ -10,26 +23,21 @@ h1 {
   margin-bottom: 0.25rem;
 }
 
-main {
-  display: grid;
-  gap: 1rem;
+.acoes-topo {
+  display: flex;
+  gap: 0.5rem;
 }
 
-section {
-  background: var(--painel);
-  border-radius: var(--raio-cartao);
-  box-shadow: var(--sombra);
-  padding: var(--espaco);
-  min-width: 0;
-}
-
-section > h2 {
-  margin-bottom: 0.85rem;
+.botao.aberto {
+  background: var(--selecionado);
+  border-color: var(--selecionado);
+  color: var(--sobre-selecionado);
 }
 
 .aviso {
   min-height: 1.5em;
   color: var(--bom);
+  font-weight: 600;
 }
 
 .aviso:empty {
@@ -41,114 +49,432 @@ section > h2 {
   color: var(--critico);
 }
 
-.setores ul {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
+.cartao {
+  background: var(--painel);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra);
+  padding: 1.1rem 1.25rem;
+  min-width: 0;
 }
 
-.setores li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  padding: 0.55rem 0;
-  border-bottom: 1px solid var(--linha);
+h2 {
+  font-size: 1.125rem;
+  font-weight: 800;
 }
 
-.setores .nome {
-  font-weight: 650;
-  min-width: 10rem;
-}
-
-.setores .acoes {
-  margin-left: auto;
-  display: flex;
-  gap: 1rem;
-}
-
-.renomear,
-.novo {
+/* Formulários em linha: campos lado a lado, botões alinhados embaixo */
+.campos,
+.edicao {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
+  gap: 0.75rem;
+}
+
+.campos {
+  margin-top: 0.85rem;
+}
+
+.edicao {
+  flex-basis: 100%;
+  padding: 0.85rem;
+  border-radius: 16px;
+  background: var(--painel-2);
+}
+
+.edicao input,
+.edicao select {
+  background: var(--painel);
+}
+
+/* Empurra o que vem depois para a ponta: a ação destrutiva fica longe de Salvar */
+.empurra {
+  margin-left: auto;
+}
+
+/* ---- Cadastro */
+
+.cadastro-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.75rem 1rem;
 }
 
-.renomear {
-  align-items: center;
-  gap: 0.5rem;
-}
-
-details {
-  margin-top: 1rem;
-}
-
-summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--agua);
-  margin-bottom: 0.75rem;
-}
-
-/* Os setores como fichas de filtro, numa linha só, acima das tabelas */
-.filtro {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.filtro button {
-  padding: 0.3rem 0.85rem;
+.tipo {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
   border-radius: 999px;
-  border: 1px solid var(--borda-campo);
-  background: var(--painel);
+  background: var(--painel-2);
+}
+
+.tipo button {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--tinta-suave);
   font-weight: 700;
   cursor: pointer;
 }
 
-.filtro button.ativo {
-  background: var(--selecionado);
-  border-color: var(--selecionado);
-  color: var(--sobre-selecionado);
+.tipo button.ativo {
+  background: var(--painel);
+  color: var(--tinta);
+  box-shadow: var(--sombra), inset 0 0 0 1px var(--linha);
 }
 
-.nome-inline {
-  display: block;
-  width: 100%;
-  min-width: 9rem;
-  max-width: 16rem;
-  font-weight: 600;
-  border-color: transparent !important;
-  background: transparent !important;
-  padding-left: 0.3rem !important;
-  margin-left: -0.3rem;
+/* ---- Sensores soltos: contorno inteiro de atenção, nunca uma barra de um lado só */
+
+.soltos {
+  box-shadow: inset 0 0 0 2px var(--contorno-atencao), var(--sombra);
 }
 
-.nome-inline:hover,
-.nome-inline:focus {
-  border-color: var(--tinta-suave) !important;
-  background: var(--pedra) !important;
+.soltos-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.soltos-cabeca p {
+  font-size: 0.875rem;
+}
+
+.bola {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+}
+
+.bola svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: currentColor;
+}
+
+.bola.atencao {
+  background: var(--atencao-fundo);
+  color: var(--contorno-atencao);
+}
+
+.lista-soltos {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.lista-soltos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.lista-soltos .quem {
+  flex: 1 1 10rem;
+}
+
+.leitura {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.leitura.velho {
+  color: var(--tinta-suave);
+}
+
+.associar {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* ---- Setores */
+
+.setor-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.conta {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--painel-2);
+  color: var(--tinta-suave);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.setor-cabeca .suave {
+  font-size: 0.875rem;
+}
+
+.vazio {
+  padding: 0.75rem 0 0.25rem;
+  border-top: 1px solid var(--linha);
+}
+
+/* Um irrigador: quem é, a regra, a situação e Editar numa linha; os sensores logo abaixo */
+.irrigador {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.icone {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--agua-clara);
+  color: var(--agua);
+}
+
+.icone svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: currentColor;
+}
+
+.quem {
+  display: grid;
+  min-width: 0;
+}
+
+.quem strong {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
 }
 
 .id {
-  display: block;
   font-size: 0.8125rem;
   color: var(--tinta-suave);
 }
 
 a.id {
   color: var(--agua);
+  width: fit-content;
 }
 
-select.solto {
-  border-color: var(--atencao);
+.irrigador > .edicao,
+.irrigador > .sensores {
+  grid-column: 2 / -1;
 }
 
-.alternar {
+/* A chave da regra: um checkbox de verdade, desenhado como interruptor */
+.chave {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--tinta-suave);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chave input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.trilho {
+  position: relative;
+  flex: none;
+  width: 2.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: var(--borda-campo);
+  transition: background-color 180ms var(--curva);
+}
+
+.trilho::after {
+  content: '';
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--painel);
+  transition: transform 180ms var(--curva);
+}
+
+.chave input:checked + .trilho {
+  background: var(--bom);
+}
+
+.chave input:checked + .trilho::after {
+  transform: translateX(1rem);
+}
+
+.chave input:focus-visible + .trilho {
+  outline: 2px solid var(--agua);
+  outline-offset: 2px;
+}
+
+.editar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--painel-2);
+  color: var(--tinta);
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms var(--curva);
+}
+
+.editar:hover {
+  background: var(--linha);
+}
+
+.lapis {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Os sensores do irrigador como fichas: tocar numa abre a edição dela */
+.sensores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.sensores > .suave {
+  font-size: 0.875rem;
+}
+
+.sensor {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  white-space: nowrap;
+  min-height: 2rem;
+  padding: 0.25rem 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--painel-2);
+  color: var(--tinta);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 160ms var(--curva);
+}
+
+.sensor:hover {
+  background: var(--linha);
+}
+
+.sensor strong {
+  font-weight: 800;
+}
+
+.sensor .quando {
+  color: var(--tinta-suave);
+  font-weight: 600;
+}
+
+.sensor.aberto {
+  background: var(--agua-clara);
+  box-shadow: inset 0 0 0 2px var(--agua);
+}
+
+.sensor.velho strong {
+  color: var(--tinta-suave);
+}
+
+.ponto {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--bom);
+}
+
+.ponto.desligado {
+  background: var(--critico);
+}
+
+/* "+ Associar sensor": um select de verdade, desenhado como ficha tracejada */
+select.mais {
+  /* Largura do rótulo, não da opção mais longa da lista */
+  width: 11.75rem;
+  min-height: 2rem;
+  padding: 0.2rem 2rem 0.2rem 0.8rem;
+  border: 1px dashed var(--borda-campo);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--tinta-suave);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* No celular: Editar sobe para a linha do nome, a regra e a situação descem */
+@media (max-width: 700px) {
+  .irrigador {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'icone quem editar'
+      'chave chave estado';
+  }
+
+  /* O nome do setor e Editar na mesma linha; a contagem desce */
+  .setor-cabeca h2 {
+    flex: 1;
+  }
+
+  .setor-cabeca .conta {
+    order: 3;
+  }
+
+  .irrigador > .icone { grid-area: icone; }
+  .irrigador > .quem { grid-area: quem; }
+  .irrigador > .editar { grid-area: editar; }
+  .irrigador > .chave { grid-area: chave; }
+  .irrigador > .estado { grid-area: estado; }
+
+  .irrigador > .edicao,
+  .irrigador > .sensores {
+    grid-column: 1 / -1;
+  }
+
+  .acoes-topo {
+    width: 100%;
+  }
+
+  .acoes-topo .botao {
+    flex: 1;
+  }
+
+  /* Nos formulários, Remover desce para a linha de baixo, alinhado à esquerda */
+  .edicao .empurra {
+    margin-left: 0;
+  }
 }

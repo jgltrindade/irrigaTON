@@ -44,37 +44,50 @@
   --sombra: 0 1px 2px rgb(21 23 28 / 0.05), 0 4px 16px rgb(21 23 28 / 0.04);
   --espaco: 1.5rem;
   --curva: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* O bloco que rega: azul-claro, com a água subindo e texto escuro por cima */
+  --enchendo-fundo: #eaf3ff;
+  --enchendo-agua: #8cc0ff;
+  --enchendo-agua-funda: #69a9ff;
+  --enchendo-onda: #b5d6ff;
+  --enchendo-tinta: #0b2447;
+  --enchendo-tinta-suave: #1d3d6b;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --pedra: #0f1115;
-    --painel: #1a1d23;
-    --painel-2: #252931;
-    --linha: #2b2f37;
-    --tinta: #eceef2;
-    --tinta-suave: #a3a9b5;
-    --agua: #5aa2ff;
-    --agua-funda: #3b88ee;
-    --agua-clara: #172840;
-    --sobre-agua: #0b1424;
-    --sobre-agua-suave: #12233d;
-    --selecionado: #eceef2;
-    --sobre-selecionado: #15171c;
-    --terra-seca: #7d6a55;
-    --terra-molhada: #4c3e31;
-    --bom: #5fd28a;
-    --atencao: #ffb44d;
-    --critico: #ff7b75;
-    --bom-fundo: #16301f;
-    --atencao-fundo: #3a2a12;
-    --critico-fundo: #3d1b1a;
-    --contorno-atencao: #ffb44d;
-    --contorno-critico: #ff7b75;
-    --borda-campo: #6b717c;
-    --sombra: none;
-  }
+/* Escuro: o TemaService põe data-tema no <html>, seguindo o sistema até a pessoa escolher */
+:root[data-tema='escuro'] {
+  color-scheme: dark;
+  --pedra: #0f1115;
+  --painel: #1a1d23;
+  --painel-2: #252931;
+  --linha: #2b2f37;
+  --tinta: #eceef2;
+  --tinta-suave: #a3a9b5;
+  --agua: #5aa2ff;
+  --agua-funda: #3b88ee;
+  --agua-clara: #172840;
+  --sobre-agua: #0b1424;
+  --sobre-agua-suave: #12233d;
+  --selecionado: #eceef2;
+  --sobre-selecionado: #15171c;
+  --terra-seca: #7d6a55;
+  --terra-molhada: #4c3e31;
+  --bom: #5fd28a;
+  --atencao: #ffb44d;
+  --critico: #ff7b75;
+  --bom-fundo: #16301f;
+  --atencao-fundo: #3a2a12;
+  --critico-fundo: #3d1b1a;
+  --contorno-atencao: #ffb44d;
+  --contorno-critico: #ff7b75;
+  --borda-campo: #6b717c;
+  --sombra: 0 0 #0000; /* sem sombra, mas válida numa lista: "none" anularia os contornos que somam sombras */
+  --enchendo-fundo: #13233d;
+  --enchendo-agua: #1f5aa6;
+  --enchendo-agua-funda: #17498a;
+  --enchendo-onda: #2c6bbd;
+  --enchendo-tinta: #f2f7ff;
+  --enchendo-tinta-suave: #c9dcf7;
 }
 
 *,
