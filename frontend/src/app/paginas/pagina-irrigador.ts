@@ -7,7 +7,7 @@ import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ListaDeDecisoes } from '../componentes/lista-de-decisoes';
 import { LeituraDoSensor, MedidorDeSolo } from '../componentes/medidor-de-solo';
 import { TabelaDeComandos } from '../componentes/tabela-de-comandos';
-import { descreverSensores, retornoDoComando } from '../componentes/situacao';
+import { descreverSensores, progressoDaRega, retornoDoComando } from '../componentes/situacao';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarHoraCurta, formatarNumero, formatarQuando, haQuantoTempo } from '../dados/formatos';
@@ -72,6 +72,13 @@ export class PaginaIrrigador implements OnDestroy {
     return this.store.irrigadores()
       .filter((i) => i.setorId === atual.setorId)
       .sort((a, b) => (a.nome || a.id).localeCompare(b.nome || b.id, 'pt-BR', { numeric: true }));
+  });
+
+  /** Quanto da rega já passou, de 0 a 100, para a água subir atrás do cubo. */
+  protected readonly cheio = computed(() => {
+    const i = this.irrigador();
+    const progresso = i && progressoDaRega(i, this.store.ultimoComando().get(i.id), this.agora());
+    return progresso === null || progresso === undefined ? null : progresso * 100;
   });
 
   protected readonly retorno = computed(() =>

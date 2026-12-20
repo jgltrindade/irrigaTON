@@ -57,8 +57,13 @@ function onda(fase: number, amplitude: number): string[] {
   return saida;
 }
 const linhaDaAgua = (o: string[]) => 'M' + o.join(' L');
-/** A terra molhada: da onda para baixo, bem além da base; as faces recortam o que sobra. */
-const terraMolhada = (o: string[]) => `M${o.join(' L')} L${DIR_BAIXO[0]} ${FRENTE_BAIXO[1] + 20} L${ESQ_BAIXO[0]} ${FRENTE_BAIXO[1] + 20}Z`;
+/**
+ * A terra molhada: da onda para baixo, uma profundidade inteira além da base; as faces recortam o que sobra.
+ * O desenho sobe com o nível (até PROFUNDIDADE), então o fundo dele precisa continuar abaixo da base
+ * mesmo com o solo cheio: senão aparece a terra seca entre ele e a base.
+ */
+const FUNDO_DA_MOLHADA = FRENTE_BAIXO[1] + PROFUNDIDADE + 20;
+const terraMolhada = (o: string[]) => `M${o.join(' L')} L${DIR_BAIXO[0]} ${FUNDO_DA_MOLHADA} L${ESQ_BAIXO[0]} ${FUNDO_DA_MOLHADA}Z`;
 
 const FASES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
 const AMPLITUDE_DA_REGA = 3;
@@ -68,7 +73,8 @@ let proximo = 0;
 /**
  * Um bloco de terra em 3D, com grama, a linha de gotejamento e os sensores em cima.
  * A terra molhada sobe pelas faces até a umidade média; enquanto a bomba está ligada,
- * a linha da água corre como uma onda. Embaixo, por cima da ponta do cubo, o número,
+ * a linha da água corre como uma onda e o fundo atrás do cubo enche de água, como o bloco
+ * da Fazenda: vazio quando a rega liga, cheio quando ela desliga. Embaixo, por cima da ponta do cubo, o número,
  * a situação, a leitura de cada sensor e a legenda das linhas de 30% e 15%.
  */
 @Component({
@@ -76,6 +82,11 @@ let proximo = 0;
   imports: [IconeDeEstado],
   template: `
     <figure class="medidor">
+      <div class="palco" [class.enchendo]="bombaLigada()" [style.--cheio]="cheioDaCaixa()">
+      <span class="agua" aria-hidden="true">
+        <svg class="onda de-tras" viewBox="0 0 200 14" preserveAspectRatio="none"><path [attr.d]="superficie" /></svg>
+        <svg class="onda" viewBox="0 0 200 14" preserveAspectRatio="none"><path [attr.d]="superficie" /></svg>
+      </span>
       <div class="desenho">
         <svg viewBox="86 52 268 282" role="img" [attr.aria-label]="descricao()">
           <defs>
@@ -153,6 +164,7 @@ let proximo = 0;
           }
         </svg>
       </div>
+      </div>
 
       <!-- Fica por cima da ponta do cubo, como se o bloco continuasse terra adentro -->
       <figcaption>
@@ -198,6 +210,8 @@ export class MedidorDeSolo {
   readonly minima = input(30);
   readonly critica = input(15);
   readonly bombaLigada = input(false);
+  /** Quanto da rega já passou, de 0 a 100; nulo quando não se sabe a duração. */
+  readonly cheio = input<number | null>(null);
   readonly online = input(true);
   readonly legenda = input('umidade média do solo');
   readonly sensores = input<readonly LeituraDoSensor[]>([]);
@@ -243,6 +257,12 @@ export class MedidorDeSolo {
   });
   protected readonly linha = computed(() => this.ondas().map(linhaDaAgua));
   protected readonly molhada = computed(() => this.ondas().map(terraMolhada));
+
+  /** A superfície da água atrás do cubo: a mesma onda do bloco da Fazenda, que desliza em laço. */
+  protected readonly superficie = 'M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z';
+
+  /** Sem saber a duração da rega, a água fica na umidade do solo, como no bloco da Fazenda. */
+  protected readonly cheioDaCaixa = computed(() => Math.max(0, Math.min(100, this.cheio() ?? this.umidade() ?? 0)));
 
   protected readonly altura = computed(() => (Math.min(100, Math.max(0, this.umidade() ?? 0)) / 100) * PROFUNDIDADE);
 

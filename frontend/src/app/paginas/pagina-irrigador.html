@@ -27,6 +27,7 @@
           [minima]="regras?.umidadeMinima ?? 30"
           [critica]="regras?.umidadeCritica ?? 15"
           [bombaLigada]="ligado()"
+          [cheio]="cheio()"
           [online]="irrigador.online"
           [legenda]="descricaoDosSensores().toLowerCase()"
           [sensores]="leituras()"

@@ -7,6 +7,70 @@
   margin: 0;
 }
 
+/* O palco do cubo vai até as bordas do cartão. Enquanto rega, ele vira uma caixa azul-clara
+   que enche de água por trás do cubo, como o bloco da Fazenda */
+.palco {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  margin: calc(-1 * var(--espaco)) calc(-1 * var(--espaco)) 0;
+  padding: var(--espaco) var(--espaco) 0;
+  border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
+  transition: background-color 400ms var(--curva);
+}
+
+.palco.enchendo {
+  background: var(--enchendo-fundo);
+}
+
+.agua {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 0;
+  background: linear-gradient(var(--enchendo-agua), var(--enchendo-agua-funda));
+  transition: height 600ms var(--curva);
+}
+
+/* Um pouco de água desde o primeiro segundo; o relógio anda de segundo em segundo,
+   e a transição linear de 1 s liga um passo ao outro */
+.enchendo .agua {
+  height: calc(5% + var(--cheio, 0) * 0.95%);
+  transition: height 1s linear;
+}
+
+.onda {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  width: 200%;
+  height: 0.9rem;
+  fill: var(--enchendo-agua);
+  opacity: 0;
+  transition: opacity 220ms var(--curva);
+}
+
+.onda.de-tras {
+  bottom: calc(100% - 3px);
+  fill: var(--enchendo-onda);
+}
+
+.enchendo .onda {
+  opacity: 1;
+  animation: ondular 2.6s linear infinite;
+}
+
+.enchendo .onda.de-tras {
+  opacity: 0.8;
+  animation-duration: 4.2s;
+  animation-direction: reverse;
+}
+
+@keyframes ondular {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
 /* O desenho ocupa a largura do cartão, até um limite; a ponta de baixo fica atrás da legenda */
 .desenho {
   max-width: 26rem;
@@ -242,7 +306,13 @@ figcaption {
     animation: none;
   }
 
-  .nivel {
+  .nivel,
+  .agua,
+  .enchendo .agua {
     transition: none;
+  }
+
+  .enchendo .onda {
+    animation: none;
   }
 }
