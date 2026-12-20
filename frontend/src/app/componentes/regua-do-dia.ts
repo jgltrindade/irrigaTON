@@ -52,7 +52,7 @@ export interface MarcaDaRegua {
         }
       </ol>
       @if (depois(); as d) {
-        <p class="depois">Depois: {{ d }}</p>
+        <p class="depois" [class.linha-propria]="depoisNaLinhaPropria()">Depois: {{ d }}</p>
       }
     </figure>
   `,
@@ -126,7 +126,9 @@ export interface MarcaDaRegua {
     .regas li.fim .dica { left: auto; right: 0; max-width: min(16rem, calc(var(--x) * 1cqi)); }
     .regas li:hover .dica, .regas li:focus-visible .dica { visibility: visible; }
 
+    /* O "Depois" divide a última linha das regas, alinhado à direita; desce quando uma rega está no caminho */
     .depois { font-size: 0.8125rem; color: var(--tinta-suave); text-align: right; margin-top: -1.2rem; }
+    .depois.linha-propria { margin-top: 0.5rem; }
 
     /* Na tela estreita, o texto da chuva sai de dentro da faixa e fica por cima dela */
     @media (max-width: 560px) {
@@ -134,6 +136,7 @@ export interface MarcaDaRegua {
       .chuva span { top: -1.5rem; left: 0; right: auto; padding: 0; background: none; }
       .sem-previsao { top: -1.5rem; left: 0; }
       .hora.perto-estreito { color: transparent; }
+      .depois { margin-top: 0.5rem; text-align: left; }
     }
   `,
 })
@@ -187,6 +190,16 @@ export class ReguaDoDia {
   });
 
   protected readonly duasLinhas = computed(() => this.marcas().some((m) => m.linha === 1));
+
+  /**
+   * O texto do "Depois" ocupa a direita da última linha das regas. Uma rega dessa linha
+   * depois de 40% da régua bateria nele, então ele desce para uma linha só dele.
+   * No celular, o texto toma quase a linha toda e fica sempre na linha dele (veja o CSS).
+   */
+  protected readonly depoisNaLinhaPropria = computed(() => {
+    const ultimaLinha = this.duasLinhas() ? 1 : 0;
+    return this.marcas().some((m) => m.linha === ultimaLinha && m.x > 40);
+  });
 
   protected readonly depois = computed(() => {
     const fim = this.agora() + this.largura();
