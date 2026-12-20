@@ -21,11 +21,12 @@
   --selecionado: #15171c;     /* aba e ficha escolhidas */
   --sobre-selecionado: #ffffff;
 
-  /* O cubo de terra, só no medidor da página do irrigador: cada face com o seu tom */
+  /* O cubo de terra, no medidor da página do irrigador e nos blocos da Fazenda: cada face com o seu tom */
   --terra-seca: #d2b994;
   --terra-seca-clara: #e3cfae;
   --terra-molhada: #5f4736;
   --terra-molhada-clara: #715543;
+  --terra-encharcando: #4a3626;  /* a água descendo da grama enquanto rega */
   --grama: #9ccc7f;
   --grama-regada: #6fbf73;
   --capim: #2e8b4e;
@@ -36,6 +37,7 @@
   --sensor: #3a3f4a;
   --sensor-luz: #5fd28a;
   --gota: #2f8bff;
+  --bolha: #ffffff;
 
   /* Estados: sempre com ícone e texto ao lado, nunca só a cor */
   --bom: #1d7f3f;
@@ -87,6 +89,7 @@
   --terra-seca-clara: #7d6a55;
   --terra-molhada: #3a2e24;
   --terra-molhada-clara: #46382c;
+  --terra-encharcando: #241a12;
   --grama: #3d6b4a;
   --grama-regada: #2f6b45;
   --capim: #5fd28a;
@@ -96,6 +99,7 @@
   --gotejador: #a3a9b5;
   --sensor: #c3c8d1;
   --sensor-luz: #1a1d23;
+  --bolha: rgb(190 218 255 / 0.72);
   --bom: #5fd28a;
   --atencao: #ffb44d;
   --critico: #ff7b75;

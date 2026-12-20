@@ -4,32 +4,37 @@ import { FazendaStore } from '../dados/fazenda.store';
 import { formatarNumero } from '../dados/formatos';
 import { irrigadorLigado, umidadeMedia } from '../dados/mesclagem';
 import { Irrigador, Sensor } from '../dados/modelos';
+import { BolhasDaAgua } from './bolhas-da-agua';
 import { BotoesDeRega } from './botoes-de-rega';
+import { CuboDeTerra } from './cubo-de-terra';
 import { IconeDeEstado } from './icone-de-estado';
 import { SuperficieDaAgua } from './superficie-da-agua';
 import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigador } from './situacao';
 
 /**
- * Um irrigador na visão da fazenda, como um aparelho num app de casa. Enquanto rega, o bloco
- * vira uma caixa enchendo de água: vazia quando a rega liga, cheia quando ela desliga.
+ * Um irrigador na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
+ * umidade; embaixo, o nome, o número e os botões de rega. Enquanto rega, o irrigador desce sobre o cubo
+ * e o bloco vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela desliga.
  */
 @Component({
   selector: 'app-cartao-de-irrigador',
-  imports: [BotoesDeRega, IconeDeEstado, RouterLink, SuperficieDaAgua],
+  imports: [BolhasDaAgua, BotoesDeRega, CuboDeTerra, IconeDeEstado, RouterLink, SuperficieDaAgua],
   template: `
     <article [class]="classes()" [style.--cheio]="cheio()">
       <span class="agua" aria-hidden="true">
+        <app-bolhas-da-agua [ativa]="regando()" />
         <app-superficie-da-agua class="onda" [ativa]="regando()" />
       </span>
 
       <a class="topo" [routerLink]="['/irrigadores', irrigador().id]">
-        <span class="icone" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg>
+        <!-- O cubo é enfeite: o número ao lado do nome diz a mesma coisa -->
+        <span class="palco">
+          <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()" />
         </span>
+        <span class="nome">{{ nome() }}</span>
         <span class="valor">
           {{ umidade().valor === null ? '—' : numero(umidade().valor!) + '%' }}<span class="sr-only"> de umidade</span>
         </span>
-        <span class="nome">{{ nome() }}</span>
         <span [class]="'situacao tom-' + situacao().tom">
           @if (situacao().tom !== 'andamento' && situacao().tom !== 'bom') {
             <app-icone-de-estado [tom]="situacao().tom" />
@@ -66,8 +71,8 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       border-radius: var(--raio-bloco);
       background: var(--painel);
       box-shadow: var(--sombra);
-      /* Quando a rega acaba, o fundo azul espera a água escoar antes de voltar ao do bloco */
-      transition: background-color 600ms var(--curva) 1s, color 220ms var(--curva), box-shadow 220ms var(--curva);
+      /* Quando a rega acaba, o fundo azul espera o irrigador subir e a água escoar antes de voltar ao do bloco */
+      transition: background-color 600ms var(--curva) 1.4s, color 220ms var(--curva), box-shadow 220ms var(--curva);
     }
 
     /* Quem precisa de alguém ganha um contorno inteiro, nunca uma barra de um lado só */
@@ -90,8 +95,8 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       z-index: -1;
       height: 0;
       background: linear-gradient(var(--enchendo-agua), var(--enchendo-agua-funda));
-      /* Quando a rega acaba, a água escoa com as ondas ainda correndo */
-      transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1);
+      /* Quando a rega acaba, o irrigador sai de dentro da água e só então ela escoa, com as ondas ainda correndo */
+      transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1) 0.4s;
     }
     /* Um pouco de água desde o primeiro segundo, para a caixa já parecer enchendo.
        O relógio anda de segundo em segundo; a transição linear de 1 s liga um passo ao outro. */
@@ -102,7 +107,7 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     /* A superfície (app-superficie-da-agua) aparece com a rega e some depois que a água escoa */
     .onda {
       opacity: 0;
-      transition: opacity 400ms var(--curva) 1.2s;
+      transition: opacity 400ms var(--curva) 1.6s;
     }
     .regando .onda {
       opacity: 1;
@@ -111,33 +116,35 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
 
     .topo {
       display: grid;
-      grid-template-columns: auto 1fr;
-      grid-template-rows: auto 1fr auto auto auto;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto auto auto 1fr;
       gap: 0.15rem 0.75rem;
-      padding: 1.1rem 1.2rem 0.5rem;
+      padding: 0 1.2rem 0.5rem;
       color: inherit;
       text-decoration: none;
       border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
     }
     .topo:focus-visible { outline-offset: -3px; }
 
-    .icone {
-      display: grid;
-      place-items: center;
-      width: 2.75rem;
-      height: 2.75rem;
-      border-radius: 50%;
-      background: var(--painel-2);
-      color: var(--tinta-suave);
+    /* O palco do cubo, na largura do bloco: a ponta de baixo do cubo some na linha que separa os dados.
+       Nada aqui pode criar um contexto de empilhamento, para a água do bloco cobrir o irrigador que desce. */
+    .palco {
+      grid-column: 1 / -1;
+      display: block;
+      height: 13.5rem;
+      margin: 0 -1.2rem 0.85rem;
+      padding-top: 3rem;
+      overflow: clip;
+      border-bottom: 1px solid var(--linha);
     }
-    .icone svg { width: 1.3rem; height: 1.3rem; fill: currentColor; }
-    .pede-atencao .icone { background: var(--atencao-fundo); color: var(--contorno-atencao); }
-    .pede-critico .icone { background: var(--critico-fundo); color: var(--contorno-critico); }
-    .regando .icone { background: color-mix(in srgb, var(--painel) 70%, transparent); color: var(--agua); }
+    .palco app-cubo-de-terra { width: 12rem; margin: 0 auto; }
+    .regando .palco { border-bottom-color: color-mix(in srgb, var(--enchendo-tinta) 14%, transparent); }
 
     .valor {
+      grid-column: 2;
+      grid-row: 2;
       justify-self: end;
-      align-self: start;
+      align-self: baseline;
       font-size: 1.75rem;
       font-weight: 800;
       letter-spacing: -0.03em;
@@ -145,9 +152,9 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     }
 
     .nome {
-      grid-column: 1 / -1;
-      grid-row: 3;
-      margin-top: 1rem;
+      grid-column: 1;
+      grid-row: 2;
+      align-self: baseline;
       font-size: 1.125rem;
       font-weight: 800;
       overflow-wrap: anywhere;
@@ -156,7 +163,7 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
 
     .situacao {
       grid-column: 1 / -1;
-      grid-row: 4;
+      grid-row: 3;
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
@@ -169,7 +176,7 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
 
     .detalhe {
       grid-column: 1 / -1;
-      grid-row: 5;
+      grid-row: 4;
       margin-top: 0.2rem;
       display: flex;
       flex-wrap: wrap;
@@ -187,7 +194,8 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       font-weight: 700;
     }
 
-    .offline .valor, .offline .icone, .offline .nome { opacity: 0.55; }
+    /* A opacidade cria um contexto de empilhamento, mas um irrigador offline não rega: o irrigador não desce */
+    .offline .valor, .offline .palco, .offline .nome { opacity: 0.55; }
 
     .acao { padding: 0.25rem 1.2rem 0.9rem; }
     .retorno { margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
@@ -204,7 +212,6 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     /* Em uma coluna só, o bloco não precisa reservar altura */
     @media (max-width: 600px) {
       article { min-height: 0; }
-      .nome { margin-top: 0.75rem; }
     }
   `,
 })
@@ -237,12 +244,16 @@ export class CartaoDeIrrigador {
     this.pendencia() ? `pede-${this.pendencia()}` : '',
   ].join(' '));
 
+  /** Quanto da rega já passou, de 0 a 1; nulo quando não se sabe a duração. */
+  protected readonly progresso = computed(() =>
+    progressoDaRega(this.irrigador(), this.store.ultimoComando().get(this.irrigador().id), this.agora()));
+
   /**
    * Quanto a caixa está cheia, de 0 a 100: a parte da rega que já passou.
    * Sem saber a duração (uma rega sem pedido conhecido), a água fica na umidade do solo.
    */
   protected readonly cheio = computed(() => {
-    const progresso = progressoDaRega(this.irrigador(), this.store.ultimoComando().get(this.irrigador().id), this.agora());
+    const progresso = this.progresso();
     const valor = progresso === null ? this.umidade().valor ?? 0 : progresso * 100;
     return Math.max(0, Math.min(100, valor));
   });
