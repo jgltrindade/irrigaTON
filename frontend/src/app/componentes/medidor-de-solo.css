@@ -8,7 +8,8 @@
 }
 
 /* O palco do cubo vai até as bordas do cartão. Enquanto rega, ele vira uma caixa azul-clara
-   que enche de água por trás do cubo, como o bloco da Fazenda */
+   que enche de água por trás do cubo, como o bloco da Fazenda. Quando a rega acaba, a água
+   escoa com as ondas ainda correndo, e só depois o fundo volta ao do cartão */
 .palco {
   position: relative;
   isolation: isolate;
@@ -16,11 +17,12 @@
   margin: calc(-1 * var(--espaco)) calc(-1 * var(--espaco)) 0;
   padding: var(--espaco) var(--espaco) 0;
   border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
-  transition: background-color 400ms var(--curva);
+  transition: background-color 600ms var(--curva) 1s;
 }
 
 .palco.enchendo {
   background: var(--enchendo-fundo);
+  transition-delay: 0s;
 }
 
 .agua {
@@ -29,7 +31,7 @@
   z-index: -1;
   height: 0;
   background: linear-gradient(var(--enchendo-agua), var(--enchendo-agua-funda));
-  transition: height 600ms var(--curva);
+  transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1);
 }
 
 /* Um pouco de água desde o primeiro segundo; o relógio anda de segundo em segundo,
@@ -39,36 +41,41 @@
   transition: height 1s linear;
 }
 
+/* A superfície: ondas curtas, de tamanho fixo, para parecerem ondas mesmo nas faixas
+   estreitas que o cubo deixa à mostra. A da frente tem a cor do topo da água, sem emenda;
+   a de trás é a mesma água, translúcida, correndo devagar para o outro lado. */
 .onda {
+  --periodo: 3.5rem;
   position: absolute;
-  left: 0;
+  left: calc(-1 * var(--periodo));
   bottom: calc(100% - 1px);
-  width: 200%;
-  height: 0.9rem;
-  fill: var(--enchendo-agua);
+  width: calc(100% + 2 * var(--periodo));
+  height: 0.625rem;
+  background: var(--enchendo-agua);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q14 0 28 5T56 5V10H0z'/%3E%3C/svg%3E") repeat-x 0 0 / var(--periodo) 100%;
   opacity: 0;
-  transition: opacity 220ms var(--curva);
+  animation: ondular 2.4s linear infinite;
+  transition: opacity 400ms var(--curva) 1.2s;
 }
 
 .onda.de-tras {
-  bottom: calc(100% - 3px);
-  fill: var(--enchendo-onda);
+  bottom: calc(100% + 1px);
+  animation-duration: 3.8s;
+  animation-direction: reverse;
 }
 
 .enchendo .onda {
   opacity: 1;
-  animation: ondular 2.6s linear infinite;
+  transition: opacity 220ms var(--curva);
 }
 
 .enchendo .onda.de-tras {
-  opacity: 0.8;
-  animation-duration: 4.2s;
-  animation-direction: reverse;
+  opacity: 0.45;
 }
 
 @keyframes ondular {
   from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  to { transform: translateX(var(--periodo)); }
 }
 
 /* O desenho ocupa a largura do cartão, até um limite; a ponta de baixo fica atrás da legenda */
@@ -78,7 +85,7 @@
   container-type: inline-size;
 }
 
-svg {
+.desenho > svg {
   display: block;
   width: 100%;
   height: auto;
@@ -312,7 +319,7 @@ figcaption {
     transition: none;
   }
 
-  .enchendo .onda {
+  .onda {
     animation: none;
   }
 }

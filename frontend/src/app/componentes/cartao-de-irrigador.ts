@@ -18,8 +18,8 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
   template: `
     <article [class]="classes()" [style.--cheio]="cheio()">
       <span class="agua" aria-hidden="true">
-        <svg class="onda de-tras" viewBox="0 0 200 14" preserveAspectRatio="none"><path [attr.d]="onda" /></svg>
-        <svg class="onda" viewBox="0 0 200 14" preserveAspectRatio="none"><path [attr.d]="onda" /></svg>
+        <span class="onda de-tras"></span>
+        <span class="onda"></span>
       </span>
 
       <a class="topo" [routerLink]="['/irrigadores', irrigador().id]">
@@ -66,7 +66,8 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       border-radius: var(--raio-bloco);
       background: var(--painel);
       box-shadow: var(--sombra);
-      transition: background-color 220ms var(--curva), color 220ms var(--curva), box-shadow 220ms var(--curva);
+      /* Quando a rega acaba, o fundo azul espera a água escoar antes de voltar ao do bloco */
+      transition: background-color 600ms var(--curva) 1s, color 220ms var(--curva), box-shadow 220ms var(--curva);
     }
 
     /* Quem precisa de alguém ganha um contorno inteiro, nunca uma barra de um lado só */
@@ -81,6 +82,7 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       --rega-tinta: var(--tinta);
       --parar-fundo: var(--enchendo-tinta);
       --parar-tinta: var(--enchendo-fundo);
+      transition-delay: 0s;
     }
     .agua {
       position: absolute;
@@ -88,7 +90,8 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       z-index: -1;
       height: 0;
       background: linear-gradient(var(--enchendo-agua), var(--enchendo-agua-funda));
-      transition: height 600ms var(--curva);
+      /* Quando a rega acaba, a água escoa com as ondas ainda correndo */
+      transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1);
     }
     /* Um pouco de água desde o primeiro segundo, para a caixa já parecer enchendo.
        O relógio anda de segundo em segundo; a transição linear de 1 s liga um passo ao outro. */
@@ -96,32 +99,36 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       height: calc(5% + var(--cheio, 0) * 0.95%);
       transition: height 1s linear;
     }
+    /* A superfície: ondas curtas, de tamanho fixo, as mesmas do cubo do irrigador. A da frente
+       tem a cor do topo da água, sem emenda; a de trás é a mesma água, translúcida, no sentido contrário */
     .onda {
+      --periodo: 3.5rem;
       position: absolute;
-      left: 0;
+      left: calc(-1 * var(--periodo));
       bottom: calc(100% - 1px);
-      width: 200%;
-      height: 0.9rem;
-      fill: var(--enchendo-agua);
+      width: calc(100% + 2 * var(--periodo));
+      height: 0.625rem;
+      background: var(--enchendo-agua);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q14 0 28 5T56 5V10H0z'/%3E%3C/svg%3E") repeat-x 0 0 / var(--periodo) 100%;
       opacity: 0;
-      transition: opacity 220ms var(--curva);
+      animation: ondular 2.4s linear infinite;
+      transition: opacity 400ms var(--curva) 1.2s;
     }
     .onda.de-tras {
-      bottom: calc(100% - 3px);
-      fill: var(--enchendo-onda);
+      bottom: calc(100% + 1px);
+      animation-duration: 3.8s;
+      animation-direction: reverse;
     }
     .regando .onda {
       opacity: 1;
-      animation: ondular 2.6s linear infinite;
+      transition: opacity 220ms var(--curva);
     }
     .regando .onda.de-tras {
-      opacity: 0.8;
-      animation-duration: 4.2s;
-      animation-direction: reverse;
+      opacity: 0.45;
     }
     @keyframes ondular {
       from { transform: translateX(0); }
-      to { transform: translateX(-50%); }
+      to { transform: translateX(var(--periodo)); }
     }
 
     .topo {
@@ -214,7 +221,7 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
 
     @media (prefers-reduced-motion: reduce) {
       .agua, .regando .agua { transition: none; }
-      .regando .onda { animation: none; }
+      .onda { animation: none; }
     }
 
     /* Em uma coluna só, o bloco não precisa reservar altura */
@@ -252,9 +259,6 @@ export class CartaoDeIrrigador {
     this.irrigador().online ? '' : 'offline',
     this.pendencia() ? `pede-${this.pendencia()}` : '',
   ].join(' '));
-
-  /** A superfície da água: oito ondas num desenho com o dobro da largura do bloco, que desliza em laço. */
-  protected readonly onda = 'M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z';
 
   /**
    * Quanto a caixa está cheia, de 0 a 100: a parte da rega que já passou.
