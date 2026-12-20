@@ -8,8 +8,8 @@
 }
 
 /* O palco do cubo vai até as bordas do cartão. Enquanto rega, ele vira uma caixa azul-clara
-   que enche de água por trás do cubo, como o bloco da Fazenda. Quando a rega acaba, a água
-   escoa com as ondas ainda correndo, e só depois o fundo volta ao do cartão */
+   que enche de água por trás do cubo, como o bloco da Fazenda. Quando a rega acaba, o irrigador
+   sobe, a água escoa com as ondas ainda correndo, e só depois o fundo volta ao do cartão */
 .palco {
   position: relative;
   isolation: isolate;
@@ -17,7 +17,7 @@
   margin: calc(-1 * var(--espaco)) calc(-1 * var(--espaco)) 0;
   padding: var(--espaco) var(--espaco) 0;
   border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
-  transition: background-color 600ms var(--curva) 1s;
+  transition: background-color 600ms var(--curva) 1.4s;
 }
 
 .palco.enchendo {
@@ -31,7 +31,8 @@
   z-index: -1;
   height: 0;
   background: linear-gradient(var(--enchendo-agua), var(--enchendo-agua-funda));
-  transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1);
+  /* Espera o irrigador sair de dentro da água antes de escoar */
+  transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1) 0.4s;
 }
 
 /* Um pouco de água desde o primeiro segundo; o relógio anda de segundo em segundo,
@@ -44,7 +45,7 @@
 /* A superfície (app-superficie-da-agua) aparece com a rega e some depois que a água escoa */
 .onda {
   opacity: 0;
-  transition: opacity 400ms var(--curva) 1.2s;
+  transition: opacity 400ms var(--curva) 1.6s;
 }
 
 .enchendo .onda {
@@ -59,110 +60,8 @@
   container-type: inline-size;
 }
 
-.desenho > svg {
-  display: block;
-  width: 100%;
-  height: auto;
+.desenho > app-cubo-de-terra {
   margin-bottom: -10cqi;
-}
-
-.seca { fill: var(--terra-seca); }
-.seca-clara { fill: var(--terra-seca-clara); }
-.molhada { fill: var(--terra-molhada); }
-.molhada-clara { fill: var(--terra-molhada-clara); }
-
-/* O nível sobe e desce devagar quando a leitura muda */
-.nivel {
-  transition: transform 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-
-.pedra { fill: rgb(0 0 0 / 0.11); }
-.pedra-clara { fill: rgb(255 255 255 / 0.18); }
-
-.camada {
-  fill: none;
-  stroke: rgb(0 0 0 / 0.1);
-  stroke-width: 1.5;
-}
-
-/* 30% e 15%: tracejadas em volta do cubo, claras na terra molhada e escuras na seca */
-.marca {
-  fill: none;
-  stroke: var(--marca-na-seca);
-  stroke-width: 1.6;
-  stroke-dasharray: 5 4;
-}
-
-.marca.na-molhada {
-  stroke: var(--marca-na-molhada);
-}
-
-.linha-da-agua {
-  fill: none;
-  stroke: var(--gota);
-  stroke-width: 3;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.grama { fill: var(--grama); transition: fill 400ms var(--curva); }
-.grama.regada { fill: var(--grama-regada); }
-
-.quina {
-  fill: none;
-  stroke: rgb(0 0 0 / 0.12);
-  stroke-width: 2;
-}
-
-.capim {
-  fill: none;
-  stroke: var(--capim);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-
-.mangueira {
-  stroke: var(--mangueira);
-  stroke-width: 4.5;
-  stroke-linecap: round;
-}
-
-.gotejador { fill: var(--gotejador); }
-
-.molhado-em-volta {
-  fill: var(--gota);
-  opacity: 0.35;
-}
-
-.gota {
-  fill: var(--gota);
-  animation: cair 0.9s ease-in infinite;
-}
-
-@keyframes cair {
-  from {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateY(24px);
-    opacity: 0;
-  }
-}
-
-.haste-do-sensor {
-  stroke: var(--tinta-suave);
-  stroke-width: 1.5;
-}
-
-.sensor { fill: var(--sensor); }
-.luz { fill: var(--sensor-luz); }
-.numero { fill: var(--tinta); }
-
-.numero-texto {
-  fill: var(--painel);
-  font-size: 12px;
-  font-weight: 800;
 }
 
 /* Embaixo: por cima do cubo, com uma linha fina separando */
@@ -283,11 +182,6 @@ figcaption {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gota {
-    animation: none;
-  }
-
-  .nivel,
   .agua,
   .enchendo .agua {
     transition: none;

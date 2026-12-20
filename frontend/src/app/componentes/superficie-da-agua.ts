@@ -23,8 +23,8 @@ const CAMADAS: readonly Camada[] = [
 
 /** Os comprimentos são medidos nesta largura, para a onda não esticar num bloco largo. */
 const REFERENCIA = 360;
-/** Depois que a rega acaba, a superfície ainda corre enquanto a água escoa. */
-const DEPOIS_DA_REGA_MS = 2000;
+/** Depois que a rega acaba, a superfície ainda corre enquanto o irrigador sobe e a água escoa. */
+const DEPOIS_DA_REGA_MS = 2400;
 const TAU = Math.PI * 2;
 
 /** A altura da onda (0 a 1) no ponto x e no tempo t (s): duas senoides cujas amplitudes respiram. */
