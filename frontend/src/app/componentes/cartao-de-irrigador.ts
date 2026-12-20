@@ -6,6 +6,7 @@ import { irrigadorLigado, umidadeMedia } from '../dados/mesclagem';
 import { Irrigador, Sensor } from '../dados/modelos';
 import { BotoesDeRega } from './botoes-de-rega';
 import { IconeDeEstado } from './icone-de-estado';
+import { SuperficieDaAgua } from './superficie-da-agua';
 import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigador } from './situacao';
 
 /**
@@ -14,12 +15,11 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
  */
 @Component({
   selector: 'app-cartao-de-irrigador',
-  imports: [BotoesDeRega, IconeDeEstado, RouterLink],
+  imports: [BotoesDeRega, IconeDeEstado, RouterLink, SuperficieDaAgua],
   template: `
     <article [class]="classes()" [style.--cheio]="cheio()">
       <span class="agua" aria-hidden="true">
-        <span class="onda de-tras"></span>
-        <span class="onda"></span>
+        <app-superficie-da-agua class="onda" [ativa]="regando()" />
       </span>
 
       <a class="topo" [routerLink]="['/irrigadores', irrigador().id]">
@@ -99,36 +99,14 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       height: calc(5% + var(--cheio, 0) * 0.95%);
       transition: height 1s linear;
     }
-    /* A superfície: ondas curtas, de tamanho fixo, as mesmas do cubo do irrigador. A da frente
-       tem a cor do topo da água, sem emenda; a de trás é a mesma água, translúcida, no sentido contrário */
+    /* A superfície (app-superficie-da-agua) aparece com a rega e some depois que a água escoa */
     .onda {
-      --periodo: 3.5rem;
-      position: absolute;
-      left: calc(-1 * var(--periodo));
-      bottom: calc(100% - 1px);
-      width: calc(100% + 2 * var(--periodo));
-      height: 0.625rem;
-      background: var(--enchendo-agua);
-      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q14 0 28 5T56 5V10H0z'/%3E%3C/svg%3E") repeat-x 0 0 / var(--periodo) 100%;
       opacity: 0;
-      animation: ondular 2.4s linear infinite;
       transition: opacity 400ms var(--curva) 1.2s;
-    }
-    .onda.de-tras {
-      bottom: calc(100% + 1px);
-      animation-duration: 3.8s;
-      animation-direction: reverse;
     }
     .regando .onda {
       opacity: 1;
       transition: opacity 220ms var(--curva);
-    }
-    .regando .onda.de-tras {
-      opacity: 0.45;
-    }
-    @keyframes ondular {
-      from { transform: translateX(0); }
-      to { transform: translateX(var(--periodo)); }
     }
 
     .topo {
@@ -221,7 +199,6 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
 
     @media (prefers-reduced-motion: reduce) {
       .agua, .regando .agua { transition: none; }
-      .onda { animation: none; }
     }
 
     /* Em uma coluna só, o bloco não precisa reservar altura */
