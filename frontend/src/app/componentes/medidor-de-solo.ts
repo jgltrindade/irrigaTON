@@ -84,8 +84,8 @@ let proximo = 0;
     <figure class="medidor">
       <div class="palco" [class.enchendo]="bombaLigada()" [style.--cheio]="cheioDaCaixa()">
       <span class="agua" aria-hidden="true">
-        <svg class="onda de-tras" viewBox="0 0 200 14" preserveAspectRatio="none"><path [attr.d]="superficie" /></svg>
-        <svg class="onda" viewBox="0 0 200 14" preserveAspectRatio="none"><path [attr.d]="superficie" /></svg>
+        <span class="onda de-tras"></span>
+        <span class="onda"></span>
       </span>
       <div class="desenho">
         <svg viewBox="86 52 268 282" role="img" [attr.aria-label]="descricao()">
@@ -257,9 +257,6 @@ export class MedidorDeSolo {
   });
   protected readonly linha = computed(() => this.ondas().map(linhaDaAgua));
   protected readonly molhada = computed(() => this.ondas().map(terraMolhada));
-
-  /** A superfície da água atrás do cubo: a mesma onda do bloco da Fazenda, que desliza em laço. */
-  protected readonly superficie = 'M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z';
 
   /** Sem saber a duração da rega, a água fica na umidade do solo, como no bloco da Fazenda. */
   protected readonly cheioDaCaixa = computed(() => Math.max(0, Math.min(100, this.cheio() ?? this.umidade() ?? 0)));
