@@ -41,41 +41,15 @@
   transition: height 1s linear;
 }
 
-/* A superfície: ondas curtas, de tamanho fixo, para parecerem ondas mesmo nas faixas
-   estreitas que o cubo deixa à mostra. A da frente tem a cor do topo da água, sem emenda;
-   a de trás é a mesma água, translúcida, correndo devagar para o outro lado. */
+/* A superfície (app-superficie-da-agua) aparece com a rega e some depois que a água escoa */
 .onda {
-  --periodo: 3.5rem;
-  position: absolute;
-  left: calc(-1 * var(--periodo));
-  bottom: calc(100% - 1px);
-  width: calc(100% + 2 * var(--periodo));
-  height: 0.625rem;
-  background: var(--enchendo-agua);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q14 0 28 5T56 5V10H0z'/%3E%3C/svg%3E") repeat-x 0 0 / var(--periodo) 100%;
   opacity: 0;
-  animation: ondular 2.4s linear infinite;
   transition: opacity 400ms var(--curva) 1.2s;
-}
-
-.onda.de-tras {
-  bottom: calc(100% + 1px);
-  animation-duration: 3.8s;
-  animation-direction: reverse;
 }
 
 .enchendo .onda {
   opacity: 1;
   transition: opacity 220ms var(--curva);
-}
-
-.enchendo .onda.de-tras {
-  opacity: 0.45;
-}
-
-@keyframes ondular {
-  from { transform: translateX(0); }
-  to { transform: translateX(var(--periodo)); }
 }
 
 /* O desenho ocupa a largura do cartão, até um limite; a ponta de baixo fica atrás da legenda */
@@ -317,9 +291,5 @@ figcaption {
   .agua,
   .enchendo .agua {
     transition: none;
-  }
-
-  .onda {
-    animation: none;
   }
 }

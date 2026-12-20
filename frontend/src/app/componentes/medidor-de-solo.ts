@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { formatarNumero } from '../dados/formatos';
 import { IconeDeEstado, Tom } from './icone-de-estado';
+import { SuperficieDaAgua } from './superficie-da-agua';
 
 /** Um sensor do irrigador, como o medidor mostra embaixo do cubo. */
 export interface LeituraDoSensor {
@@ -79,13 +80,12 @@ let proximo = 0;
  */
 @Component({
   selector: 'app-medidor-de-solo',
-  imports: [IconeDeEstado],
+  imports: [IconeDeEstado, SuperficieDaAgua],
   template: `
     <figure class="medidor">
       <div class="palco" [class.enchendo]="bombaLigada()" [style.--cheio]="cheioDaCaixa()">
       <span class="agua" aria-hidden="true">
-        <span class="onda de-tras"></span>
-        <span class="onda"></span>
+        <app-superficie-da-agua class="onda" [ativa]="bombaLigada()" />
       </span>
       <div class="desenho">
         <svg viewBox="86 52 268 282" role="img" [attr.aria-label]="descricao()">
