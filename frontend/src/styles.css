@@ -36,8 +36,10 @@
   --marca-na-molhada: rgb(255 255 255 / 0.8);
   --mangueira: #4b5160;
   --gotejador: #2c313b;
-  --sensor: #3a3f4a;
-  --sensor-luz: #5fd28a;
+  --sensor-ponta: #e4e8ef;    /* as estacas dos sensores, em cima do cubo */
+  --sensor-ponta-na-sombra: #a5aebd;
+  --sensor-sem-sinal: #6f7785;
+  --sensor-luz: #23a55a;
   --gota: #2f8bff;
   --jato: #d6ebff;            /* os fios e os respingos dos jatos, claros sobre a grama */
   --bolha: #ffffff;
@@ -118,8 +120,6 @@
   --marca-na-molhada: rgb(255 255 255 / 0.55);
   --mangueira: #7d8592;
   --gotejador: #a3a9b5;
-  --sensor: #c3c8d1;
-  --sensor-luz: #1a1d23;
   --bolha: rgb(190 218 255 / 0.72);
   --canteiro: #4f3d2e;
   --planta-folha: #4fa862;

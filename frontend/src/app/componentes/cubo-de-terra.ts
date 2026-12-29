@@ -173,21 +173,28 @@ let proximo = 0;
 
       @if (detalhado()) {
         @for (s of posicoes(); track s.numero) {
-          <g [class.sem-sinal]="s.semSinal" [attr.transform]="s.escala">
-          @if (comNumeros()) { <line class="haste-do-sensor" [attr.x1]="s.x" [attr.y1]="s.y - 24" [attr.x2]="s.x" [attr.y2]="s.y - 33" /> }
-          @if (s.mede === 'Ph') {
-            <!-- A sonda de pH: um bastão com a ponta de vidro para dentro da terra -->
-            <circle class="vidro" [attr.cx]="s.x" [attr.cy]="s.y - 2" r="5" />
-            <rect class="sonda" [attr.x]="s.x - 6" [attr.y]="s.y - 27" width="12" height="23" rx="4" />
-          } @else {
-            <rect class="sensor" [attr.x]="s.x - 10" [attr.y]="s.y - 24" width="20" height="24" rx="6" />
-            <circle class="luz" [attr.cx]="s.x" [attr.cy]="s.y - 15" r="2.8" />
-          }
-          @if (comNumeros()) {
-            <circle class="numero" [class.de-ph]="s.mede === 'Ph'" [attr.cx]="s.x" [attr.cy]="s.y - 44" r="11" />
-            <text class="numero-texto" [attr.x]="s.x" [attr.y]="s.y - 39.8" text-anchor="middle">{{ s.numero }}</text>
-          }
+          <!-- Uma estaca fincada na terra: a de umidade tem duas pontas e uma gota, e a de pH, uma ponta e o nome.
+               A luz fica verde com sinal; sem sinal, fica vermelha e a estaca perde a cor. -->
+          <g class="sensor" [class.de-ph]="s.mede === 'Ph'" [class.sem-sinal]="s.semSinal" [attr.transform]="s.onde">
+            <ellipse class="sombra-do-sensor" rx="12" ry="5" />
+            @if (s.mede === 'Ph') {
+              <path class="ponta" d="M-3.5-16h7V0h-7Z" /><path class="ponta-na-sombra" d="M-3.5-16H-1V0h-2.5Z" />
+            } @else {
+              <path class="ponta" d="M-7.5-16h5V0h-5ZM2.5-16h5V0h-5Z" /><path class="ponta-na-sombra" d="M-7.5-16h1.8V0h-1.8ZM2.5-16h1.8V0H2.5Z" />
+            }
+            <rect class="corpo" x="-13" y="-41" width="26" height="28" rx="9" />
+            <path class="lado" d="M-4-41a9 9 0 0 0-9 9v10a9 9 0 0 0 9 9h3.6a9 9 0 0 1-9-9v-10a9 9 0 0 1 9-9Z" />
+            @if (s.mede === 'Ph') {
+              <text class="nome" x="0.9" y="-22" text-anchor="middle">pH</text>
+            } @else {
+              <path class="gota-do-sensor" d="M0.8-35.3 6.3-26.7a6.4 6.4 0 1 1-11 0Z" />
+            }
+            <circle class="luz" cx="12" cy="-39" r="4.2" />
           </g>
+          @if (comNumeros()) {
+            <circle class="numero" [class.de-ph]="s.mede === 'Ph'" [attr.cx]="s.x" [attr.cy]="s.y - 52" r="11" />
+            <text class="numero-texto" [attr.x]="s.x" [attr.y]="s.y - 47.8" text-anchor="middle">{{ s.numero }}</text>
+          }
         }
       }
     </svg>
@@ -301,17 +308,18 @@ let proximo = 0;
     .brilhos { stroke: var(--jato); stroke-width: 1.5; }
     .gotas { stroke: var(--gota); stroke-width: 3; }
 
-    .haste-do-sensor {
-      stroke: var(--tinta-suave);
-      stroke-width: 1.5;
-    }
-
-    .sensor { fill: var(--sensor); }
-    .luz { fill: var(--sensor-luz); }
-    .sem-sinal { opacity: 0.45; }
+    .sombra-do-sensor { fill: rgb(11 26 16 / 0.2); }
+    .ponta { fill: var(--sensor-ponta); }
+    .ponta-na-sombra { fill: var(--sensor-ponta-na-sombra); }
+    .corpo { fill: var(--agua); }
+    .lado { fill: rgb(11 20 48 / 0.22); }
+    .gota-do-sensor { fill: var(--sobre-agua); }
+    .luz { fill: var(--sensor-luz); stroke: var(--painel); stroke-width: 1.8; }
+    .nome { fill: var(--painel); font-size: 14px; font-weight: 800; letter-spacing: -0.02em; }
+    .de-ph .corpo { fill: var(--ph); }
+    .sem-sinal .corpo { fill: var(--sensor-sem-sinal); }
     .sem-sinal .luz { fill: var(--critico); }
-    .sonda { fill: var(--ph); }
-    .vidro { fill: var(--ph-clara); stroke: var(--ph); stroke-width: 1.5; }
+    .sem-sinal .gota-do-sensor, .sem-sinal .nome { fill: #fff; }
     .numero { fill: var(--tinta); }
     .numero.de-ph { fill: var(--ph); }
 
@@ -485,8 +493,8 @@ export class CuboDeTerra {
       const b = n === 1 ? 0.5 : 0.9 - (0.78 * i) / (n - 1);
       const [x, y] = noTopo(0.88, b);
       // Sem número, o aparelho fica um pouco maior, para se ver num cubo pequeno
-      const k = this.comNumeros() ? 1 : n > 3 ? 1.1 : 1.3;
-      return { numero: i + 1, mede, x, y, semSinal: this.semSinal()[i] ?? false, escala: k === 1 ? null : `translate(${x * (1 - k)} ${y * (1 - k)}) scale(${k})` };
+      const k = this.comNumeros() ? 0.86 : n > 3 ? 0.95 : 1.12;
+      return { numero: i + 1, mede, x, y, semSinal: this.semSinal()[i] ?? false, onde: `translate(${x} ${y}) scale(${k})` };
     });
   });
 }
