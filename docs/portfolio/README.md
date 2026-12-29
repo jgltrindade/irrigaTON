@@ -19,7 +19,7 @@ Em `galeria/`, prontas para a pasta `public/projects` do portfólio: 960 × 600,
 | `irrigaton-capa.webp` | Capa | Capa do IrrigaTON: cubos de terra com plantações, um deles sendo regado, ao lado do nome do projeto |
 | `irrigaton-1.webp` | Solos da fazenda | Painel com os solos das estufas, dois deles sendo regados, e a lista do que precisa de atenção |
 | `irrigaton-2.webp` | Página de um solo | Estufa do tomate sendo regada, com os gráficos de umidade e de pH dos últimos 30 minutos |
-| `irrigaton-3.webp` | Consumo de água | Solos da várzea e da encosta ao lado do consumo de água por dia e por setor |
+| `irrigaton-3.webp` | No celular | Três telas de celular: os avisos da fazenda, a página inicial com os solos e a previsão de chuva |
 
 ## Telas
 
@@ -39,6 +39,10 @@ Em `telas/`: as de computador têm 2880 × 1800 e as de celular, 780 × 1688.
 | `10-celular-regando.png` | Um solo sendo regado, no celular |
 | `11-celular-solo.png` | A página de um solo no celular |
 | `12-celular-cadastro.png` | O cadastro no celular |
+| `13-celular-avisos.png` | O painel com todos os avisos, no celular |
+| `14-celular-chuva.png` | O painel da previsão de chuva, no celular |
+
+`celular.html` junta as telas 09, 13 e 14 em 960 × 600: é de onde sai `galeria/irrigaton-3.webp`.
 
 ## Gerar a capa de novo
 
