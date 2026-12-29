@@ -234,6 +234,13 @@ h2 {
 .associar {
   display: flex;
   gap: 0.5rem;
+  max-width: 100%;
+}
+
+/* Largura fixa, não a da opção mais longa: com nomes compridos, o botão sairia do cartão */
+.associar select {
+  width: 14rem;
+  min-width: 0;
 }
 
 /* ---- Setores */
@@ -449,6 +456,7 @@ a.quem:hover .id {
   color: var(--tinta);
   font-size: 0.8125rem;
   font-weight: 650;
+  text-align: left;
   cursor: pointer;
   transition: background-color 160ms var(--curva), box-shadow 160ms var(--curva);
 }
@@ -642,12 +650,14 @@ select.mais {
   }
 
   /* O nome do setor e Editar na mesma linha; a contagem desce */
-  .setor-cabeca h2 {
-    flex: 1;
+  .setor-cabeca {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .setor-cabeca .conta {
-    order: 3;
+    grid-row: 2;
+    justify-self: start;
   }
 
   .solo > .edicao,

@@ -27,7 +27,7 @@
         <form class="campos" (ngSubmit)="criarSetor()">
           <label class="campo">
             <span>Nome</span>
-            <input name="novo-setor" [(ngModel)]="novoSetor" maxlength="80" placeholder="Ex.: Pivô 3" />
+            <input name="novo-setor" [(ngModel)]="novoSetor" maxlength="80" placeholder="Ex.: Pomar de baixo" />
           </label>
           <button type="submit" class="botao botao-agua" [disabled]="!novoSetor.trim()">Criar setor</button>
           <button type="button" class="botao" (click)="cadastro.set(null)">Fechar</button>
@@ -52,12 +52,12 @@
           <form class="campos" (ngSubmit)="cadastrarIrrigador()">
             <label class="campo">
               <span>Id</span>
-              <input name="irrigador-id" [(ngModel)]="novoIrrigador.id" maxlength="64" placeholder="irrigador-06" />
+              <input name="irrigador-id" [(ngModel)]="novoIrrigador.id" maxlength="64" placeholder="Ex.: gotejo-pepino" />
               <span class="ajuda">O mesmo do tópico MQTT do aparelho.</span>
             </label>
             <label class="campo">
               <span>Nome</span>
-              <input name="irrigador-nome" [(ngModel)]="novoIrrigador.nome" maxlength="80" placeholder="Irrigador 6" />
+              <input name="irrigador-nome" [(ngModel)]="novoIrrigador.nome" maxlength="80" placeholder="Ex.: Gotejo do pepino" />
             </label>
             <label class="campo">
               <span>Vazão (L/min)</span>
@@ -80,12 +80,12 @@
           <form class="campos" (ngSubmit)="cadastrarSensor(qual)">
             <label class="campo">
               <span>Id</span>
-              <input name="sensor-id" [(ngModel)]="novoSensor.id" maxlength="64" [placeholder]="qual === 'Ph' ? 'ph-01' : 'sensor-11'" />
+              <input name="sensor-id" [(ngModel)]="novoSensor.id" maxlength="64" [placeholder]="qual === 'Ph' ? 'Ex.: ph-pepino' : 'Ex.: umidade-pepino'" />
               <span class="ajuda">O mesmo do tópico MQTT do aparelho.</span>
             </label>
             <label class="campo">
               <span>Nome</span>
-              <input name="sensor-nome" [(ngModel)]="novoSensor.nome" maxlength="80" [placeholder]="qual === 'Ph' ? 'Sensor pH 1' : 'Sensor 11'" />
+              <input name="sensor-nome" [(ngModel)]="novoSensor.nome" maxlength="80" [placeholder]="qual === 'Ph' ? 'Ex.: pH do pepino' : 'Ex.: Sensor do pepino'" />
             </label>
             <label class="campo">
               <span>Solo</span>
@@ -275,7 +275,7 @@
     <div class="campos">
       <label class="campo">
         <span>Nome do solo</span>
-        <input name="solo-nome" [(ngModel)]="rascunhoDeSolo.nome" maxlength="80" placeholder="Ex.: Linha 6" />
+        <input name="solo-nome" [(ngModel)]="rascunhoDeSolo.nome" maxlength="80" placeholder="Ex.: Estufa do pepino" />
       </label>
       <label class="campo">
         <span>Setor</span>

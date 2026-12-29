@@ -46,7 +46,7 @@ import { AguaPorDia, Periodo } from './agua-por-dia';
     ul { list-style: none; margin: 0.35rem 0 0; padding: 0; display: grid; }
     li {
       display: grid;
-      grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr) minmax(3.75rem, auto);
+      grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) minmax(3.75rem, auto);
       align-items: center;
       gap: 0.75rem;
       min-height: 2rem;

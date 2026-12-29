@@ -5,6 +5,9 @@ import {
 import {
   alvoDaRega, erroNaUmidade, erroNoLimiteDiario, erroNoPh, limiteDiarioDe, limitesDe, limitesPadrao,
 } from '../dados/limites';
+import {
+  AGENDAMENTOS, COMANDO_SEM_RESPOSTA, PREVISOES, REGA_NA_ABERTURA, SETORES, SOLOS, SOLTOS,
+} from './fazenda-de-exemplo';
 
 /**
  * Uma fazenda inteira dentro do navegador, para a demonstração no GitHub Pages: faz o papel
@@ -12,6 +15,7 @@ import {
  * (MotorDeDecisao, Calendario, o caminho de um comando) e a física do iot/simulador: o solo
  * seca em minutos e cada segundo de rega devolve 1,5% de umidade.
  *
+ * Os setores, solos e aparelhos do começo estão em fazenda-de-exemplo.ts.
  * Começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já
  * abrirem com histórico. Depois anda junto com o relógio e manda os eventos ao vivo.
  * Nada é guardado: recarregar a página começa uma fazenda nova.
@@ -45,9 +49,9 @@ const culturas = [
   cultura('Pimentão', 35, 20, 65, 5.5, 6.8),
   cultura('Tomate', 34, 20, 65, 5.8, 6.8),
 ];
-const prontos = (nome: string) => {
-  const { umidade, ph } = culturas.find((c) => c.nome === nome)!;
-  return { cultura: nome, limitesDeUmidade: { ...umidade }, faixaDePh: { ...ph } };
+const prontos = (nome: string | null) => {
+  const cultura = culturas.find((c) => c.nome === nome);
+  return cultura ? { limitesDeUmidade: { ...cultura.umidade }, faixaDePh: { ...cultura.ph } } : { limitesDeUmidade: null, faixaDePh: null };
 };
 const SEM_CULTURA = { cultura: null, limitesDeUmidade: null, faixaDePh: null };
 
@@ -82,9 +86,11 @@ interface Area {
   ph: number;
   /** Para onde o pH volta, depois que a água da rega o puxa um pouco para o neutro. */
   phDoSolo: number;
+  /** A umidade abaixo da qual esta área não seca mais. */
+  piso: number;
 }
 
-const novaArea = (umidade: number, secagem: number, ph: number): Area => ({ umidade, secagem, ph, phDoSolo: ph });
+const novaArea = (umidade: number, secagem: number, ph: number, piso = 0): Area => ({ umidade, secagem, ph, phDoSolo: ph, piso });
 
 interface SensorSimulado {
   cadastro: Sensor;
@@ -169,19 +175,28 @@ export class FazendaSimulada {
   private tarefas: Tarefa[] = [];
   private readonly regados = new Map<string, Regado>();
   private readonly ultimoMotivo = new Map<string, MotivoDaDecisao>();
-  private readonly previsao: Previsao;
+  private previsao: Previsao;
 
   private proximaLeitura: number;
   private proximaAvaliacao: number;
-  private proximoId = { setor: 3, solo: 7, decisao: 1, leitura: 1, agendamento: 4 };
+  private proximoId = {
+    setor: SETORES.length + 1, solo: SOLOS.length + 1, decisao: 1, leitura: 1, agendamento: AGENDAMENTOS.length + 1,
+  };
 
   constructor(agora: number) {
     const inicio = agora - 30 * MINUTO;
     this.agora = inicio;
     this.proximaLeitura = inicio;
     this.proximaAvaliacao = inicio + 20_000;
-    this.previsao = { consultadaEm: iso(agora - 8 * MINUTO), horas: 6, chuvaMm: 1.4, probabilidadeMaxima: 45 };
+    const [antes, depois] = PREVISOES.map(({ haMinutos, chuvaMm, probabilidadeMaxima }) =>
+      ({ consultadaEm: iso(agora - haMinutos * MINUTO), horas: 6, chuvaMm, probabilidadeMaxima }));
+    this.previsao = antes;
+    this.agendar(Date.parse(depois.consultadaEm), () => (this.previsao = depois));
     this.montarFazenda(inicio);
+    this.agendar(agora - COMANDO_SEM_RESPOSTA.haMinutos * MINUTO, (t) =>
+      this.comandoSemResposta(COMANDO_SEM_RESPOSTA.irrigador, COMANDO_SEM_RESPOSTA.segundos, t));
+    this.agendar(agora - REGA_NA_ABERTURA.haSegundos * 1000, (t) =>
+      this.criarComando(REGA_NA_ABERTURA.irrigador, 'Ligar', REGA_NA_ABERTURA.segundos, 'Manual', t));
     this.avancarAte(agora);
     this.emitindo = true;
     setInterval(() => this.avancarAte(Date.now()), 500);
@@ -193,92 +208,67 @@ export class FazendaSimulada {
     return () => void this.ouvintes.delete(ouvinte);
   }
 
-  // ---- A fazenda do começo, parecida com a do simulador
+  // ---- A fazenda do começo, a de fazenda-de-exemplo.ts
 
   private montarFazenda(t: number) {
-    const criadoEm = iso(t - 3 * 24 * 60 * MINUTO);
-    this.setores = [
-      { id: 1, nome: 'Talhão Norte', criadoEm },
-      { id: 2, nome: 'Talhão Sul', criadoEm },
-    ];
+    const criadoEm = iso(t - 120 * DIA);
+    this.setores = SETORES.map((nome, i) => ({ id: i + 1, nome, criadoEm }));
+    const setorDe = new Map(this.setores.map((s) => [s.nome, s.id]));
 
-    // Linha 4 está com a regra desligada e seca devagar: mostra um solo pedindo água
-    const linhas: [number, number, number, number, boolean][] = [
-      [1, 38, 0.9, 6.1, true],
-      [1, 31, 1.25, 6.3, true],
-      [2, 44, 0.75, 6, true],
-      [2, 26, 0.15, 5.1, false],
-      [2, 40, 0.6, 6.2, true],
-    ];
-    // Uma linha já plantada com uma cultura pronta; as outras seguem os padrões da fazenda
-    linhas.forEach(([setorId, umidade, secagem, ph, regaAutomatica], i) => {
-      const n = i + 1;
-      this.solos.push({ id: n, nome: `Linha ${n}`, setorId, ...(n === 1 ? prontos('Tomate') : SEM_CULTURA), limiteDiarioMinutos: null, criadoEm });
-      this.areas.set(n, novaArea(umidade, secagem, ph));
-      this.irrigadores.push({
-        id: `irrigador-0${n}`, tipo: 'Irrigador', nome: `Irrigador ${n}`, soloId: n, online: true, criadoEm, removidoEm: null,
-        ligado: false, desligaEm: null, estadoInformadoEm: iso(t), regaAutomatica,
-        vazaoLitrosPorMinuto: [30, 24, 30, 18, 24][i],
-      });
-    });
-    // O viveiro não tem irrigador: alguém rega à mão, e os sensores só acompanham. As mudas pedem mais água que o padrão
-    this.solos.push({
-      id: 6, nome: 'Viveiro', setorId: 1, ...prontos('Alface'), limiteDiarioMinutos: null, criadoEm,
-    });
-    this.areas.set(6, novaArea(54, 0.04, 6.3));
-    this.inventarConsumo(t);
-
-    // Os sensores 1 a 8 vão de dois em dois nas Linhas 1 a 4, o 9 fica no viveiro e o 10 ainda não está em nenhum solo
-    for (let n = 1; n <= 10; n++) {
-      const soloId = n <= 8 ? Math.ceil(n / 2) : n === 9 ? 6 : null;
-      this.sensores.push(novoSensor({
-        id: `sensor-${String(n).padStart(2, '0')}`, nome: `Sensor ${n}`, mede: 'Umidade', soloId, online: n !== 6, criadoEm,
-      }));
-    }
-    // Umidade e pH são independentes: as Linhas 1 a 3 só têm umidade, a 5 só tem pH, e a 4 e o viveiro têm os dois
-    for (const n of [4, 5, 6]) {
-      this.sensores.push(novoSensor({
-        id: `ph-0${n}`, nome: `Sensor pH ${n}`, mede: 'Ph', soloId: n, online: true, criadoEm,
-      }));
-    }
-    // O sensor 6 caiu antes da demonstração começar: aparece offline e fora da média
-    const caido = this.sensores[5].cadastro;
-    Object.assign(caido, { ultimaLeituraEm: iso(t - 25 * MINUTO), ultimaUmidade: 33.8, ultimaTemperatura: 22.4 });
-
-    const agendamento = (a: Omit<Agendamento, 'criadoEm' | 'ultimaExecucaoEm' | 'proximaExecucaoEm'>): Agendamento => {
-      const novo = { ...a, criadoEm, ultimaExecucaoEm: null, proximaExecucaoEm: null };
-      return { ...novo, proximaExecucaoEm: proximaExecucao(novo, t) };
+    const cadastrarIrrigador = (i: NonNullable<(typeof SOLOS)[number]['irrigador']>, soloId: number | null) => {
+      const irrigador: Irrigador = {
+        id: i.id, tipo: 'Irrigador', nome: i.nome, soloId, online: i.online, criadoEm, removidoEm: null,
+        ligado: false, desligaEm: null, estadoInformadoEm: iso(i.online ? t : t - 2 * 60 * MINUTO), regaAutomatica: i.regaAutomatica,
+        vazaoLitrosPorMinuto: i.vazao,
+      };
+      this.irrigadores.push(irrigador);
+      this.inventarConsumo(irrigador, i.porDia, i.hoje, t);
     };
-    this.agendamentos = [
-      agendamento({
-        id: 1, nome: 'Manhã e fim de tarde', ativo: true, tipo: 'Horarios', horarios: ['06:00', '18:00'],
-        intervaloMinutos: null, janelaInicio: null, janelaFim: null, dias: [1, 2, 3, 4, 5],
-        duracaoSegundos: 20, pularSeNaoPrecisar: true, soloIds: [], setorIds: [2],
-      }),
-      agendamento({
-        id: 2, nome: 'Ciclo curto da Linha 2', ativo: true, tipo: 'Intervalo', horarios: [],
-        intervaloMinutos: 30, janelaInicio: '06:00', janelaFim: '20:00', dias: [0, 1, 2, 3, 4, 5, 6],
-        duracaoSegundos: 8, pularSeNaoPrecisar: true, soloIds: [2], setorIds: [],
-      }),
-      agendamento({
-        id: 3, nome: 'Linha 4 no fim de semana', ativo: false, tipo: 'Horarios', horarios: ['07:30'],
-        intervaloMinutos: null, janelaInicio: null, janelaFim: null, dias: [0, 6],
-        duracaoSegundos: 45, pularSeNaoPrecisar: false, soloIds: [4], setorIds: [],
-      }),
-    ];
+    const cadastrarSensor = ({ id, nome, mede, parado }: (typeof SOLOS)[number]['sensores'][number], soloId: number | null) => {
+      const sensor = novoSensor({ id, nome, mede, soloId, online: !parado, criadoEm });
+      if (parado) {
+        // Parou antes de a demonstração começar: aparece offline e fora da média
+        Object.assign(sensor.cadastro, {
+          ultimaLeituraEm: iso(t - parado.haMinutos * MINUTO), ultimaUmidade: parado.umidade, ultimaTemperatura: 22.4,
+        });
+      }
+      this.sensores.push(sensor);
+    };
+
+    SOLOS.forEach((s, i) => {
+      const id = i + 1;
+      const limites = s.limites ? { limitesDeUmidade: { ...s.limites.umidade }, faixaDePh: s.limites.ph } : prontos(s.cultura);
+      this.solos.push({
+        id, nome: s.nome, setorId: s.setor === null ? null : setorDe.get(s.setor)!, cultura: s.cultura, ...limites,
+        limiteDiarioMinutos: s.limiteDiarioMinutos ?? null, criadoEm,
+      });
+      this.areas.set(id, novaArea(s.terra.umidade, s.terra.secagem, s.terra.ph, s.terra.piso));
+      if (s.irrigador) cadastrarIrrigador(s.irrigador, id);
+      s.sensores.forEach((x) => cadastrarSensor(x, id));
+    });
+    cadastrarIrrigador(SOLTOS.irrigador, null);
+    cadastrarSensor(SOLTOS.sensor, null);
+
+    const soloDe = new Map(this.solos.map((s) => [s.nome, s.id]));
+    this.agendamentos = AGENDAMENTOS.map(({ solos = [], setores = [], ...a }, i) => {
+      const novo: Agendamento = {
+        horarios: [], intervaloMinutos: null, janelaInicio: null, janelaFim: null, ...a, id: i + 1, criadoEm,
+        soloIds: solos.map((nome) => soloDe.get(nome)!), setorIds: setores.map((nome) => setorDe.get(nome)!),
+        ultimaExecucaoEm: null, proximaExecucaoEm: null,
+      };
+      return { ...novo, proximaExecucaoEm: proximaExecucao(novo, t) };
+    });
   }
 
-  /** Os seis dias de antes e o de hoje até aqui, no ritmo em que cada linha seca. */
-  private inventarConsumo(t: number) {
-    const porDia = [2600, 3400, 2150, 420, 160];
-    this.irrigadores.forEach((i, n) => {
-      for (let atras = 6; atras >= 0; atras--) {
-        const quando = t - atras * DIA;
-        const variacao = 0.85 + 0.3 * Math.abs(Math.sin((Math.floor(quando / DIA) + 1) * (n + 2) * 1.7));
-        const parte = atras === 0 ? ((t + FUSO_MS) % DIA) / DIA : 1;
-        this.contarRega(i, quando, Math.round(porDia[n] * variacao * parte));
-      }
-    });
+  /** Os seis dias de antes e o de hoje até aqui, cada dia um pouco diferente do outro. */
+  private inventarConsumo(i: Irrigador, porDia: number, hoje: number | undefined, t: number) {
+    const n = this.irrigadores.length;
+    for (let atras = 6; atras >= 0; atras--) {
+      const quando = t - atras * DIA;
+      const variacao = 0.85 + 0.3 * Math.abs(Math.sin((Math.floor(quando / DIA) + 1) * (n + 1) * 1.7));
+      const parte = atras === 0 ? ((t + FUSO_MS) % DIA) / DIA : 1;
+      this.contarRega(i, quando, atras === 0 && hoje !== undefined ? hoje : Math.round(porDia * variacao * parte));
+    }
   }
 
   private contarRega(i: Irrigador, t: number, segundos: number) {
@@ -375,7 +365,7 @@ export class FazendaSimulada {
       const regando = Math.max(0, (fimDaRega - this.agora) / 1000);
       if (i) this.contarRega(i, this.agora, regando);
       // Sem irrigador, alguém rega à mão antes de secar de vez
-      area.umidade = Math.min(100, Math.max(i ? 0 : 20, area.umidade - segundos * 0.05 * area.secagem * calor + regando * 1.5));
+      area.umidade = Math.min(100, Math.max(area.piso, i ? 0 : 20, area.umidade - segundos * 0.05 * area.secagem * calor + regando * 1.5));
       area.ph += (7 - area.ph) * (1 - Math.exp(-0.004 * regando));
       area.ph += (area.phDoSolo - area.ph) * (1 - Math.exp(-0.002 * segundos));
     }
@@ -579,6 +569,15 @@ export class FazendaSimulada {
       this.emitir('irrigador', i);
     });
     return c;
+  }
+
+  /** Um pedido que o irrigador não confirmou, como a API o deixa depois de desistir. */
+  private comandoSemResposta(irrigadorId: string, segundos: number, t: number) {
+    this.comandos.unshift({
+      id: novoId(), irrigadorId, acao: 'Ligar', duracaoSegundos: segundos, origem: 'Manual', criadoEm: iso(t),
+      estado: 'SemResposta', tentativas: 3, ultimoEnvioEm: iso(t + 20_000), respondidoEm: null,
+      erro: 'o aparelho não confirmou depois de 3 envio(s)',
+    });
   }
 
   private agendar(quando: number, fazer: (agora: number) => void) {
