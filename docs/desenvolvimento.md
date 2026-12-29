@@ -16,17 +16,19 @@
 ├── .env.example                copie para .env e troque as senhas
 ├── iot/                        stack dos aparelhos
 │   ├── compose.yml
-│   ├── mosquitto/mosquitto.conf
+│   ├── mosquitto/              configuração, permissões e senhas do broker
 │   └── simulador/simulador.cs  a fazenda simulada, num arquivo só
 ├── backend/                    stack do servidor
 │   ├── compose.yml
 │   ├── IrrigaTon.Api/
+│   │   ├── Acesso/             a entrada no painel e a sessão
 │   │   ├── Agendamentos/       calendário, executor e rotas
 │   │   ├── Cadastro/           setores, solos, irrigadores e sensores
 │   │   ├── Comandos/           despachante (outbox) e rotas de operação
 │   │   ├── Dados/              entidades, DbContext, migrações e fazenda de exemplo
 │   │   ├── Eventos/            o canal de Server-Sent Events
 │   │   ├── Irrigacao/          a regra (função pura) e o avaliador
+│   │   ├── Leituras/           a limpeza das leituras antigas
 │   │   ├── Mqtt/               conexão com o broker e leitura das mensagens
 │   │   ├── Previsao/           cliente do Open-Meteo e cache
 │   │   └── Program.cs
@@ -45,11 +47,13 @@ Para depurar a API na máquina, pare o container dela. O broker e o banco contin
 docker compose stop api
 ```
 
-Na primeira vez, guarde a connection string com o *user-secrets*. A senha é a `MYSQL_PASSWORD` do seu `.env`, e ela nunca vai para o código:
+Na primeira vez, guarde as senhas com o *user-secrets*. São a `MYSQL_PASSWORD`, a `MQTT_SENHA_API` e a `PAINEL_SENHA` do seu `.env`, e elas nunca vão para o código:
 
 ```powershell
 cd backend/IrrigaTon.Api
 dotnet user-secrets set "ConnectionStrings:MySql" "Server=127.0.0.1;Port=3307;Database=irrigaton;Uid=irrigaton;Pwd=SUA_SENHA"
+dotnet user-secrets set "Mqtt:Senha" "SUA_MQTT_SENHA_API"
+dotnet user-secrets set "Acesso:Senha" "SUA_PAINEL_SENHA"
 dotnet run
 ```
 
@@ -59,8 +63,11 @@ Em `Development`, a API aplica as migrações sozinha ao iniciar e sobe em `http
 
 ```powershell
 docker compose stop simulador
+$env:MQTT_SEGREDO_DOS_APARELHOS = "O_MESMO_DO_ENV"
 dotnet run iot/simulador/simulador.cs -- --irrigadores 6 --sensores 3 --umidade 35 --intervalo 2 --falhas 0.1
 ```
+
+O broker só conhece os aparelhos que o `.env` pede. Para simular mais do que isso, aumente `SIMULADOR_IRRIGADORES` e `SIMULADOR_SENSORES` e rode `docker compose up -d mosquitto` antes.
 
 | Opção | Padrão | O que faz |
 | --- | --- | --- |
@@ -96,7 +103,7 @@ cd backend
 dotnet test
 ```
 
-São 141 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso (`TimeProvider`) e, onde precisam de banco, o provedor em memória do EF Core.
+São 155 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso (`TimeProvider`) e, onde precisam de banco, o provedor em memória do EF Core.
 
 | Arquivo | Cobre |
 | --- | --- |
@@ -107,6 +114,8 @@ São 141 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso
 | `RecebedorDeMensagensTestes` | Leituras válidas, duplicadas, absurdas e atrasadas; status, estado e confirmações |
 | `ComandoTestes` | Os estados de um comando, reenvio, validade e resposta atrasada |
 | `PrevisaoTestes` | A leitura da resposta do Open-Meteo e o cache |
+| `AcessoTestes` | A API inteira em memória: toda rota pede sessão, entrar e sair, senha errada, tentativas demais, troca de senha |
+| `LimpezaDeLeiturasTestes` | As médias por hora, as leituras atrasadas, as inválidas e o prazo |
 | `CanalDeEventosTestes` | A fila de cada painel e o descarte dos eventos mais antigos |
 
 No painel:
@@ -117,6 +126,16 @@ npx ng test --watch=false
 ```
 
 Cobrem as contas feitas na tela: as médias de umidade e de pH, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências e quanto da rega já passou. O `fazenda.store.spec.ts` usa uma API e um `EventSource` falsos para checar que os eventos que chegam durante a carga esperam por ela. O `demo/fazenda-simulada.spec.ts` confere a fazenda da demonstração: o histórico ao abrir, um comando até a confirmação, os erros e os horários dos agendamentos.
+
+### Nos pull requests
+
+O workflow `.github/workflows/testes.yml` roda em todo pull request e a cada push na `main`, em três partes ao mesmo tempo:
+
+| Parte | O que faz |
+| --- | --- |
+| API | `dotnet test` |
+| Painel | Os testes e os dois builds, o normal e o da demonstração |
+| Sistema no Docker | Sobe as duas stacks com o `.env.example` e roda o `.github/verificar-containers.sh`: a entrada pelo nginx, as leituras chegando pelo broker, as recusas do broker e a sessão que sobrevive à troca do container da API |
 
 ## Migrações
 
@@ -142,8 +161,7 @@ A API aplica a migração na próxima vez que iniciar.
 
 ```powershell
 docker compose logs -f api                                   # o log da API
-docker compose exec mosquitto mosquitto_sub -v -t "irrigacao/#"  # as mensagens passando
-curl.exe -N http://localhost:5080/api/eventos                # os eventos do painel
+docker compose exec mosquitto sh /mosquitto/config/entrada.sh ouvir  # as mensagens passando
 docker compose stop api; docker compose start api            # ver o broker segurar as mensagens
 docker compose down -v                                       # apagar tudo e começar do zero
 ```

@@ -16,6 +16,23 @@ export class ApiService {
     return firstValueFrom(pedido);
   }
 
+  // ---- Acesso
+
+  /** Quem está na sessão. Sem sessão, a API responde 401. */
+  acesso() {
+    return this.pegar(this.http.get<{ usuario: string }>('/api/acesso'));
+  }
+
+  entrar(usuario: string, senha: string) {
+    return this.pegar(this.http.post<{ usuario: string }>('/api/entrar', { usuario, senha }));
+  }
+
+  sair() {
+    return this.pegar(this.http.post<void>('/api/sair', {}));
+  }
+
+  // ---- Fazenda
+
   configuracao() {
     return this.pegar(this.http.get<Configuracao>('/api/configuracao'));
   }

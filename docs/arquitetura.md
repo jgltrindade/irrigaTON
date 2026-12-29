@@ -48,9 +48,19 @@ O simulador não tem rota para a API nem para o banco. Isso imita uma fazenda re
 
 As portas são publicadas só em `127.0.0.1`: painel em 8080, API em 5080, MySQL em 3307 e broker em 1883.
 
+### Quem pode o quê
+
+| Quem | Como entra | O que alcança |
+| --- | --- | --- |
+| Pessoa no painel | Usuário e senha do `.env`; a sessão fica num cookie | Toda a API. Sem sessão, só as rotas de entrar e sair |
+| API no broker | Usuário `api` e a `MQTT_SENHA_API` | Ouve todos os aparelhos e publica só em `.../comando` |
+| Cada aparelho | O próprio id e a própria senha | Publica só nos próprios tópicos; o irrigador recebe só os próprios comandos |
+
+A API recusa por padrão: uma rota nova já nasce pedindo sessão, sem precisar lembrar de protegê-la. As permissões do broker ficam em `iot/mosquitto/permissoes.acl`.
+
 ## Peças da API
 
-A API é um único processo com quatro serviços em segundo plano, além das rotas HTTP.
+A API é um único processo com cinco serviços em segundo plano, além das rotas HTTP.
 
 | Serviço | Arquivo | O que faz |
 | --- | --- | --- |
@@ -59,6 +69,7 @@ A API é um único processo com quatro serviços em segundo plano, além das rot
 | `AvaliadorDeIrrigacao` | `Irrigacao/AvaliadorDeIrrigacao.cs` | A cada 30 s, roda a regra para cada irrigador com a regra automática ligada |
 | `ExecutorDeAgendamentos` | `Agendamentos/ExecutorDeAgendamentos.cs` | A cada 10 s, roda os agendamentos que chegaram na hora |
 | `DespachanteDeComandos` | `Comandos/DespachanteDeComandos.cs` | A cada 1 s, publica os comandos pendentes e reenvia os que ficaram sem resposta |
+| `LimpezaDeLeituras` | `Leituras/LimpezaDeLeituras.cs` | A cada hora, troca as leituras com mais de 7 dias por médias por hora, em lotes. Cada lote resume e apaga na mesma transação |
 | `ServicoDePrevisao` | `Previsao/ServicoDePrevisao.cs` | Guarda a previsão do Open-Meteo em memória e renova a cada 30 min |
 | `CanalDeEventos` | `Eventos/CanalDeEventos.cs` | Distribui os eventos para cada painel aberto, por Server-Sent Events |
 
@@ -119,6 +130,7 @@ erDiagram
   solos ||--o| aparelhos : "irrigador"
   solos ||--o{ aparelhos : "sensores"
   aparelhos ||--o{ leituras : "sensor mede"
+  aparelhos ||--o{ medias_por_hora : "resumo das antigas"
   aparelhos ||--o{ decisoes : "sobre o irrigador"
   aparelhos ||--o{ comandos : "para o irrigador"
   decisoes ||--o| comandos : "gera"
@@ -133,6 +145,7 @@ erDiagram
 | `solos` | Id, nome, setor e limites próprios de umidade e de pH | Limites nulos: o solo usa o padrão da configuração. Excluir um solo deixa os aparelhos dele sem solo |
 | `aparelhos` | Sensores e irrigadores na mesma tabela, separados pela coluna `Tipo`. Nos sensores, `Mede` diz se é de umidade ou de pH. O solo fica em `SoloId` (sensores) e em `IrrigadorSoloId` (irrigadores) | `IrrigadorSoloId` é único: um irrigador por solo. O `Id` é o do tópico MQTT. Remover só preenche `RemovidoEm`, para guardar o histórico |
 | `leituras` | Umidade ou pH, e temperatura, com o horário em que o sensor mediu e o horário em que chegou | `MessageId` único; índice por sensor e horário. Leituras absurdas ficam com o motivo em `MotivoInvalida` |
+| `medias_por_hora` | O que sobra das leituras antigas: a média, o mínimo, o máximo e a quantidade | Uma linha por sensor, grandeza e hora |
 | `decisoes` | Cada decisão, com a umidade, os sensores usados e a previsão que valiam na hora | Índice por irrigador e horário |
 | `comandos` | Ligar ou desligar, a origem, o estado e as tentativas | `Estado` é token de concorrência; índice por estado e horário para o despachante |
 | `agendamentos` | Tipo, horários ou intervalo, dias, duração e alvos | Índice por `Ativo` e `ProximaExecucaoEm`, que o executor consulta a cada 10 s |
@@ -149,6 +162,10 @@ As migrações ficam em `backend/IrrigaTon.Api/Dados/Migracoes`. A API aplica as
 | Sessão MQTT persistente (`CleanStart=false`, expira em 1 h) | Se a API cair, o broker guarda as mensagens e entrega tudo quando ela voltar |
 | Confirmar ao broker só depois de gravar | Uma queda do banco não perde leitura nenhuma |
 | `messageId` único no banco | A entrega "pelo menos uma vez" não duplica leituras |
+| Sessão em cookie, e não um token no JavaScript | O `EventSource` do navegador não manda cabeçalhos, e um script malicioso não consegue ler o cookie |
+| Um acesso só, vindo da configuração | A fazenda tem uma equipe pequena; não há cadastro de pessoas para manter |
+| Senha de cada aparelho calculada de um segredo e do id | Só o segredo precisa ser guardado, e a senha tirada de um aparelho não serve para outro |
+| Leituras antigas viram médias por hora | A 5 s por leitura, cada sensor grava 17 mil linhas por dia; o detalhe só interessa por um tempo |
 | Outbox para os comandos | Decidir e publicar não precisam dar certo juntos: o comando sai quando der |
 | Confirmação de cada comando pelo aparelho | O que vale é o que aconteceu com a bomba, não o que a API pediu |
 | Regra como função pura | Cada caminho da decisão tem teste próprio, sem banco nem relógio |

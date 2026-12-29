@@ -34,10 +34,19 @@ services:
     environment:
       ConnectionStrings__MySql: "Server=mysql;Port=3306;Database=irrigaton;Uid=irrigaton;Pwd=${MYSQL_PASSWORD:?copie .env.example para .env}"
       Mqtt__Host: ${MQTT_HOST:-mosquitto}
+      Mqtt__Senha: ${MQTT_SENHA_API:?defina no .env, como no .env.example}
+      # Quem entra no painel
+      Acesso__Usuario: ${PAINEL_USUARIO:-fazenda}
+      Acesso__Senha: ${PAINEL_SENHA:?defina no .env, como no .env.example}
+      Acesso__PastaDasChaves: /chaves
+      Leituras__DiasDeDetalhe: ${LEITURAS_DIAS:-7}
       AplicarMigracoes: "true"
       # Com o banco vazio, cadastra uma fazenda de exemplo que combina com o simulador no padrão
       Demonstracao__Semear: ${DEMONSTRACAO:-true}
-    networks: [backend, broker]
+    volumes:
+      # As chaves da sessão: recriar o container não faz ninguém entrar de novo
+      - api-chaves:/chaves
+    networks: [backend, mqtt]
 
   # Painel em Angular servido pelo nginx, que repassa /api para a API.
   painel:
@@ -51,10 +60,13 @@ services:
 networks:
   backend:
     name: irrigaton-backend
-  # A mesma rede da stack iot: quem subir primeiro cria.
-  broker:
+  # A mesma rede da stack iot: quem subir primeiro cria. O apelido também precisa ser o mesmo de lá,
+  # porque o Compose recusa uma rede que já existe com outro.
+  mqtt:
     name: irrigaton-mqtt
 
 volumes:
   mysql-dados:
     name: irrigaton_mysql-dados
+  api-chaves:
+    name: irrigaton_api-chaves

@@ -4,7 +4,8 @@
 // Simulador de uma fazenda: irrigadores, cada um molhando uma área onde ficam sensores de umidade, de pH ou dos dois.
 // Cada aparelho tem a própria conexão MQTT e o próprio Last Will, como aparelhos de verdade.
 //
-// Requisitos: .NET SDK 10+ e um broker MQTT em localhost:1883.
+// Requisitos: .NET SDK 10+, um broker MQTT em localhost:1883 e, na variável MQTT_SEGREDO_DOS_APARELHOS,
+// o mesmo segredo do broker. Cada aparelho entra com o próprio id e a própria senha, tirada desse segredo.
 //   dotnet run simulador.cs
 //   dotnet run simulador.cs -- --irrigadores 6 --sensores 3 --umidade 35 --intervalo 2 --falhas 0.1
 //   dotnet run simulador.cs -- --irrigadores 3 --ph 2,3 --sem-umidade 3   (só umidade, os dois, só pH)
@@ -23,13 +24,22 @@
 //   irrigacao/irrigadores/{id}/comando/ack   irrigador -> backend   confirmação do comando
 
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
 
+if (Environment.GetEnvironmentVariable("MQTT_SEGREDO_DOS_APARELHOS") is not { Length: > 0 } segredo)
+{
+    Console.Error.WriteLine("Falta a variável MQTT_SEGREDO_DOS_APARELHOS, a mesma do .env que o broker usa.");
+    return 1;
+}
+
 var config = new Configuracao(
+    Segredo: segredo,
     Host: Arg("host", "localhost"),
     Porta: int.Parse(Arg("porta", "1883")),
     Intervalo: TimeSpan.FromSeconds(Numero("intervalo", 5)),
@@ -86,6 +96,7 @@ catch (Exception) when (cts.IsCancellationRequested) { }
 
 await Task.WhenAll(aparelhos.Select(a => a.DespedirAsync()));
 Log.Escrever("fazenda", "Encerrado");
+return 0;
 
 string Arg(string nome, string padrao)
 {
@@ -100,7 +111,7 @@ double Numero(string nome, double padrao) =>
 HashSet<int> Lista(string nome, string padrao) =>
     [.. Arg(nome, padrao).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(int.Parse)];
 
-record Configuracao(string Host, int Porta, TimeSpan Intervalo, double ChanceDeFalha);
+record Configuracao(string Segredo, string Host, int Porta, TimeSpan Intervalo, double ChanceDeFalha);
 
 // Cada sensor manda só o campo do que mede
 record Leitura(
@@ -149,6 +160,7 @@ abstract class Aparelho(string id, string tipo, Configuracao config)
             .WithProtocolVersion(MqttProtocolVersion.V500)
             .WithClientId(Id)
             .WithTcpServer(Config.Host, Config.Porta)
+            .WithCredentials(Id, Senha())
             .WithWillTopic($"{Prefixo}/status")
             .WithWillPayload("offline")
             .WithWillRetain()
@@ -157,7 +169,9 @@ abstract class Aparelho(string id, string tipo, Configuracao config)
 
         try
         {
-            await Cliente.ConnectAsync(opcoes, ct);
+            var resposta = await Cliente.ConnectAsync(opcoes, ct);
+            if (resposta.ResultCode != MqttClientConnectResultCode.Success)
+                throw new InvalidOperationException($"o broker recusou a conexão ({resposta.ResultCode})");
             await AoConectarAsync(ct);
             await PublicarAsync("status", "online", ct, reter: true);
             Log.Escrever(Id, "conectado ao broker");
@@ -169,6 +183,10 @@ abstract class Aparelho(string id, string tipo, Configuracao config)
             return false;
         }
     }
+
+    /// <summary>A mesma conta do iot/mosquitto/entrada.sh. Num aparelho de verdade, a senha já viria gravada nele.</summary>
+    private string Senha() =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{Config.Segredo}:{Id}")))[..32];
 
     /// <summary>Uma queda de conexão de verdade: o broker publica o Last Will.</summary>
     protected async Task CairAsync()

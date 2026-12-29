@@ -16,7 +16,8 @@ export type EstadoDaConexao = 'conectando' | 'ao-vivo' | 'reconectando';
 
 const LIMITE_DA_LISTA = 30;
 const COMANDOS_DA_FAZENDA = 50;
-/** A mesma da API, até a configuração chegar. */
+/** De quanto em quanto tempo tentar de novo quando o navegador desiste da conexão. */
+const NOVA_TENTATIVA_MS = 3000;
 
 /**
  * O estado do painel. Carrega tudo pelos GETs e depois só aplica os eventos ao vivo.
@@ -30,6 +31,7 @@ export class FazendaStore {
   private readonly api = inject(ApiService);
   private readonly agora = inject(Relogio).agora;
   private fonte: EventSource | null = null;
+  private tentativa: ReturnType<typeof setTimeout> | null = null;
   private recarga: ReturnType<typeof setTimeout> | null = null;
   private ultimas: Record<Grandeza, UltimasLeituras> = { Umidade: {}, Ph: {} };
   private cargas = 0;
@@ -196,8 +198,12 @@ export class FazendaStore {
       this.conexao.set('ao-vivo');
       void this.carregando(() => this.carregarTudo());
     };
-    // O EventSource tenta de novo sozinho; aqui só avisa quem está olhando
-    fonte.onerror = () => this.conexao.set('reconectando');
+    // Numa queda, o EventSource tenta de novo sozinho. Se a resposta foi um erro (a API reiniciando atrás
+    // do nginx, ou a sessão que acabou), ele desiste e fecha: quem tenta de novo é o painel.
+    fonte.onerror = () => {
+      this.conexao.set('reconectando');
+      if (fonte.readyState === 2) this.tentarDeNovo();
+    };
 
     const ouvir = <T>(tipo: string, aplicar: (dados: T) => void) =>
       fonte.addEventListener(tipo, (e) => aplicar(JSON.parse((e as MessageEvent<string>).data) as T));
@@ -216,6 +222,29 @@ export class FazendaStore {
     ouvir<Previsao>('previsao', (p) => this.previsao.set(p));
     ouvir<Agendamento>('agendamento', (a) => this.aoVivo(() => this.agendamentos.update((lista) => substituir(lista, a))));
     ouvir<unknown>('cadastro', () => this.recarregarCadastro());
+  }
+
+  /** Sem sessão, nada de eventos nem de novas tentativas. */
+  desligar() {
+    this.fonte?.close();
+    this.fonte = null;
+    if (this.tentativa) clearTimeout(this.tentativa);
+    this.tentativa = null;
+  }
+
+  private tentarDeNovo() {
+    this.desligar();
+    const tentativa = setTimeout(async () => {
+      // O EventSource não diz qual foi o erro; este pedido diz, e sem sessão leva à tela de entrada (e chama desligar)
+      const erro = await this.api.acesso().then(() => null, (e: unknown) => e);
+      if (this.tentativa !== tentativa) return;
+      if (erro) this.tentarDeNovo();
+      else {
+        this.tentativa = null;
+        this.iniciar();
+      }
+    }, NOVA_TENTATIVA_MS);
+    this.tentativa = tentativa;
   }
 
   /** O irrigador é o do solo aberto na página de detalhe? */

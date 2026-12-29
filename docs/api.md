@@ -5,7 +5,25 @@ Base: `http://localhost:5080` direto na API, ou `http://localhost:8080/api` pelo
 - Corpo e respostas em JSON, com nomes em camelCase.
 - Datas em UTC, no formato ISO 8601 (`2026-12-19T16:36:56Z`). Os horários dos agendamentos (`"06:30"`) são no fuso da fazenda.
 - Enums viram texto: `"Ligar"`, `"Confirmado"`, `"Horarios"`.
-- Não há autenticação: a API é publicada só em `127.0.0.1`.
+- Todas as rotas pedem uma sessão, menos `POST /api/entrar` e `POST /api/sair`. A API é publicada só em `127.0.0.1`.
+
+## Acesso
+
+| Rota | O que faz |
+| --- | --- |
+| `POST /api/entrar` | Corpo: `{"usuario": "fazenda", "senha": "..."}`. Responde `200` com o usuário e o cookie `irrigaton`, ou `401`, sem dizer qual dos dois está errado |
+| `GET /api/acesso` | `{"usuario": "fazenda"}`, ou `401` sem sessão. É como o painel sabe, ao abrir, se mostra a tela de entrada |
+| `POST /api/sair` | Encerra a sessão deste navegador. Responde `204` |
+
+O cookie é `HttpOnly` e `SameSite=Strict`, vale por 14 dias e se renova com o uso. Trocar o usuário ou a senha derruba todas as sessões. São aceitas 10 tentativas de entrada por minuto, somando todo mundo; depois disso, `429`.
+
+No PowerShell, guarde a sessão numa variável e passe adiante com `-WebSession`:
+
+```powershell
+$entrada = @{ usuario = "fazenda"; senha = "SUA_PAINEL_SENHA" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:5080/api/entrar -ContentType application/json -Body $entrada -SessionVariable sessao
+Invoke-RestMethod http://localhost:5080/api/fazenda -WebSession $sessao
+```
 
 ## Erros
 
@@ -14,8 +32,10 @@ Os erros seguem o formato *Problem Details* (RFC 9457):
 | Código | Quando |
 | --- | --- |
 | `400` | Pedido inválido. Vem com `errors`, um campo por chave: `{"errors": {"nome": ["Dê um nome de 1 a 80 caracteres."]}}` |
+| `401` | Sem sessão, ou usuário e senha errados na entrada |
 | `404` | O recurso não existe ou foi removido |
 | `409` | Conflito com o estado atual: nome de setor repetido, id já cadastrado, solo que já tem irrigador, irrigador offline, agendamento desativado |
+| `429` | Tentativas de entrada demais |
 | `503` | Previsão indisponível |
 
 `DELETE` de algo que já não existe responde `204`, como se tivesse apagado. Repetir uma remoção é seguro.

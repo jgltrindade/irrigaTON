@@ -52,6 +52,7 @@ public class MqttWorker(IServiceScopeFactory escopos, IOptions<MqttOpcoes> opcoe
             .WithProtocolVersion(MqttProtocolVersion.V500)
             .WithClientId(mqtt.ClientId)
             .WithTcpServer(mqtt.Host, mqtt.Porta)
+            .WithCredentials(mqtt.Usuario, mqtt.Senha)
             .WithCleanStart(false)
             .WithSessionExpiryInterval(3600)
             .Build();
@@ -70,7 +71,10 @@ public class MqttWorker(IServiceScopeFactory escopos, IOptions<MqttOpcoes> opcoe
             {
                 if (!cliente.IsConnected)
                 {
-                    await cliente.ConnectAsync(conexao, ct);
+                    // Uma senha errada não é uma exceção: o broker responde e desliga
+                    var resposta = await cliente.ConnectAsync(conexao, ct);
+                    if (resposta.ResultCode != MqttClientConnectResultCode.Success)
+                        throw new InvalidOperationException($"o broker recusou a conexão ({resposta.ResultCode}). Confira Mqtt:Usuario e Mqtt:Senha");
                     await cliente.SubscribeAsync(assinatura, ct);
                     log.LogInformation("Conectado ao broker em {Host}:{Porta}", mqtt.Host, mqtt.Porta);
                 }

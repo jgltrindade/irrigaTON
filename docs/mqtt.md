@@ -8,9 +8,29 @@ Para entrar na fazenda, um aparelho precisa seguir este contrato. O simulador em
 | --- | --- |
 | Broker | `mosquitto:1883` dentro do Docker, `localhost:1883` na máquina |
 | Protocolo | MQTT 5 |
-| Autenticação | Nenhuma no ambiente de desenvolvimento. A porta só é publicada em `127.0.0.1` |
+| Usuário | O próprio id do aparelho, igual ao do tópico |
+| Senha | Uma por aparelho. Veja [Senha de um aparelho](#senha-de-um-aparelho) |
+| Client id | O broker usa o nome do usuário no lugar do que o aparelho mandar. Um aparelho não consegue tomar a conexão de outro |
 | QoS | 1 ("pelo menos uma vez") em todas as mensagens |
 | Ids | Letras, números, hífen e sublinhado, de 1 a 64 caracteres (`irrigador-01`, `sensor_a3`). Nada de `/`, `+` ou `#`, que quebrariam o tópico |
+
+### Senha de um aparelho
+
+1. Acrescente o id em `MQTT_APARELHOS`, no `.env` (os do simulador já entram sozinhos): `MQTT_APARELHOS=sensor_a3,irrigador_b1`.
+2. Rode `docker compose up -d`, para o broker ler a lista.
+3. Veja a senha e grave no aparelho:
+
+```powershell
+docker compose exec mosquitto sh /mosquitto/config/entrada.sh senha sensor_a3
+```
+
+A senha são os 32 primeiros caracteres do SHA-256, em hexadecimal, de `segredo:id`, com o `MQTT_SEGREDO_DOS_APARELHOS` do `.env`. Os ids `api` e `manutencao` são reservados.
+
+### Permissões
+
+Cada aparelho só publica nos tópicos com o próprio id, e um irrigador só recebe os próprios comandos. Uma mensagem publicada em nome de outro é descartada pelo broker, que responde `Not authorized` (0x87). Só a API publica em `.../comando`. As regras ficam em `iot/mosquitto/permissoes.acl`.
+
+### Ao conectar
 
 Todo aparelho deve:
 
@@ -92,18 +112,18 @@ Uma recusa leva o motivo em `erro`, por exemplo `"duracaoSegundos deve ficar ent
 
 ## Aparelhos novos e removidos
 
-- **Novo:** um id que a API não conhece e manda qualquer mensagem é cadastrado sozinho, sem solo. O tipo vem do tópico (`sensores` ou `irrigadores`), e o que um sensor mede vem da primeira leitura dele. Para entrar na média ou regar, ele precisa ser associado a um solo no painel, em Cadastro.
+- **Novo:** depois de ter a senha no broker, um id que a API não conhece e manda qualquer mensagem é cadastrado sozinho, sem solo. O tipo vem do tópico (`sensores` ou `irrigadores`), e o que um sensor mede vem da primeira leitura dele. Para entrar na média ou regar, ele precisa ser associado a um solo no painel, em Cadastro.
 - **Removido:** as mensagens de um aparelho removido são ignoradas. Cadastrar de novo o mesmo id pela API traz o aparelho de volta, com o histórico.
 - **Mesmo id, outro tipo:** cadastrar pela API como irrigador um id que já é de um sensor, ou o contrário, é recusado com `409`.
 
 ## Para ver as mensagens
 
 ```powershell
-docker compose exec mosquitto mosquitto_sub -v -t "irrigacao/#"
+docker compose exec mosquitto sh /mosquitto/config/entrada.sh ouvir
 ```
 
 Para mandar um comando à mão, direto para o aparelho e sem passar pela API (o comando não fica no histórico):
 
 ```powershell
-docker compose exec mosquitto mosquitto_pub -t "irrigacao/irrigadores/irrigador-01/comando" -m '{"comandoId":"teste-1","acao":"LIGAR","duracaoSegundos":5}'
+docker compose exec mosquitto sh /mosquitto/config/entrada.sh comandar irrigador-01 '{"comandoId":"teste-1","acao":"LIGAR","duracaoSegundos":5}'
 ```

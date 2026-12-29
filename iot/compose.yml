@@ -1,5 +1,6 @@
 # Lado dos aparelhos: o broker MQTT e a fazenda simulada (irrigadores e sensores).
 # O simulador só enxerga o broker; não tem rota para a API nem para o banco.
+# As senhas do broker vêm do .env: docker compose -f iot/compose.yml --env-file .env up -d
 name: irrigaton-iot
 
 services:
@@ -9,8 +10,16 @@ services:
     ports:
       # Também na máquina, para rodar a API ou o simulador fora do Docker
       - "127.0.0.1:1883:1883"
+    entrypoint: ["sh", "/mosquitto/config/entrada.sh"]
+    environment:
+      MQTT_SENHA_API: ${MQTT_SENHA_API:?defina no .env, como no .env.example}
+      MQTT_SEGREDO_DOS_APARELHOS: ${MQTT_SEGREDO_DOS_APARELHOS:?defina no .env, como no .env.example}
+      # Aparelhos de verdade, além dos simulados
+      MQTT_APARELHOS: ${MQTT_APARELHOS:-}
+      SIMULADOR_IRRIGADORES: ${SIMULADOR_IRRIGADORES:-5}
+      SIMULADOR_SENSORES: ${SIMULADOR_SENSORES:-2}
     volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto:/mosquitto/config:ro
       - mosquitto-dados:/mosquitto/data
     networks: [iot, mqtt]
 
@@ -18,6 +27,8 @@ services:
     build: ./simulador
     restart: unless-stopped
     depends_on: [mosquitto]
+    environment:
+      MQTT_SEGREDO_DOS_APARELHOS: ${MQTT_SEGREDO_DOS_APARELHOS:?defina no .env, como no .env.example}
     # Ctrl+C no simulador: ele avisa "offline" antes de sair
     stop_signal: SIGINT
     command: ["--host", "mosquitto", "--irrigadores", "${SIMULADOR_IRRIGADORES:-5}", "--sensores", "${SIMULADOR_SENSORES:-2}", "--ph", "${SIMULADOR_PH-4,5}", "--sem-umidade", "${SIMULADOR_SEM_UMIDADE-5}", "--umidade", "${SIMULADOR_UMIDADE:-45}", "--intervalo", "${SIMULADOR_INTERVALO:-5}", "--falhas", "${SIMULADOR_FALHAS:-0.05}"]

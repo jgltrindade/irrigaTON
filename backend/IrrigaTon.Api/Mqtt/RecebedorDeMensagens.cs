@@ -75,7 +75,8 @@ public class RecebedorDeMensagens(
 
         // Quem sabe o que o aparelho mede é ele mesmo: na primeira leitura, o cadastro se acerta.
         // Depois disso, uma leitura da outra grandeza é defeito, e não mudança.
-        if (sensor.Mede != grandeza && !await db.Leituras.AnyAsync(l => l.SensorId == id, ct))
+        // A última leitura fica no sensor mesmo depois que a limpeza apaga as antigas.
+        if (sensor.Mede != grandeza && sensor.UltimaLeituraEm is null && !await db.Leituras.AnyAsync(l => l.SensorId == id, ct))
         {
             sensor.PassarAMedir(grandeza);
             log.LogInformation("{Id} é um sensor de {Grandeza}", id, Nome(grandeza));
