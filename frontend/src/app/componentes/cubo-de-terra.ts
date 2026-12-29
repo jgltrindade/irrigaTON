@@ -1,6 +1,7 @@
 import {
   Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, viewChild, viewChildren,
 } from '@angular/core';
+import { LIMITES_PADRAO } from '../dados/limites';
 import { Grandeza } from '../dados/modelos';
 import { AguaDoCubo, CAMADAS_DA_FRENTE } from './agua-do-cubo';
 
@@ -332,9 +333,8 @@ export class CuboDeTerra {
   readonly progresso = input<number | null>(null);
   /** Com a linha de gotejamento, as linhas da regra e os sensores. */
   readonly detalhado = input(false);
-  readonly minima = input(30);
-  readonly critica = input(15);
-  /** As linhas de 30% e 15% (só no detalhado): sem sensor de umidade, elas não dizem nada. */
+  readonly limites = input(LIMITES_PADRAO.umidade);
+  /** As linhas da mínima, da crítica e da máxima, se houver (só no detalhado): sem sensor de umidade, elas não dizem nada. */
   readonly comLimites = input(true);
   /** A linha de gotejamento no topo (só no detalhado): um solo sem irrigador não tem. */
   readonly comIrrigador = input(true);
@@ -442,9 +442,11 @@ export class CuboDeTerra {
 
   protected readonly marcas = computed(() => {
     const u = this.umidade() ?? 0;
+    const { minima, critica, maxima } = this.limites();
     return [
-      { nome: 'minima', pct: this.minima() },
-      { nome: 'critica', pct: this.critica() },
+      { nome: 'minima', pct: minima },
+      { nome: 'critica', pct: critica },
+      ...(maxima === null ? [] : [{ nome: 'maxima', pct: maxima }]),
     ].map((m) => ({ ...m, pontos: contorno((m.pct / 100) * PROFUNDIDADE), molhada: m.pct < u }));
   });
 

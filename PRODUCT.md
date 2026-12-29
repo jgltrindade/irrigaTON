@@ -24,8 +24,8 @@ A complete, working integration between systems: IoT devices over MQTT, a .NET A
 
 ## Operating Context
 
-- Farm model: sectors (setores) group soils (solos); a person registers each soil and associates at most one irrigator and any number of sensors, and every one of them is optional; a device belongs to at most one soil; each sensor measures either moisture or pH. A soil without an irrigator is only monitored. The rule uses the average of the moisture sensors; pH only informs and warns when out of range (5.5 to 6.5 by default).
-- Thresholds: minimum moisture 30% and critical 15% by default; manual watering takes preset durations (default, 30 s, 1 min) up to a configured maximum.
+- Farm model: sectors (setores) group soils (solos); a person registers each soil and associates at most one irrigator and any number of sensors, and every one of them is optional; a device belongs to at most one soil; each sensor measures either moisture or pH. A soil without an irrigator is only monitored. The rule uses the average of the moisture sensors; pH only informs and warns when out of range.
+- Thresholds: each soil may define its own minimum, critical and optional maximum moisture, and its own pH range; otherwise it uses the farm defaults (30%, 15%, no maximum, pH 5.5 to 6.5). The rule uses minimum and critical; the maximum and the pH range only warn. Manual watering takes preset durations (default, 30 s, 1 min) up to a configured maximum.
 - Schedules run at times of day or in intervals, in the farm time zone (America/Sao_Paulo), optionally skipping when rain is forecast or the soil is already wet.
 - Commands travel to devices and come back confirmed, refused, or without answer.
 - Screens: Fazenda (overview and quick actions), Solo (detail, chart, history), Agendamentos (schedules), Cadastro (registry of sectors, soils, irrigators, sensors).

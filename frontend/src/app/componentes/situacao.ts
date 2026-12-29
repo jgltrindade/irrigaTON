@@ -1,6 +1,6 @@
 import { daquiAQuanto } from '../dados/formatos';
 import { MediaDosSensores, irrigadorLigado } from '../dados/mesclagem';
-import { Comando, FaixaDePh, Irrigador } from '../dados/modelos';
+import { Comando, FaixaDePh, Irrigador, LimitesDeUmidade } from '../dados/modelos';
 import { formatarDuracao } from './botoes-de-rega';
 import { Tom } from './icone-de-estado';
 
@@ -13,11 +13,12 @@ export interface SituacaoDaMedida {
 
 const SEM_LEITURA: SituacaoDaMedida = { tom: 'neutro', texto: 'Sem leitura recente', curto: 'Sem leitura' };
 
-/** A umidade do solo em palavras, com os limites da regra. */
-export function situacaoDaUmidade(valor: number | null, minima: number, critica: number): SituacaoDaMedida {
+/** A umidade do solo em palavras, com os limites dele. */
+export function situacaoDaUmidade(valor: number | null, { minima, critica, maxima }: LimitesDeUmidade): SituacaoDaMedida {
   if (valor === null) return SEM_LEITURA;
   if (valor < critica) return { tom: 'critico', texto: 'Umidade crítica', curto: 'Crítica' };
   if (valor < minima) return { tom: 'atencao', texto: 'Solo seco', curto: 'Baixa' };
+  if (maxima !== null && valor > maxima) return { tom: 'atencao', texto: 'Umidade alta', curto: 'Alta' };
   return { tom: 'bom', texto: 'Umidade adequada', curto: 'Adequada' };
 }
 

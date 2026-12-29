@@ -5,9 +5,10 @@ import { RouterLink } from '@angular/router';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { FazendaStore } from '../dados/fazenda.store';
-import { formatarMedida, haQuantoTempo, plural } from '../dados/formatos';
+import { formatarMedida, formatarNumero, haQuantoTempo, plural } from '../dados/formatos';
+import { Rascunho, descreverUmidade, erroNaUmidade, erroNoPh } from '../dados/limites';
 import { ultimoValor } from '../dados/mesclagem';
-import { Grandeza, Irrigador, PedidoDeSolo, Sensor, Setor, Solo } from '../dados/modelos';
+import { FaixaDePh, Grandeza, Irrigador, LimitesDeUmidade, PedidoDeSolo, Sensor, Setor, Solo } from '../dados/modelos';
 import { Relogio } from '../dados/relogio';
 
 /** O que está aberto para edição: "setor:3", "solo:2", "irrigador:irrigador-01" ou "sensor:sensor-04". */
@@ -26,7 +27,14 @@ interface Grupo {
   solos: Solo[];
 }
 
-const soloVazio = (): PedidoDeSolo => ({ nome: '', setorId: null, irrigadorId: null, sensorIds: [] });
+/** No formulário, um campo de limite pode estar vazio; nulo é o solo que segue o padrão. */
+type RascunhoDeSolo = Omit<PedidoDeSolo, 'limitesDeUmidade' | 'faixaDePh'> & {
+  limitesDeUmidade: Rascunho<LimitesDeUmidade> | null;
+  faixaDePh: Rascunho<FaixaDePh> | null;
+};
+
+const soloVazio = (): RascunhoDeSolo =>
+  ({ nome: '', setorId: null, irrigadorId: null, sensorIds: [], limitesDeUmidade: null, faixaDePh: null });
 
 /**
  * O cadastro da fazenda, lido como a fazenda: cada setor com seus solos, e cada solo com o irrigador
@@ -52,6 +60,8 @@ export class PaginaCadastro {
   readonly solo = input(NaN, { transform: numberAttribute });
 
   protected readonly medida = formatarMedida;
+  protected readonly numero = formatarNumero;
+  protected readonly descreverUmidade = descreverUmidade;
   protected readonly valor = ultimoValor;
   protected readonly haQuanto = haQuantoTempo;
   protected readonly plural = plural;
@@ -191,6 +201,29 @@ export class PaginaCadastro {
 
   // ---- Abrir e fechar
 
+  /** Começa pelos valores padrão, que são o ponto de partida mais útil. */
+  protected definirUmidade(proprios: boolean) {
+    this.rascunhoDeSolo.limitesDeUmidade = proprios ? { ...this.store.limitesPadrao().umidade } : null;
+  }
+
+  protected definirPh(proprios: boolean) {
+    this.rascunhoDeSolo.faixaDePh = proprios ? { ...this.store.limitesPadrao().ph } : null;
+  }
+
+  protected erroDeUmidade() {
+    const l = this.rascunhoDeSolo.limitesDeUmidade;
+    return l && erroNaUmidade(l);
+  }
+
+  protected erroDePh() {
+    const f = this.rascunhoDeSolo.faixaDePh;
+    return f && erroNoPh(f);
+  }
+
+  protected podeSalvarSolo() {
+    return this.rascunhoDeSolo.nome.trim() !== '' && !this.erroDeUmidade() && !this.erroDePh();
+  }
+
   protected abrirCadastro(qual: Cadastro) {
     const fechar = this.cadastro() === qual;
     this.cadastro.set(fechar ? null : qual);
@@ -209,6 +242,8 @@ export class PaginaCadastro {
     this.rascunhoDeSolo = {
       nome: s.nome, setorId: s.setorId, irrigadorId: this.irrigadorDo(s.id)?.id ?? null,
       sensorIds: this.sensoresDo(s.id).map((x) => x.id),
+      limitesDeUmidade: s.limitesDeUmidade && { ...s.limitesDeUmidade },
+      faixaDePh: s.faixaDePh && { ...s.faixaDePh },
     };
     this.editando.set(`solo:${s.id}`);
   }
@@ -264,8 +299,9 @@ export class PaginaCadastro {
 
   /** Salva o solo e quem está nele. Quem veio de outro solo muda para este. */
   protected async salvarSolo(s: Solo | null) {
-    const pedido = { ...this.rascunhoDeSolo, nome: this.rascunhoDeSolo.nome.trim() };
-    if (!pedido.nome) return;
+    if (!this.podeSalvarSolo()) return;
+    // Sem erros, os campos obrigatórios dos limites estão preenchidos
+    const pedido = { ...this.rascunhoDeSolo, nome: this.rascunhoDeSolo.nome.trim() } as PedidoDeSolo;
     const salvo = await this.fazer(
       () => this.api.salvarSolo(pedido, s?.id).then(() => this.store.recarregarCadastro()),
       s ? `${pedido.nome} salvo.` : `Solo ${pedido.nome} criado.`);

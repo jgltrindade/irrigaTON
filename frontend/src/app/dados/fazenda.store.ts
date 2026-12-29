@@ -1,13 +1,14 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiService, mensagemDeErro } from './api.service';
 import { definirFuso } from './formatos';
+import { limitesDe, limitesPadrao } from './limites';
 import { Relogio } from './relogio';
 import { calcularPendencias } from './pendencias';
 import {
   UltimasLeituras, avancarSerie, irrigadorLigado, juntar, mesclarComando, mesclarDecisao, substituir, ultimoValor,
 } from './mesclagem';
 import {
-  Acao, Agendamento, Comando, Configuracao, Decisao, FaixaDePh, Grandeza, Irrigador, Leitura, PontoDaSerie, Previsao,
+  Acao, Agendamento, Comando, Configuracao, Decisao, Grandeza, Irrigador, Leitura, PontoDaSerie, Previsao,
   Sensor, Setor, Solo,
 } from './modelos';
 
@@ -16,7 +17,6 @@ export type EstadoDaConexao = 'conectando' | 'ao-vivo' | 'reconectando';
 const LIMITE_DA_LISTA = 30;
 const COMANDOS_DA_FAZENDA = 50;
 /** A mesma da API, até a configuração chegar. */
-const FAIXA_DE_PH: FaixaDePh = { minimo: 5.5, maximo: 6.5 };
 
 /**
  * O estado do painel. Carrega tudo pelos GETs e depois só aplica os eventos ao vivo.
@@ -58,7 +58,11 @@ export class FazendaStore {
   readonly regras = computed(() => this.configuracao()?.irrigacao ?? null);
   readonly validadeMs = computed(() => (this.regras()?.leituraValidaPorMinutos ?? 2) * 60_000);
 
-  readonly faixaDePh = computed(() => this.configuracao()?.ph ?? FAIXA_DE_PH);
+  /** Os limites de quem não definiu os próprios. */
+  readonly limitesPadrao = computed(() => limitesPadrao(this.configuracao()));
+  /** Os limites que valem em cada solo. */
+  readonly limitesPorSolo = computed(() =>
+    new Map(this.solos().map((s) => [s.id, limitesDe(s, this.limitesPadrao())])));
 
   /** Os sensores de cada solo: primeiro os de umidade, depois os de pH. */
   readonly sensoresPorSolo = computed(() => {
@@ -116,9 +120,7 @@ export class FazendaStore {
     comandos: this.comandosDaFazenda(),
     agora: this.agora(),
     validadeMs: this.validadeMs(),
-    minima: this.regras()?.umidadeMinima ?? 30,
-    critica: this.regras()?.umidadeCritica ?? 15,
-    faixaDePh: this.faixaDePh(),
+    limitesPadrao: this.limitesPadrao(),
   }));
 
   readonly regando = computed(() => this.irrigadores().filter((i) => irrigadorLigado(i, this.agora())));

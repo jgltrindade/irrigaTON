@@ -560,6 +560,29 @@ strong.de-ph {
   margin-top: 0.4rem;
 }
 
+.escolha > .chave + * {
+  margin-top: 0.55rem;
+}
+
+.limites {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  max-width: 34rem;
+}
+
+.limites .campo {
+  align-content: start;
+}
+
+.limites input {
+  width: 100%;
+}
+
+.escolha .erro-de-campo {
+  margin-top: 0.55rem;
+}
+
 /* "+ Associar aparelho": um select de verdade, desenhado como ficha tracejada */
 select.mais {
   /* Largura do rótulo, não da opção mais longa da lista */

@@ -1,9 +1,10 @@
 // O que precisa de alguém: só o que o sistema não resolve sozinho.
 // Solo seco com a regra ligada não entra, porque a regra rega (ou explica por que adiou).
-// pH fora da faixa entra: água nenhuma resolve.
+// pH fora da faixa e umidade acima da máxima entram: água nenhuma resolve.
 import { formatarNumero, haQuantoTempo } from './formatos';
+import { Limites, limitesDe } from './limites';
 import { irrigadorLigado, phMedio, umidadeMedia } from './mesclagem';
-import { Comando, FaixaDePh, Irrigador, Sensor, Solo } from './modelos';
+import { Comando, Irrigador, Sensor, Solo } from './modelos';
 
 export type AcaoDaPendencia =
   | { tipo: 'regar'; irrigadorId: string }
@@ -29,9 +30,8 @@ export interface Contexto {
   comandos: readonly Comando[];
   agora: number;
   validadeMs: number;
-  minima: number;
-  critica: number;
-  faixaDePh: FaixaDePh;
+  /** Para os solos que não definiram os próprios. */
+  limitesPadrao: Limites;
 }
 
 /** Um sensor parado por mais que isto vira pendência (antes disso, é só uma queda passageira). */
@@ -49,6 +49,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
     const sensores = c.sensores.filter((s) => s.soloId === solo.id);
     const deUmidade = sensores.filter((s) => s.mede === 'Umidade');
     const u = umidadeMedia(sensores, c.agora, c.validadeMs);
+    const limites = limitesDe(solo, c.limitesPadrao);
     const parados = sensores.filter((s) => !s.ultimaLeituraEm || c.agora - Date.parse(s.ultimaLeituraEm) >= SENSOR_PARADO_MS);
     const avisar = (p: Omit<Pendencia, 'soloId' | 'tom'> & { tom?: Pendencia['tom'] }) =>
       lista.push({ tom: 'atencao', soloId: solo.id, ...p });
@@ -106,21 +107,33 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
         acao: { tipo: 'abrir' },
       });
     }
-    if (ph.valor !== null && (ph.valor < c.faixaDePh.minimo || ph.valor > c.faixaDePh.maximo)) {
-      const baixo = ph.valor < c.faixaDePh.minimo;
+    if (ph.valor !== null && (ph.valor < limites.ph.minimo || ph.valor > limites.ph.maximo)) {
+      const baixo = ph.valor < limites.ph.minimo;
       avisar({
         chave: `ph-${solo.id}`,
         texto: `${solo.nome} com pH ${baixo ? 'baixo' : 'alto'}`,
         detalhe: `pH ${formatarNumero(ph.valor)}, ${baixo ? 'abaixo' : 'acima'} da faixa de ` +
-          `${formatarNumero(c.faixaDePh.minimo)} a ${formatarNumero(c.faixaDePh.maximo)}. Regar não corrige: é preciso tratar o solo.`,
+          `${formatarNumero(limites.ph.minimo)} a ${formatarNumero(limites.ph.maximo)}. Regar não corrige: é preciso tratar o solo.`,
+        acao: { tipo: 'abrir' },
+      });
+    }
+
+    const { maxima } = limites.umidade;
+    if (u.valor !== null && maxima !== null && u.valor > maxima) {
+      avisar({
+        chave: `umido-${solo.id}`,
+        texto: `${solo.nome} com umidade alta`,
+        detalhe: `${formatarNumero(u.valor)}%, acima da máxima de ${formatarNumero(maxima)}%. ` + (irrigador
+          ? 'A regra não rega assim: veja se há rega demais nos agendamentos ou água acumulada.'
+          : 'Veja se há rega demais ou água acumulada.'),
         acao: { tipo: 'abrir' },
       });
     }
 
     // Sem irrigador, ou com a regra desligada, ninguém rega sozinho
     const regaSozinho = irrigador !== null && (irrigador.regaAutomatica || irrigadorLigado(irrigador, c.agora));
-    if (!regaSozinho && u.valor !== null && u.valor < c.minima) {
-      const critico = u.valor < c.critica;
+    if (!regaSozinho && u.valor !== null && u.valor < limites.umidade.minima) {
+      const critico = u.valor < limites.umidade.critica;
       avisar({
         chave: `seco-${solo.id}`, tom: critico ? 'critico' : 'atencao',
         texto: `${solo.nome} com ${critico ? 'umidade crítica' : 'solo seco'}`,

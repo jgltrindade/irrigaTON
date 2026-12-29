@@ -90,6 +90,10 @@ section > h2 {
 }
 
 /* O que a página põe dentro do medidor, embaixo da legenda */
+.proprios {
+  font-size: 0.875rem;
+}
+
 .associar {
   justify-self: start;
   font-size: 0.875rem;

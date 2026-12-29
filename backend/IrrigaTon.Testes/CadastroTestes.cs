@@ -104,6 +104,83 @@ public class CadastroTestes : IDisposable
         Assert.Equal(1, Sensor("sensor-01").SoloId);
     }
 
+    // ---- Limites do solo
+
+    private Task<IResult> SalvarLimites(PedidoDeLimitesDeUmidade? umidade, PedidoDeFaixaDePh? ph) =>
+        EndpointsDeCadastro.AtualizarSolo(1,
+            new PedidoDeSolo("Linha 1", 1, "irrigador-01", ["sensor-01"], umidade, ph), db, eventos, ct);
+
+    private Solo Solo(int id) => db.Solos.AsNoTracking().Single(s => s.Id == id);
+
+    [Fact]
+    public async Task Solo_sem_limites_proprios_usa_os_padroes()
+    {
+        await Salvar(1, "Linha 1", 1, "irrigador-01", "sensor-01");
+
+        Assert.Null(Solo(1).LimitesDeUmidade);
+        Assert.Null(Solo(1).FaixaDePh);
+    }
+
+    [Fact]
+    public async Task Solo_define_os_limites_e_depois_volta_aos_padroes()
+    {
+        Assert.Equal(200, Ajudantes.Status(await SalvarLimites(new(40, 22.5, 70), new(6, 7))));
+
+        var solo = Solo(1);
+        Assert.Equal((40, 22.5, 70), (solo.LimitesDeUmidade!.Minima, solo.LimitesDeUmidade.Critica, solo.LimitesDeUmidade.Maxima));
+        Assert.Equal((6, 7), (solo.FaixaDePh!.Minimo, solo.FaixaDePh.Maximo));
+
+        // Troca só a umidade, sem máxima, e o pH volta ao padrão
+        db.ChangeTracker.Clear();
+        await SalvarLimites(new(35, 20), null);
+        Assert.Equal(35, Solo(1).LimitesDeUmidade!.Minima);
+        Assert.Null(Solo(1).LimitesDeUmidade!.Maxima);
+        Assert.Null(Solo(1).FaixaDePh);
+
+        db.ChangeTracker.Clear();
+        await SalvarLimites(null, null);
+        Assert.Null(Solo(1).LimitesDeUmidade);
+    }
+
+    [Theory]
+    [InlineData(null, 15.0, null)] // falta a mínima
+    [InlineData(30.0, null, null)] // falta a crítica
+    [InlineData(30.0, 30.0, null)] // crítica igual à mínima
+    [InlineData(30.0, -1.0, null)]
+    [InlineData(101.0, 15.0, null)]
+    [InlineData(30.0, 15.0, 30.0)] // máxima igual à mínima
+    [InlineData(30.0, 15.0, 101.0)]
+    public async Task Limites_de_umidade_que_nao_fazem_sentido_sao_recusados(double? minima, double? critica, double? maxima)
+    {
+        Assert.Equal(400, Ajudantes.Status(await SalvarLimites(new(minima, critica, maxima), null)));
+        Assert.Null(Solo(1).LimitesDeUmidade);
+    }
+
+    [Theory]
+    [InlineData(null, 6.5)]
+    [InlineData(5.5, null)]
+    [InlineData(7.0, 6.0)]
+    [InlineData(-0.1, 6.0)]
+    [InlineData(5.5, 14.1)]
+    public async Task Faixa_de_ph_que_nao_faz_sentido_e_recusada(double? minimo, double? maximo)
+    {
+        Assert.Equal(400, Ajudantes.Status(await SalvarLimites(null, new(minimo, maximo))));
+        Assert.Null(Solo(1).FaixaDePh);
+    }
+
+    [Fact]
+    public async Task A_regra_recebe_os_limites_do_solo_de_cada_irrigador()
+    {
+        await SalvarLimites(new(40, 20), null);
+        db.ChangeTracker.Clear();
+
+        var estados = await EstadoDosIrrigadores.CarregarAsync(db, db.Irrigadores.AsNoTracking().ToList(), Agora, ct);
+
+        Assert.Equal(40, estados["irrigador-01"].Limites!.Minima);
+        Assert.Null(estados["irrigador-02"].Limites);
+        Assert.Null(estados["irrigador-livre"].Limites);
+    }
+
     [Fact]
     public async Task Excluir_solo_libera_os_aparelhos_e_tira_dos_agendamentos()
     {

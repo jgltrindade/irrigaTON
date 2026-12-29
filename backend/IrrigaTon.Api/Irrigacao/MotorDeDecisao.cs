@@ -26,8 +26,10 @@ public record LeituraDoSensor(string SensorId, bool Online, double Umidade, Date
 /// <param name="Ligado">Se o irrigador está regando agora.</param>
 /// <param name="Sensores">Um item por sensor de umidade associado, com a última leitura válida dele (nulo se não houver).</param>
 /// <param name="UltimaRegaEm">Quando foi criado o último comando de ligar que deu certo ou está a caminho.</param>
+/// <param name="Limites">Os limites de umidade do solo dele. Nulo quando o solo usa os padrões.</param>
 public record EstadoDoIrrigador(
-    bool Online, bool Ligado, IReadOnlyList<LeituraDoSensor?> Sensores, DateTime? UltimaRegaEm);
+    bool Online, bool Ligado, IReadOnlyList<LeituraDoSensor?> Sensores, DateTime? UltimaRegaEm,
+    LimitesDeUmidade? Limites = null);
 
 /// <param name="UmidadeMedia">A média dos sensores usados, ou nula se nenhum serviu.</param>
 public record Veredito(
@@ -41,8 +43,10 @@ public static class MotorDeDecisao
 {
     /// <summary>A regra automática, avaliada de tempos em tempos para cada irrigador.</summary>
     public static Veredito Decidir(
-        EstadoDoIrrigador irrigador, PrevisaoDoTempo? previsao, RegrasDeIrrigacao regras, DateTime agora)
+        EstadoDoIrrigador irrigador, PrevisaoDoTempo? previsao, RegrasDeIrrigacao padrao, DateTime agora)
     {
+        var regras = padrao.Para(irrigador.Limites);
+
         // Primeiro, o que impede qualquer decisão
         if (!irrigador.Online)
             return Nao(MotivoDaDecisao.AparelhoOffline, "irrigador offline");
@@ -89,9 +93,11 @@ public static class MotorDeDecisao
     /// estiver úmido ou se houver chuva prevista; sem leitura dos sensores, rega, porque foi agendado.
     /// </summary>
     public static Veredito DecidirAgendado(
-        EstadoDoIrrigador irrigador, PrevisaoDoTempo? previsao, RegrasDeIrrigacao regras, DateTime agora,
+        EstadoDoIrrigador irrigador, PrevisaoDoTempo? previsao, RegrasDeIrrigacao padrao, DateTime agora,
         int duracaoSegundos, bool pularSeNaoPrecisar)
     {
+        var regras = padrao.Para(irrigador.Limites);
+
         if (!irrigador.Online)
             return Nao(MotivoDaDecisao.AparelhoOffline, "irrigador offline: a rega agendada não aconteceu");
 

@@ -11,6 +11,7 @@ import { descreverSensores, progressoDaRega, retornoDoComando } from '../compone
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarHoraCurta, formatarNumero, formatarQuando, haQuantoTempo } from '../dados/formatos';
+import { limitesDe } from '../dados/limites';
 import {
   descreverQuando, irrigadorLigado, leituraValida, phMedio, trechosDeRega, ultimoValor, umidadeMedia,
 } from '../dados/mesclagem';
@@ -44,6 +45,14 @@ export class PaginaSolo implements OnDestroy {
   protected readonly ph = computed(() => phMedio(this.sensores(), this.agora(), this.store.validadeMs()));
   protected readonly soPh = computed(() => this.umidade().total === 0 && this.ph().total > 0);
   protected readonly descreverSensores = descreverSensores;
+
+  protected readonly limites = computed(() => limitesDe(this.solo(), this.store.limitesPadrao()));
+  /** O que este solo definiu para si; nulo se segue os padrões da fazenda em tudo. */
+  protected readonly limitesProprios = computed(() => {
+    const solo = this.solo();
+    const quais = [solo?.limitesDeUmidade ? 'umidade' : '', solo?.faixaDePh ? 'pH' : ''].filter(Boolean);
+    return quais.length ? `Este solo tem limites próprios de ${quais.join(' e de ')}.` : null;
+  });
 
   /** Cada sensor para a lista embaixo do cubo, com o mesmo número que ele tem no desenho. */
   protected readonly leituras = computed(() => this.sensores().map((s): LeituraDoSensor => {

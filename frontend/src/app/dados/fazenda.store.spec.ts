@@ -99,7 +99,7 @@ describe('FazendaStore, eventos durante a carga', () => {
   });
 
   it('o solo aberto usa os sensores dele e o histórico do irrigador dele', async () => {
-    const solo = (id: number): Solo => ({ id, nome: `Linha ${id}`, setorId: null, criadoEm: '2026-12-18T10:00:00Z' });
+    const solo = (id: number): Solo => ({ id, nome: `Linha ${id}`, setorId: null, limitesDeUmidade: null, faixaDePh: null, criadoEm: '2026-12-18T10:00:00Z' });
     const pedidos: string[] = [];
     Object.assign(TestBed.inject(ApiService), {
       serie: (id: number, mede: string) => { pedidos.push(`${mede} ${id}`); return Promise.resolve([]); },

@@ -21,6 +21,13 @@ public class Solo
     public int Id { get; init; }
     public required string Nome { get; set; }
     public int? SetorId { get; set; }
+
+    /// <summary>Nulo quando o solo usa os limites padrão da fazenda (seção Irrigacao da configuração).</summary>
+    public LimitesDeUmidade? LimitesDeUmidade { get; set; }
+
+    /// <summary>Nula quando o solo usa a faixa padrão da fazenda (seção Ph da configuração).</summary>
+    public FaixaDePh? FaixaDePh { get; set; }
+
     public DateTime CriadoEm { get; init; }
 }
 

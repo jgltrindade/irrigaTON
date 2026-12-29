@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Contexto, calcularPendencias } from './pendencias';
+import { LIMITES_PADRAO } from './limites';
 import { Comando, Irrigador, Sensor, Solo } from './modelos';
 
 const agora = Date.parse('2026-12-18T12:00:00Z');
@@ -9,7 +10,7 @@ const iso = (segundosAtras: number) => new Date(agora - segundosAtras * 1000).to
 const numero = (letra: string) => letra.charCodeAt(0) - 96;
 
 function solos(...letras: string[]): Solo[] {
-  return letras.map((l) => ({ id: numero(l), nome: `Solo ${l}`, setorId: 1, criadoEm: iso(9999) }));
+  return letras.map((l) => ({ id: numero(l), nome: `Solo ${l}`, setorId: 1, limitesDeUmidade: null, faixaDePh: null, criadoEm: iso(9999) }));
 }
 
 /** O irrigador "a" fica no solo "a". */
@@ -40,7 +41,7 @@ function comando(irrigadorId: string, segundosAtras: number, estado: Comando['es
 
 function contexto(extra: Partial<Contexto>): Contexto {
   // Sem dizer quais solos existem, são os dos irrigadores
-  return { solos: solos(...(extra.irrigadores ?? []).map((i) => i.id)), irrigadores: [], sensores: [], comandos: [], agora, validadeMs: 120_000, minima: 30, critica: 15, faixaDePh: { minimo: 5.5, maximo: 6.5 }, ...extra };
+  return { solos: solos(...(extra.irrigadores ?? []).map((i) => i.id)), irrigadores: [], sensores: [], comandos: [], agora, validadeMs: 120_000, limitesPadrao: LIMITES_PADRAO, ...extra };
 }
 
 const chaves = (c: Contexto) => calcularPendencias(c).map((p) => p.chave);
@@ -101,6 +102,24 @@ describe('calcularPendencias', () => {
     }));
     expect(pendencias.map((p) => [p.chave, p.texto])).toEqual([['ph-1', 'Solo a com pH baixo'], ['ph-2', 'Solo b com pH alto']]);
     expect(pendencias[0].detalhe).toContain('pH 5,1, abaixo da faixa de 5,5 a 6,5');
+  });
+
+  it('cada solo é julgado pelos limites dele', () => {
+    const [a, b, c] = solos('a', 'b', 'c');
+    const pendencias = calcularPendencias(contexto({
+      solos: [
+        { ...a, limitesDeUmidade: { minima: 50, critica: 40, maxima: null }, faixaDePh: { minimo: 4.5, maximo: 5.2 } },
+        { ...b, limitesDeUmidade: { minima: 35, critica: 20, maxima: 60 } },
+        c,
+      ],
+      // 45% e pH 5 estão bons só para o solo a em pH; 65% passa da máxima do b, e o c não tem máxima
+      sensores: [
+        sensor('s1', 'a', 45), sensorDePh('p1', 'a', 5), sensor('s2', 'b', 65), sensorDePh('p2', 'b', 5), sensor('s3', 'c', 65),
+      ],
+    }));
+    expect(pendencias.map((p) => p.chave)).toEqual(['seco-1', 'ph-2', 'umido-2']);
+    expect(pendencias[2].texto).toBe('Solo b com umidade alta');
+    expect(pendencias[2].detalhe).toContain('65%, acima da máxima de 60%');
   });
 
   it('o sensor de pH parado não esconde a umidade parada, nem o contrário', () => {

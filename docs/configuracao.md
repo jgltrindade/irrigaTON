@@ -43,12 +43,13 @@ Não fica no arquivo, porque leva a senha. No Docker, o Compose monta a connecti
 
 ### `Irrigacao`
 
-Os limites da regra automática. O painel lê os mesmos valores por `GET /api/configuracao`.
+Os limites da regra automática. Os de umidade são o padrão: um solo pode definir os dele no Cadastro. O painel lê os mesmos valores por `GET /api/configuracao`.
 
 | Opção | Padrão | O que faz |
 | --- | --- | --- |
 | `UmidadeMinima` | `30` | Em %. Daqui para cima, o solo está bom e não rega |
 | `UmidadeCritica` | `15` | Em %. Daqui para baixo, rega sem olhar a previsão |
+| `UmidadeMaxima` | não tem | Em %. Daqui para cima, o painel avisa. A regra não usa |
 | `DuracaoDaRegaSegundos` | `10` | Quanto dura uma rega da regra. Também é a primeira duração pronta no painel |
 | `EsperaEntreRegasMinutos` | `2` | Depois de ligar, quanto esperar até avaliar de novo |
 | `LeituraValidaPorMinutos` | `2` | Uma leitura mais velha que isso fica fora da média |
@@ -58,7 +59,7 @@ Os limites da regra automática. O painel lê os mesmos valores por `GET /api/co
 
 ### `Ph`
 
-A faixa boa do pH do solo. Só muda os avisos do painel; a regra não usa.
+A faixa boa do pH, para os solos que não definiram a deles. Só muda os avisos do painel; a regra não usa.
 
 | Opção | Padrão | O que faz |
 | --- | --- | --- |
