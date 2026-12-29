@@ -46,7 +46,7 @@ services:
     volumes:
       # As chaves da sessão: recriar o container não faz ninguém entrar de novo
       - api-chaves:/chaves
-    networks: [backend, broker]
+    networks: [backend, mqtt]
 
   # Painel em Angular servido pelo nginx, que repassa /api para a API.
   painel:
@@ -60,8 +60,9 @@ services:
 networks:
   backend:
     name: irrigaton-backend
-  # A mesma rede da stack iot: quem subir primeiro cria.
-  broker:
+  # A mesma rede da stack iot: quem subir primeiro cria. O apelido também precisa ser o mesmo de lá,
+  # porque o Compose recusa uma rede que já existe com outro.
+  mqtt:
     name: irrigaton-mqtt
 
 volumes:
