@@ -140,7 +140,7 @@ A [demonstração](https://jgltrindade.github.io/irrigaTON/) é o mesmo painel, 
 - põe um interceptador no `HttpClient`: os pedidos para `/api/` não saem do navegador e são respondidos pela `FazendaSimulada` (`demo/fazenda-simulada.ts`), com os mesmos códigos e o mesmo formato de erro da API;
 - troca o `EventSource` pela `FonteSimulada`, que entrega os eventos ao vivo da fazenda simulada no formato do SSE.
 
-A `FazendaSimulada` segue as regras da API: a regra automática na mesma ordem e com os mesmos textos, o caminho de um comando até a confirmação, os agendamentos no fuso da fazenda e a física do `iot/simulador`. Ela começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já abrirem com histórico. Nada é guardado: recarregar a página começa uma fazenda nova. Fora desse build, nada da pasta `demo/` entra no painel.
+A `FazendaSimulada` segue as regras da API: a regra automática na mesma ordem e com os mesmos textos, o caminho de um comando até a confirmação, os agendamentos no fuso da fazenda e a física do `iot/simulador`. A fazenda do começo fica em `demo/fazenda-de-exemplo.ts`: um sítio com estufas, horta, roça na várzea e café na encosta, em que cada aviso do painel aparece em algum solo (irrigador offline, sensor parado, pH alto e baixo, umidade alta, limite do dia, comando sem resposta). Ela começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já abrirem com histórico. Nada é guardado: recarregar a página começa uma fazenda nova. Fora desse build, nada da pasta `demo/` entra no painel.
 
 Na demonstração não há tela de entrada nem botão de sair.
 
