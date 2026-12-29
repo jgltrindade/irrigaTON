@@ -2,8 +2,9 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarNumero } from '../dados/formatos';
+import { LIMITES_PADRAO } from '../dados/limites';
 import { MediaDosSensores, irrigadorLigado, phMedio, umidadeMedia } from '../dados/mesclagem';
-import { FaixaDePh, Irrigador, Sensor, Solo } from '../dados/modelos';
+import { Irrigador, Sensor, Solo } from '../dados/modelos';
 import { BolhasDaAgua } from './bolhas-da-agua';
 import { BotoesDeRega } from './botoes-de-rega';
 import { CuboDeTerra } from './cubo-de-terra';
@@ -277,9 +278,7 @@ export class CartaoDeSolo {
   readonly sensoresDoSolo = input.required<readonly Sensor[]>();
   readonly agora = input.required<number>();
   readonly validadeMs = input(120_000);
-  readonly minima = input(30);
-  readonly critica = input(15);
-  readonly faixaDePh = input<FaixaDePh>({ minimo: 5.5, maximo: 6.5 });
+  readonly limites = input(LIMITES_PADRAO);
   /** A pendência mais grave deste solo, se houver. */
   readonly pendencia = input<'critico' | 'atencao' | null>(null);
 
@@ -296,13 +295,13 @@ export class CartaoDeSolo {
       ...(umidade.total ? [{
         rotulo: 'Umidade',
         valor: umidade.valor === null ? '—' : `${formatarNumero(umidade.valor)}%`,
-        situacao: situacaoDaUmidade(umidade.valor, this.minima(), this.critica()),
+        situacao: situacaoDaUmidade(umidade.valor, this.limites().umidade),
         falta: falta(umidade),
       }] : []),
       ...(ph.total ? [{
         rotulo: 'pH do solo',
         valor: ph.valor === null ? '—' : formatarNumero(ph.valor),
-        situacao: situacaoDoPh(ph.valor, this.faixaDePh()),
+        situacao: situacaoDoPh(ph.valor, this.limites().ph),
         falta: falta(ph),
       }] : []),
     ];

@@ -25,8 +25,7 @@
         <h2 id="titulo-solo" class="sr-only">Situação do solo</h2>
         <app-medidor-de-solo
           [umidade]="umidade().valor"
-          [minima]="regras?.umidadeMinima ?? 30"
-          [critica]="regras?.umidadeCritica ?? 15"
+          [limites]="limites()"
           [bombaLigada]="ligado()"
           [cheio]="cheio()"
           [online]="irrigador?.online ?? true"
@@ -34,13 +33,13 @@
           [legenda]="descreverSensores(umidade()).toLowerCase()"
           [sensores]="leituras()"
           [ph]="ph().valor"
-          [faixaDePh]="store.faixaDePh()"
           [legendaDoPh]="descreverSensores(ph()).toLowerCase()"
         >
           @if (sensores().length === 0) {
             <p class="suave">Nenhum sensor associado.{{ irrigador ? ' Sem sensor de umidade, a regra não rega este solo.' : '' }}</p>
           }
-          <a class="associar" routerLink="/cadastro" [queryParams]="{ solo: solo.id }">Associar ou desassociar aparelhos</a>
+          @if (limitesProprios(); as proprios) { <p class="suave proprios">{{ proprios }}</p> }
+          <a class="associar" routerLink="/cadastro" [queryParams]="{ solo: solo.id }">Editar aparelhos e limites</a>
         </app-medidor-de-solo>
 
         @if (irrigador) {
@@ -105,7 +104,7 @@
                   @if (irrigador.regaAutomatica && umidade().total === 0) {
                     Sem sensor de umidade, a regra não tem como decidir: só os agendamentos e você regam este solo.
                   } @else if (irrigador.regaAutomatica) {
-                    Abaixo de {{ regras?.umidadeMinima ?? 30 }}%, a regra rega por {{ regras?.duracaoDaRegaSegundos ?? 10 }} s,
+                    Abaixo de {{ numero(limites().umidade.minima) }}%, a regra rega por {{ regras?.duracaoDaRegaSegundos ?? 10 }} s,
                     a não ser que venha chuva.
                   } @else {
                     Só os agendamentos e você regam este solo.
@@ -127,8 +126,7 @@
             [comRega]="irrigador !== null"
             [rega]="rega()"
             [agora]="agora()"
-            [minima]="regras?.umidadeMinima ?? 30"
-            [critica]="regras?.umidadeCritica ?? 15"
+            [limites]="limites()"
           />
         }
         @if (ph().total) {
@@ -139,7 +137,7 @@
             [comRega]="irrigador !== null"
             [rega]="rega()"
             [agora]="agora()"
-            [faixaDePh]="store.faixaDePh()"
+            [limites]="limites()"
           />
         }
       </section>

@@ -140,6 +140,8 @@ public static class EndpointsDeCadastro
             return Invalido("nome", "Dê um nome de 1 a 80 caracteres.");
         if (pedido.SetorId is { } setorId && !await db.Setores.AnyAsync(s => s.Id == setorId, ct))
             return Invalido("setorId", "Esse setor não existe.");
+        if (pedido.LimitesDeUmidade?.Erro() is { } erroDeUmidade) return Invalido("limitesDeUmidade", erroDeUmidade);
+        if (pedido.FaixaDePh?.Erro() is { } erroDePh) return Invalido("faixaDePh", erroDePh);
 
         // Poucos aparelhos: filtra na memória, sem depender de como o provedor traduz listas
         var irrigadores = await db.Irrigadores.Where(i => i.RemovidoEm == null).ToListAsync(ct);
@@ -153,6 +155,8 @@ public static class EndpointsDeCadastro
 
         solo.Nome = pedido.Nome.Trim();
         solo.SetorId = pedido.SetorId;
+        solo.LimitesDeUmidade = pedido.LimitesDeUmidade?.Limites();
+        solo.FaixaDePh = pedido.FaixaDePh?.Faixa();
         if (criado) db.Solos.Add(solo);
 
         foreach (var irrigador in irrigadores)

@@ -1,7 +1,8 @@
 namespace IrrigaTon.Api.Irrigacao;
 
 /// <summary>
-/// A faixa em que o pH do solo está bom. O padrão serve à maioria das culturas.
+/// A faixa em que o pH do solo está bom. O padrão, que serve à maioria das culturas, vale para os solos
+/// que não definiram a própria.
 /// Só orienta o painel: o pH não se corrige regando, então não entra na regra de irrigação.
 /// </summary>
 public class FaixaDePh

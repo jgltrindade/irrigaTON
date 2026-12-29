@@ -125,8 +125,8 @@
           Pular se chover ou se o solo já estiver úmido
         </label>
         <span class="ajuda">
-          Na hora marcada, fica sem regar o solo com {{ store.regras()?.umidadeMinima ?? 30 }}% de umidade ou mais,
-          ou acima de {{ store.regras()?.umidadeCritica ?? 15 }}% com chuva prevista. A decisão explica o porquê. Desmarcado, rega sempre.
+          Na hora marcada, fica sem regar o solo que estiver na umidade mínima dele ou acima,
+          ou acima da crítica com chuva prevista. No padrão: {{ store.limitesPadrao().umidade.minima }}% e {{ store.limitesPadrao().umidade.critica }}%. A decisão explica o porquê. Desmarcado, rega sempre.
         </span>
       </div>
 

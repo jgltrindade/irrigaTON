@@ -21,8 +21,13 @@ function ligar(duracaoSegundos: number | null, acao: Comando['acao'] = 'Ligar'):
 
 describe('situação das medidas', () => {
   it('umidade: os limites da regra ainda contam para o lado bom', () => {
-    const curto = (v: number | null) => situacaoDaUmidade(v, 30, 15).curto;
+    const curto = (v: number | null) => situacaoDaUmidade(v, { minima: 30, critica: 15, maxima: null }).curto;
     expect([40, 30, 29.9, 15, 14.9, null].map(curto)).toEqual(['Adequada', 'Adequada', 'Baixa', 'Baixa', 'Crítica', 'Sem leitura']);
+  });
+
+  it('umidade: só há "alta" em solo com máxima, e a própria máxima ainda é boa', () => {
+    const curto = (v: number, maxima: number | null) => situacaoDaUmidade(v, { minima: 30, critica: 15, maxima }).curto;
+    expect([curto(100, null), curto(60, 60), curto(60.1, 60)]).toEqual(['Adequada', 'Adequada', 'Alta']);
   });
 
   it('pH: as pontas da faixa ainda são boas', () => {

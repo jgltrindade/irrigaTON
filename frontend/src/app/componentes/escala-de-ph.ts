@@ -2,10 +2,13 @@ import { Component, computed, input } from '@angular/core';
 import { formatarNumero } from '../dados/formatos';
 import { FaixaDePh } from '../dados/modelos';
 
-/** O pedaço da escala onde um solo de verdade fica; de 0 a 14, a faixa boa viraria um risco. */
+/** O pedaço da escala onde quase todo solo fica; de 0 a 14, a faixa boa viraria um risco. */
 const DE = 4;
 const ATE = 9;
-const posicao = (ph: number) => (Math.max(DE, Math.min(ATE, ph)) - DE) / (ATE - DE) * 100;
+/** As cores do papel indicador, cada uma no seu pH. */
+const CORES: [number, string][] = [
+  [4, '#ec8a3c'], [5.1, '#efc044'], [6, '#b9cc4c'], [7, '#5cb466'], [8, '#3a9d9b'], [9, '#3f72c6'],
+];
 
 /**
  * A escala de pH do solo, nas cores do papel indicador: laranja no ácido, verde no neutro, azul no alcalino.
@@ -15,10 +18,10 @@ const posicao = (ph: number) => (Math.max(DE, Math.min(ATE, ph)) - DE) / (ATE - 
   selector: 'app-escala-de-ph',
   template: `
     <div class="escala" aria-hidden="true">
-      <div class="papel"></div>
+      <div class="papel" [style.background]="papel()"></div>
       @if (valor() !== null) { <i class="marcador" [style.left.%]="onde(valor()!)"></i> }
       <div class="faixa" [style.left.%]="faixaNaEscala().inicio" [style.width.%]="faixaNaEscala().largura"></div>
-      @for (n of numeros; track n) { <span [style.left.%]="onde(n)">{{ n }}</span> }
+      @for (n of numeros(); track n) { <span [style.left.%]="onde(n)">{{ n }}</span> }
     </div>
     <p>Faixa boa: de {{ numero(faixa().minimo) }} a {{ numero(faixa().maximo) }}</p>
   `,
@@ -37,7 +40,6 @@ const posicao = (ph: number) => (Math.max(DE, Math.min(ATE, ph)) - DE) / (ATE - 
       inset: 0.3rem -0.6rem auto;
       height: 0.65rem;
       border-radius: 999px;
-      background: linear-gradient(90deg, #ec8a3c 0.6rem, #efc044 22%, #b9cc4c 40%, #5cb466 60%, #3a9d9b 80%, #3f72c6 calc(100% - 0.6rem));
     }
 
     .marcador {
@@ -87,11 +89,27 @@ export class EscalaDePh {
   readonly faixa = input.required<FaixaDePh>();
 
   protected readonly numero = formatarNumero;
-  protected readonly onde = posicao;
-  protected readonly numeros = Array.from({ length: ATE - DE + 1 }, (_, i) => DE + i);
+  /** Abre até onde for preciso para a faixa do solo caber inteira. */
+  private readonly pontas = computed(() => ({
+    de: Math.min(DE, Math.floor(this.faixa().minimo)),
+    ate: Math.max(ATE, Math.ceil(this.faixa().maximo)),
+  }));
+  protected readonly numeros = computed(() => {
+    const { de, ate } = this.pontas();
+    return Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+  });
+
+  protected onde(ph: number) {
+    const { de, ate } = this.pontas();
+    return (Math.max(de, Math.min(ate, ph)) - de) / (ate - de) * 100;
+  }
+
+  // O papel passa 0,6 rem de cada lado da escala
+  protected readonly papel = computed(() => `linear-gradient(90deg, ${
+    CORES.map(([ph, cor]) => `${cor} calc(0.6rem + (100% - 1.2rem) * ${this.onde(ph) / 100})`).join(', ')})`);
 
   protected readonly faixaNaEscala = computed(() => {
-    const inicio = posicao(this.faixa().minimo);
-    return { inicio, largura: posicao(this.faixa().maximo) - inicio };
+    const inicio = this.onde(this.faixa().minimo);
+    return { inicio, largura: this.onde(this.faixa().maximo) - inicio };
   });
 }

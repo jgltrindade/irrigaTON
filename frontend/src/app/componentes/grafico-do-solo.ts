@@ -1,12 +1,15 @@
 import { Component, ElementRef, afterNextRender, computed, input, signal, viewChild } from '@angular/core';
 import { formatarHora, formatarHoraCurta, formatarMedida, formatarNumero } from '../dados/formatos';
+import { LIMITES_PADRAO } from '../dados/limites';
 import { JANELA_MS } from '../dados/mesclagem';
-import { FaixaDePh, Grandeza, PontoDaSerie } from '../dados/modelos';
+import { Grandeza, PontoDaSerie } from '../dados/modelos';
 
 const MARGEM = { topo: 12, direita: 92, base: 28, esquerda: 40 };
 const ALTURAS: Record<Grandeza, number> = { Umidade: 280, Ph: 220 };
 /** Sem leitura por mais que isto, a linha é interrompida: os sensores ficaram fora do ar. */
 const BURACO_MS = 30_000;
+/** A distância entre dois rótulos da mesma coluna para um não encostar no outro. */
+const ENTRE_ROTULOS = 15;
 
 /**
  * A umidade média ou o pH dos últimos 30 minutos, com os trechos de rega. A umidade vai de 0 a 100%, com os
@@ -26,8 +29,8 @@ const BURACO_MS = 30_000;
         }
 
         @if (mede() === 'Ph') {
-          <rect class="faixa-boa" [attr.x]="M.esquerda" [attr.y]="y(faixaDePh().maximo)"
-                [attr.width]="largura() - M.direita - M.esquerda" [attr.height]="y(faixaDePh().minimo) - y(faixaDePh().maximo)" />
+          <rect class="faixa-boa" [attr.x]="M.esquerda" [attr.y]="y(limites().ph.maximo)"
+                [attr.width]="largura() - M.direita - M.esquerda" [attr.height]="y(limites().ph.minimo) - y(limites().ph.maximo)" />
         }
 
         <!-- trechos com o irrigador regando -->
@@ -37,9 +40,9 @@ const BURACO_MS = 30_000;
         }
 
         <!-- limites da regra ou da faixa boa, com o nome na ponta -->
-        @for (l of limites(); track l.texto) {
+        @for (l of linhas(); track l.texto) {
           <line class="limite" [attr.x1]="M.esquerda" [attr.x2]="largura() - M.direita" [attr.y1]="y(l.valor)" [attr.y2]="y(l.valor)" />
-          <text class="rotulo-limite" [attr.x]="largura() - M.direita + 8" [attr.y]="y(l.valor) + 4">{{ l.texto }}</text>
+          <text class="rotulo-limite" [attr.x]="largura() - M.direita + 8" [attr.y]="l.rotuloY + 4">{{ l.texto }}</text>
         }
 
         <!-- eixo X -->
@@ -111,9 +114,7 @@ export class GraficoDoSolo {
   readonly comRega = input(true);
   readonly rega = input<{ inicio: number; fim: number }[]>([]);
   readonly agora = input.required<number>();
-  readonly minima = input(30);
-  readonly critica = input(15);
-  readonly faixaDePh = input<FaixaDePh>({ minimo: 5.5, maximo: 6.5 });
+  readonly limites = input(LIMITES_PADRAO);
 
   private readonly area = viewChild.required<ElementRef<HTMLElement>>('area');
   protected readonly largura = signal(640);
@@ -133,7 +134,7 @@ export class GraficoDoSolo {
   private readonly eixo = computed(() => {
     if (this.mede() === 'Umidade') return { de: 0, ate: 100, passo: 25 };
     const valores = this.pontos().map((p) => p.valor);
-    const { minimo, maximo } = this.faixaDePh();
+    const { minimo, maximo } = this.limites().ph;
     const de = Math.max(0, Math.floor(Math.min(minimo, ...valores) - 0.25));
     const ate = Math.min(14, Math.ceil(Math.max(maximo, ...valores) + 0.25));
     return { de, ate, passo: ate - de <= 3 ? 0.5 : ate - de <= 6 ? 1 : 2 };
@@ -163,15 +164,24 @@ export class GraficoDoSolo {
     return this.trechos().some((r) => t >= r.inicio && t <= r.fim);
   }
 
-  protected readonly limites = computed(() => this.mede() === 'Ph'
-    ? [
-        { valor: this.faixaDePh().maximo, texto: `máximo ${formatarNumero(this.faixaDePh().maximo)}` },
-        { valor: this.faixaDePh().minimo, texto: `mínimo ${formatarNumero(this.faixaDePh().minimo)}` },
-      ]
-    : [
-        { valor: this.minima(), texto: `mínima ${this.minima()}%` },
-        { valor: this.critica(), texto: `crítica ${this.critica()}%` },
-      ]);
+  /** As linhas dos limites, de cima para baixo. Com limites próximos, os rótulos se afastam. */
+  protected readonly linhas = computed(() => {
+    const { umidade, ph } = this.limites();
+    const linhas = this.mede() === 'Ph'
+      ? [
+          { valor: ph.maximo, texto: `máximo ${formatarNumero(ph.maximo)}` },
+          { valor: ph.minimo, texto: `mínimo ${formatarNumero(ph.minimo)}` },
+        ]
+      : [
+          ...(umidade.maxima === null ? [] : [{ valor: umidade.maxima, texto: `máxima ${formatarNumero(umidade.maxima)}%` }]),
+          { valor: umidade.minima, texto: `mínima ${formatarNumero(umidade.minima)}%` },
+          { valor: umidade.critica, texto: `crítica ${formatarNumero(umidade.critica)}%` },
+        ];
+    // Sobe quem está perto demais do de baixo; o último fica na própria linha
+    const alturas = linhas.map((l) => this.y(l.valor));
+    for (let i = alturas.length - 2; i >= 0; i--) alturas[i] = Math.min(alturas[i], alturas[i + 1] - ENTRE_ROTULOS);
+    return linhas.map((l, i) => ({ ...l, rotuloY: alturas[i] }));
+  });
 
   /** Uma marca a cada 5 minutos, em horários redondos. */
   protected readonly marcasDeTempo = computed(() => {
@@ -198,12 +208,11 @@ export class GraficoDoSolo {
     const ultimo = this.pontos().at(-1);
     if (!ultimo || this.indice() !== null) return null;
     const y = this.y(ultimo.valor);
-    // O rótulo do valor fica na mesma coluna dos rótulos dos limites: se cair em cima de um, desvia
-    let rotuloY = y;
-    for (const l of this.limites()) {
-      const yl = this.y(l.valor);
-      if (Math.abs(rotuloY - yl) < 15) rotuloY = rotuloY <= yl ? yl - 15 : yl + 15;
-    }
+    // O rótulo do valor fica na mesma coluna dos rótulos dos limites: vai para o lugar livre mais perto dele
+    const ocupados = this.linhas().map((l) => l.rotuloY);
+    const rotuloY = [y, ...ocupados.flatMap((o) => [o - ENTRE_ROTULOS, o + ENTRE_ROTULOS])]
+      .filter((c) => ocupados.every((o) => Math.abs(c - o) >= ENTRE_ROTULOS - 0.01))
+      .sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0] ?? y;
     return { x: this.x(Date.parse(ultimo.em)), y, rotuloY, valor: ultimo.valor };
   });
 

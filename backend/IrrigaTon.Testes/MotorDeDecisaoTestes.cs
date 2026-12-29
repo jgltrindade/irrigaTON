@@ -23,6 +23,45 @@ public class MotorDeDecisaoTestes
     private static Veredito Agendado(EstadoDoIrrigador irrigador, PrevisaoDoTempo? previsao, bool pular = true) =>
         MotorDeDecisao.DecidirAgendado(irrigador, previsao, Regras, Agora, duracaoSegundos: 45, pular);
 
+    // ---- Limites do próprio solo
+
+    private static EstadoDoIrrigador ComLimites(double umidade, double minima, double critica) =>
+        Irrigador(Sensor(umidade)) with { Limites = new LimitesDeUmidade { Minima = minima, Critica = critica } };
+
+    [Fact]
+    public void Solo_com_limites_proprios_rega_pelos_dele()
+    {
+        // 35% é adequado no padrão (30%), mas este solo pede 40%
+        Assert.False(Decidir(Irrigador(Sensor(35)), SemChuva).Regar);
+
+        var v = Decidir(ComLimites(35, minima: 40, critica: 20), SemChuva);
+        Assert.True(v.Regar);
+        Assert.Equal(MotivoDaDecisao.SoloSeco, v.Motivo);
+    }
+
+    [Fact]
+    public void Limites_proprios_mais_baixos_seguram_a_rega_e_aparecem_na_explicacao()
+    {
+        var v = Decidir(ComLimites(25, minima: 20.5, critica: 10), SemChuva);
+
+        Assert.False(v.Regar);
+        Assert.Equal("umidade de 25% não está abaixo de 20,5%", v.Descricao);
+    }
+
+    [Fact]
+    public void Critica_do_solo_rega_mesmo_com_chuva()
+    {
+        Assert.Equal(MotivoDaDecisao.ChuvaPrevista, Decidir(Irrigador(Sensor(20)), ComChuva).Motivo);
+        Assert.Equal(MotivoDaDecisao.UmidadeCritica, Decidir(ComLimites(20, minima: 40, critica: 25), ComChuva).Motivo);
+    }
+
+    [Fact]
+    public void Agendamento_que_pula_usa_os_limites_do_solo()
+    {
+        Assert.False(Agendado(Irrigador(Sensor(35)), SemChuva).Regar);
+        Assert.True(Agendado(ComLimites(35, minima: 40, critica: 20), SemChuva).Regar);
+    }
+
     // ---- Regra automática, um sensor
 
     [Fact]

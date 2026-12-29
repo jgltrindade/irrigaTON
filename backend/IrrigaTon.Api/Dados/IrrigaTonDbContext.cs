@@ -38,6 +38,19 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             e.Property(s => s.Nome).HasMaxLength(80);
             // Excluir um setor deixa os solos dele sem setor
             e.HasOne<Setor>().WithMany().HasForeignKey(s => s.SetorId).OnDelete(DeleteBehavior.SetNull);
+
+            // Na própria tabela. Tudo nulo quer dizer que o solo usa os padrões
+            e.OwnsOne(s => s.LimitesDeUmidade, l =>
+            {
+                l.Property(x => x.Minima).HasColumnName("UmidadeMinima");
+                l.Property(x => x.Critica).HasColumnName("UmidadeCritica");
+                l.Property(x => x.Maxima).HasColumnName("UmidadeMaxima");
+            });
+            e.OwnsOne(s => s.FaixaDePh, f =>
+            {
+                f.Property(x => x.Minimo).HasColumnName("PhMinimo");
+                f.Property(x => x.Maximo).HasColumnName("PhMaximo");
+            });
         });
 
         // Sensores e irrigadores na mesma tabela, separados pela coluna Tipo

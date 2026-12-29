@@ -1,5 +1,3 @@
-@let regras = store.regras();
-
 @if (store.solos().length === 0) {
   @if (store.carregado()) {
     <main class="vazio">
@@ -101,9 +99,7 @@
                       [sensoresDoSolo]="store.sensoresPorSolo().get(s.id) ?? []"
                       [agora]="agora()"
                       [validadeMs]="store.validadeMs()"
-                      [minima]="regras?.umidadeMinima ?? 30"
-                      [critica]="regras?.umidadeCritica ?? 15"
-                      [faixaDePh]="store.faixaDePh()"
+                      [limites]="store.limitesPorSolo().get(s.id)!"
                       [pendencia]="pendenciaPorSolo().get(s.id) ?? null" />
                   </li>
                 }

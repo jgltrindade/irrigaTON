@@ -29,7 +29,7 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
 ```json
 {
   "setores": [{ "id": 1, "nome": "Talhão Norte", "criadoEm": "2026-12-19T12:27:38Z" }],
-  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "criadoEm": "2026-12-19T12:27:38Z" }],
+  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "limitesDeUmidade": null, "faixaDePh": null, "criadoEm": "2026-12-19T12:27:38Z" }],
   "irrigadores": [{
     "id": "irrigador-01", "tipo": "Irrigador", "nome": "Irrigador 1", "soloId": 1, "online": true,
     "ligado": false, "desligaEm": null, "estadoInformadoEm": "2026-12-19T16:33:13Z",
@@ -63,6 +63,20 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
 | `DELETE /api/solos/{id}` | | `204`. Os aparelhos ficam sem solo, com o histórico, e o solo sai dos agendamentos |
 
 O pedido diz quem fica no solo: um aparelho que estava em outro muda para este, e um que estava neste e não veio no pedido fica sem solo. Um solo aceita no máximo um irrigador e quantos sensores tiver, de umidade, de pH ou dos dois. Pode não ter nenhum aparelho.
+
+O corpo também aceita os limites próprios do solo:
+
+```json
+{
+  "nome": "Viveiro", "setorId": 1, "irrigadorId": null, "sensorIds": ["sensor-09", "ph-06"],
+  "limitesDeUmidade": { "minima": 35, "critica": 20, "maxima": 60 },
+  "faixaDePh": { "minimo": 6, "maximo": 7 }
+}
+```
+
+- Sem `limitesDeUmidade` ou sem `faixaDePh` (ou com `null`), o solo usa o padrão da fazenda. Como o `PUT` substitui o solo inteiro, omitir também apaga os limites que ele tinha.
+- `maxima` é opcional. Os outros números são obrigatórios quando o objeto vem no pedido.
+- Responde `400` se a ordem não for crítica, mínima e máxima, se a umidade sair de 0 a 100 ou se o pH sair de 0 a 14.
 
 ### Irrigadores
 
@@ -218,12 +232,12 @@ A resposta traz também `ultimaExecucaoEm` e `proximaExecucaoEm` (em UTC). `prox
 { "consultadaEm": "2026-12-19T16:12:33Z", "horas": 6, "chuvaMm": 5, "probabilidadeMaxima": 96 }
 ```
 
-`GET /api/configuracao` devolve os limites que o painel mostra:
+`GET /api/configuracao` devolve os limites padrão, que valem para os solos sem limites próprios, e o que mais o painel mostra:
 
 ```json
 {
   "irrigacao": {
-    "umidadeMinima": 30, "umidadeCritica": 15, "duracaoDaRegaSegundos": 10,
+    "umidadeMinima": 30, "umidadeCritica": 15, "umidadeMaxima": null, "duracaoDaRegaSegundos": 10,
     "esperaEntreRegasMinutos": 2, "leituraValidaPorMinutos": 2,
     "chuvaMinimaMm": 2, "probabilidadeMinima": 60, "intervaloDeAvaliacaoSegundos": 30
   },

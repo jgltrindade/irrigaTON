@@ -15,6 +15,11 @@ public static class EstadoDosIrrigadores
                 .ToListAsync(ct))
             .ToLookup(s => s.SoloId!.Value);
 
+        // Só os solos que não seguem os padrões
+        var limites = (await db.Solos.AsNoTracking().ToListAsync(ct))
+            .Where(s => s.LimitesDeUmidade is not null)
+            .ToDictionary(s => s.Id, s => s.LimitesDeUmidade);
+
         // Conta como rega o comando de ligar que deu certo ou ainda está a caminho.
         // Se o aparelho recusou ou não respondeu, a regra pode tentar de novo na próxima rodada.
         var ultimasRegas = await db.Comandos.AsNoTracking()
@@ -34,7 +39,8 @@ public static class EstadoDosIrrigadores
                     ? new LeituraDoSensor(s.Id, s.Online, umidade, em)
                     : null)
                 .ToList(),
-            ultimasRegas.TryGetValue(i.Id, out var rega) ? rega : null));
+            ultimasRegas.TryGetValue(i.Id, out var rega) ? rega : null,
+            i.SoloId is { } id ? limites.GetValueOrDefault(id) : null));
     }
 
     /// <summary>A decisão gravada a partir de um veredito, com a previsão usada.</summary>

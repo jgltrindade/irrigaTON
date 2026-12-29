@@ -96,14 +96,14 @@ cd backend
 dotnet test
 ```
 
-São 122 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso (`TimeProvider`) e, onde precisam de banco, o provedor em memória do EF Core.
+São 141 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso (`TimeProvider`) e, onde precisam de banco, o provedor em memória do EF Core.
 
 | Arquivo | Cobre |
 | --- | --- |
-| `MotorDeDecisaoTestes` | Cada linha da regra, com a média de vários sensores e com os agendamentos |
+| `MotorDeDecisaoTestes` | Cada linha da regra, com os limites padrão e os do solo, com a média de vários sensores e com os agendamentos |
 | `CalendarioTestes` | Dias da semana, janelas, intervalos e horário de verão |
 | `ExecutorDeAgendamentosTestes` | Alvos por setor e por solo, solo sem irrigador, atrasos e dois agendamentos na mesma hora |
-| `CadastroTestes` | Solos e associações, troca de aparelhos entre solos, conflitos, remoção e volta de um aparelho |
+| `CadastroTestes` | Solos, limites próprios e associações, troca de aparelhos entre solos, conflitos, remoção e volta de um aparelho |
 | `RecebedorDeMensagensTestes` | Leituras válidas, duplicadas, absurdas e atrasadas; status, estado e confirmações |
 | `ComandoTestes` | Os estados de um comando, reenvio, validade e resposta atrasada |
 | `PrevisaoTestes` | A leitura da resposta do Open-Meteo e o cache |

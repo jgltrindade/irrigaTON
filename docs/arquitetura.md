@@ -130,7 +130,7 @@ erDiagram
 | Tabela | Conteúdo | Índices e regras |
 | --- | --- | --- |
 | `setores` | Id e nome | Nome único. Excluir um setor deixa os solos sem setor |
-| `solos` | Id, nome e setor | Excluir um solo deixa os aparelhos dele sem solo |
+| `solos` | Id, nome, setor e limites próprios de umidade e de pH | Limites nulos: o solo usa o padrão da configuração. Excluir um solo deixa os aparelhos dele sem solo |
 | `aparelhos` | Sensores e irrigadores na mesma tabela, separados pela coluna `Tipo`. Nos sensores, `Mede` diz se é de umidade ou de pH. O solo fica em `SoloId` (sensores) e em `IrrigadorSoloId` (irrigadores) | `IrrigadorSoloId` é único: um irrigador por solo. O `Id` é o do tópico MQTT. Remover só preenche `RemovidoEm`, para guardar o histórico |
 | `leituras` | Umidade ou pH, e temperatura, com o horário em que o sensor mediu e o horário em que chegou | `MessageId` único; índice por sensor e horário. Leituras absurdas ficam com o motivo em `MotivoInvalida` |
 | `decisoes` | Cada decisão, com a umidade, os sensores usados e a previsão que valiam na hora | Índice por irrigador e horário |

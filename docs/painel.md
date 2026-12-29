@@ -33,7 +33,8 @@ frontend/src/
 | `api.service.ts` | Uma função por rota da API, e `mensagemDeErro`, que transforma um *Problem Details* numa frase para a tela |
 | `modelos.ts` | Os tipos que a API devolve |
 | `mesclagem.ts` | Funções puras para juntar um evento ao estado: substituir um item, mesclar um comando, andar as séries de umidade e de pH, calcular as médias de umidade e de pH |
-| `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, pH fora da faixa, comando recusado ou sem resposta, aparelhos sem solo |
+| `limites.ts` | Os limites que valem em cada solo, os próprios ou os padrões, e a conferência deles no formulário, igual à da API |
+| `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, umidade acima da máxima, pH fora da faixa, comando recusado ou sem resposta, aparelhos sem solo |
 | `relogio.ts` | Um *signal* com a hora, atualizado a cada segundo. Faz os "há 5 s" contarem e a água subir no bloco |
 | `formatos.ts` | Números, durações e horários no fuso da fazenda |
 | `tema.ts` | Claro ou escuro |
@@ -47,8 +48,8 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega |
 | `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do solo |
 | `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
-| `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas de 30% e 15%. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
-| `escala-de-ph` | O pH na escala de 4 a 9, com a faixa boa marcada, na tela do solo |
+| `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas dos limites do solo. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
+| `escala-de-ph` | O pH na escala de 4 a 9 (ou mais, se a faixa do solo pedir), com a faixa boa marcada, na tela do solo |
 | `grafico-do-solo` | A umidade média ou o pH dos últimos 30 min, com os trechos de rega e os limites, e a tabela equivalente |
 | `tabela-de-comandos`, `lista-de-decisoes` | O histórico na tela do solo |
 | `situacao` | Em palavras, a umidade, o pH, o estado do irrigador e o andamento de um pedido de rega |

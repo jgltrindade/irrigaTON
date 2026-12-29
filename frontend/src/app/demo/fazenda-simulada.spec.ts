@@ -105,6 +105,25 @@ describe('FazendaSimulada', () => {
     expect(get<Agendamento[]>('agendamentos').some((a) => a.soloIds.includes(2))).toBe(false);
   });
 
+  it('a regra usa os limites do solo, e sem eles volta aos padrões', () => {
+    const salvar = (limitesDeUmidade: unknown, faixaDePh: unknown = null) => fazenda.responder('PUT', 'solos/3', {}, {
+      nome: 'Linha 3', setorId: 2, irrigadorId: 'irrigador-03', sensorIds: ['sensor-05', 'sensor-06'], limitesDeUmidade, faixaDePh,
+    });
+    const ultima = () => get<Decisao[]>('irrigadores/irrigador-03/decisoes')[0];
+    expect(ultima().motivo).toBe('UmidadeAdequada');
+
+    // Uma mínima bem acima do que o solo tem: a próxima avaliação rega
+    expect(salvar({ minima: 95, critica: 90, maxima: 99 }).status).toBe(200);
+    vi.advanceTimersByTime(31_000);
+    expect(ultima()).toMatchObject({ regar: true, motivo: 'UmidadeCritica' });
+
+    const recusado = salvar({ minima: 20, critica: 30 });
+    expect(recusado.corpo).toEqual({ status: 400, errors: { limitesDeUmidade: ['A umidade crítica precisa ficar abaixo da mínima.'] } });
+    expect(salvar(null, { minimo: 7, maximo: 6 }).status).toBe(400);
+
+    expect((salvar(null).corpo as Solo).limitesDeUmidade).toBeNull();
+  });
+
   it('um solo que já tem irrigador não recebe outro pelo cadastro do aparelho', () => {
     const r = fazenda.responder('PUT', 'irrigadores/irrigador-01', {}, { nome: '', soloId: 2, regaAutomatica: true });
     expect(r.status).toBe(409);

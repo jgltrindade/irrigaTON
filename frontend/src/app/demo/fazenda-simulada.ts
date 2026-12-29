@@ -1,7 +1,8 @@
 import {
-  Acao, Agendamento, Comando, Configuracao, Decisao, Fazenda, Grandeza, Irrigador, Leitura, MotivoDaDecisao,
-  PedidoDeAgendamento, Previsao, Sensor, Setor, Solo,
+  Acao, Agendamento, Comando, Configuracao, Decisao, FaixaDePh, Fazenda, Grandeza, Irrigador, Leitura, LimitesDeUmidade,
+  MotivoDaDecisao, PedidoDeAgendamento, Previsao, Sensor, Setor, Solo,
 } from '../dados/modelos';
+import { erroNaUmidade, erroNoPh, limitesDe, limitesPadrao } from '../dados/limites';
 
 /**
  * Uma fazenda inteira dentro do navegador, para a demonstração no GitHub Pages: faz o papel
@@ -31,6 +32,7 @@ const configuracao: Configuracao = {
   irrigacao: {
     umidadeMinima: 30,
     umidadeCritica: 15,
+    umidadeMaxima: null,
     duracaoDaRegaSegundos: 10,
     esperaEntreRegasMinutos: 2,
     leituraValidaPorMinutos: 2,
@@ -169,15 +171,17 @@ export class FazendaSimulada {
     ];
     linhas.forEach(([setorId, umidade, secagem, ph, regaAutomatica], i) => {
       const n = i + 1;
-      this.solos.push({ id: n, nome: `Linha ${n}`, setorId, criadoEm });
+      this.solos.push({ id: n, nome: `Linha ${n}`, setorId, limitesDeUmidade: null, faixaDePh: null, criadoEm });
       this.areas.set(n, novaArea(umidade, secagem, ph));
       this.irrigadores.push({
         id: `irrigador-0${n}`, tipo: 'Irrigador', nome: `Irrigador ${n}`, soloId: n, online: true, criadoEm, removidoEm: null,
         ligado: false, desligaEm: null, estadoInformadoEm: iso(t), regaAutomatica,
       });
     });
-    // O viveiro não tem irrigador: alguém rega à mão, e os sensores só acompanham
-    this.solos.push({ id: 6, nome: 'Viveiro', setorId: 1, criadoEm });
+    // O viveiro não tem irrigador: alguém rega à mão, e os sensores só acompanham. As mudas pedem mais água que o padrão
+    this.solos.push({
+      id: 6, nome: 'Viveiro', setorId: 1, limitesDeUmidade: { minima: 35, critica: 20, maxima: 60 }, faixaDePh: null, criadoEm,
+    });
     this.areas.set(6, novaArea(47, 0.04, 6.1));
 
     // Os sensores 1 a 8 vão de dois em dois nas Linhas 1 a 4, o 9 fica no viveiro e o 10 ainda não está em nenhum solo
@@ -329,6 +333,11 @@ export class FazendaSimulada {
     return i.soloId === null ? [] : this.sensoresQueMedem('Umidade', i.soloId);
   }
 
+  /** Os limites de umidade do solo dele, ou os padrões. */
+  private limitesDoIrrigador(i: Irrigador) {
+    return limitesDe(this.solos.find((s) => s.id === i.soloId) ?? null, limitesPadrao(configuracao)).umidade;
+  }
+
   private media(i: Irrigador, t: number) {
     const validas = this.sensoresDeUmidade(i)
       .map((s) => s.cadastro)
@@ -368,8 +377,9 @@ export class FazendaSimulada {
     if (ultimaRega && t - Date.parse(ultimaRega.criadoEm) < regras.esperaEntreRegasMinutos * MINUTO) {
       return nao('AguardandoIntervalo', `última rega há menos de ${regras.esperaEntreRegasMinutos} min`, u);
     }
-    if (u.valor >= regras.umidadeMinima) return nao('UmidadeAdequada', `${u.texto} não está abaixo de ${regras.umidadeMinima}%`, u);
-    if (u.valor < regras.umidadeCritica) return sim('UmidadeCritica', `${u.texto} é crítica: rega sem olhar a previsão`, regras.duracaoDaRegaSegundos, u);
+    const { minima, critica } = this.limitesDoIrrigador(i);
+    if (u.valor >= minima) return nao('UmidadeAdequada', `${u.texto} não está abaixo de ${numero(minima)}%`, u);
+    if (u.valor < critica) return sim('UmidadeCritica', `${u.texto} é crítica: rega sem olhar a previsão`, regras.duracaoDaRegaSegundos, u);
     if (this.chuvaPrevista()) return nao('ChuvaPrevista', `${u.texto}, mas ${this.textoDaChuva()}`, u);
     return sim('SoloSeco', `${u.texto} e sem chuva prevista`, regras.duracaoDaRegaSegundos, u);
   }
@@ -380,10 +390,11 @@ export class FazendaSimulada {
     const u = this.media(i, t);
     if (!pular) return sim('Agendado', 'rega agendada, sem consultar a regra', duracao, u);
     if (!u) return sim('Agendado', 'rega agendada: sem leitura recente de umidade para dizer que não precisa', duracao, null);
-    if (u.valor >= regras.umidadeMinima) {
-      return nao('UmidadeAdequada', `rega agendada pulada: ${u.texto} não está abaixo de ${regras.umidadeMinima}%`, u);
+    const { minima, critica } = this.limitesDoIrrigador(i);
+    if (u.valor >= minima) {
+      return nao('UmidadeAdequada', `rega agendada pulada: ${u.texto} não está abaixo de ${numero(minima)}%`, u);
     }
-    if (u.valor >= regras.umidadeCritica && this.chuvaPrevista()) {
+    if (u.valor >= critica && this.chuvaPrevista()) {
       return nao('ChuvaPrevista', `rega agendada pulada: ${u.texto}, mas ${this.textoDaChuva()}`, u);
     }
     return sim('Agendado', `rega agendada: ${u.texto}`, duracao, u);
@@ -675,8 +686,19 @@ export class FazendaSimulada {
       return invalido({ sensorIds: 'Algum sensor escolhido não existe mais.' });
     }
 
-    const solo: Solo = atual ?? { id: this.proximoId.solo++, nome, setorId: null, criadoEm: iso(t) };
-    Object.assign(solo, { nome, setorId: setor.id });
+    const umidade = dados['limitesDeUmidade'] as Partial<LimitesDeUmidade> | null | undefined;
+    const limitesDeUmidade = umidade
+      ? { minima: umidade.minima ?? null, critica: umidade.critica ?? null, maxima: umidade.maxima ?? null } : null;
+    const erroDeUmidade = limitesDeUmidade && erroNaUmidade(limitesDeUmidade);
+    if (erroDeUmidade) return invalido({ limitesDeUmidade: erroDeUmidade });
+
+    const ph = dados['faixaDePh'] as Partial<FaixaDePh> | null | undefined;
+    const faixaDePh = ph ? { minimo: ph.minimo ?? null, maximo: ph.maximo ?? null } : null;
+    const erroDePh = faixaDePh && erroNoPh(faixaDePh);
+    if (erroDePh) return invalido({ faixaDePh: erroDePh });
+
+    const solo: Solo = atual ?? { id: this.proximoId.solo++, nome, setorId: null, limitesDeUmidade: null, faixaDePh: null, criadoEm: iso(t) };
+    Object.assign(solo, { nome, setorId: setor.id, limitesDeUmidade, faixaDePh });
     if (!atual) {
       this.solos.push(solo);
       this.areas.set(solo.id, novaArea(34 + ruido(6), 0.7 + Math.random() * 0.5, 6 + ruido(0.6)));

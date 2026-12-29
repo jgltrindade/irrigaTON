@@ -307,8 +307,65 @@
       </fieldset>
     }
 
+    <fieldset class="escolha">
+      <legend>Limites de umidade</legend>
+      <label class="chave">
+        <input type="checkbox" role="switch" [checked]="rascunhoDeSolo.limitesDeUmidade !== null"
+               (change)="definirUmidade($any($event.target).checked)" />
+        <span class="trilho" aria-hidden="true"></span>
+        Definir para este solo
+      </label>
+      @if (rascunhoDeSolo.limitesDeUmidade; as l) {
+        <div class="limites">
+          <label class="campo">
+            <span>Mínima (%)</span>
+            <input name="umidade-minima" type="number" inputmode="decimal" step="any" [(ngModel)]="l.minima" />
+            <span class="ajuda">Abaixo dela, a regra rega.</span>
+          </label>
+          <label class="campo">
+            <span>Máxima (%)</span>
+            <input name="umidade-maxima" type="number" inputmode="decimal" step="any" [(ngModel)]="l.maxima" placeholder="Sem" />
+            <span class="ajuda">Opcional. Acima dela, o painel avisa.</span>
+          </label>
+          <label class="campo">
+            <span>Crítica (%)</span>
+            <input name="umidade-critica" type="number" inputmode="decimal" step="any" [(ngModel)]="l.critica" />
+            <span class="ajuda">Abaixo dela, rega mesmo com chuva.</span>
+          </label>
+        </div>
+        @if (erroDeUmidade(); as erro) { <p class="erro-de-campo" role="status">{{ erro }}</p> }
+      } @else {
+        <p class="suave">Usa o padrão da fazenda: {{ descreverUmidade(store.limitesPadrao().umidade) }}.</p>
+      }
+    </fieldset>
+
+    <fieldset class="escolha">
+      <legend>Faixa boa de pH</legend>
+      <label class="chave">
+        <input type="checkbox" role="switch" [checked]="rascunhoDeSolo.faixaDePh !== null"
+               (change)="definirPh($any($event.target).checked)" />
+        <span class="trilho" aria-hidden="true"></span>
+        Definir para este solo
+      </label>
+      @if (rascunhoDeSolo.faixaDePh; as f) {
+        <div class="limites">
+          <label class="campo">
+            <span>Mínimo</span>
+            <input name="ph-minimo" type="number" inputmode="decimal" step="any" [(ngModel)]="f.minimo" />
+          </label>
+          <label class="campo">
+            <span>Máximo</span>
+            <input name="ph-maximo" type="number" inputmode="decimal" step="any" [(ngModel)]="f.maximo" />
+          </label>
+        </div>
+        @if (erroDePh(); as erro) { <p class="erro-de-campo" role="status">{{ erro }}</p> }
+      } @else {
+        <p class="suave">Usa o padrão da fazenda: de {{ numero(store.limitesPadrao().ph.minimo) }} a {{ numero(store.limitesPadrao().ph.maximo) }}.</p>
+      }
+    </fieldset>
+
     <div class="campos">
-      <button type="submit" class="botao botao-agua" [disabled]="!rascunhoDeSolo.nome.trim()">{{ s ? 'Salvar solo' : 'Criar solo' }}</button>
+      <button type="submit" class="botao botao-agua" [disabled]="!podeSalvarSolo()">{{ s ? 'Salvar solo' : 'Criar solo' }}</button>
       <button type="button" class="botao" (click)="s ? fecharEdicao() : cadastro.set(null)">Cancelar</button>
       @if (s) { <button type="button" class="botao botao-perigo empurra" (click)="excluirSolo(s)">Excluir solo</button> }
     </div>

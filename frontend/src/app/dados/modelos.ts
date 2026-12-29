@@ -14,7 +14,18 @@ export interface Solo {
   id: number;
   nome: string;
   setorId: number | null;
+  /** Nulos quando o solo segue os padrões da fazenda. */
+  limitesDeUmidade: LimitesDeUmidade | null;
+  faixaDePh: FaixaDePh | null;
   criadoEm: string;
+}
+
+/** Em %. Abaixo da mínima, a regra rega; abaixo da crítica, rega mesmo com chuva; acima da máxima, o painel avisa. */
+export interface LimitesDeUmidade {
+  minima: number;
+  critica: number;
+  /** Nula quando não há um máximo. */
+  maxima: number | null;
 }
 
 /** O solo inteiro, com quem está nele: quem fica de fora do pedido fica sem solo. */
@@ -23,6 +34,9 @@ export interface PedidoDeSolo {
   setorId: number | null;
   irrigadorId: string | null;
   sensorIds: string[];
+  /** Nulos deixam o solo com os padrões da fazenda. */
+  limitesDeUmidade: LimitesDeUmidade | null;
+  faixaDePh: FaixaDePh | null;
 }
 
 interface Aparelho {
@@ -178,6 +192,7 @@ export interface Configuracao {
   irrigacao: {
     umidadeMinima: number;
     umidadeCritica: number;
+    umidadeMaxima: number | null;
     duracaoDaRegaSegundos: number;
     esperaEntreRegasMinutos: number;
     leituraValidaPorMinutos: number;

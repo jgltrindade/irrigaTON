@@ -463,6 +463,56 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .WithMany()
                         .HasForeignKey("SetorId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.OwnsOne("IrrigaTon.Api.Irrigacao.FaixaDePh", "FaixaDePh", b1 =>
+                        {
+                            b1.Property<int>("SoloId")
+                                .HasColumnType("int");
+
+                            b1.Property<double>("Maximo")
+                                .HasColumnType("double")
+                                .HasColumnName("PhMaximo");
+
+                            b1.Property<double>("Minimo")
+                                .HasColumnType("double")
+                                .HasColumnName("PhMinimo");
+
+                            b1.HasKey("SoloId");
+
+                            b1.ToTable("solos");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SoloId");
+                        });
+
+                    b.OwnsOne("IrrigaTon.Api.Irrigacao.LimitesDeUmidade", "LimitesDeUmidade", b1 =>
+                        {
+                            b1.Property<int>("SoloId")
+                                .HasColumnType("int");
+
+                            b1.Property<double>("Critica")
+                                .HasColumnType("double")
+                                .HasColumnName("UmidadeCritica");
+
+                            b1.Property<double?>("Maxima")
+                                .HasColumnType("double")
+                                .HasColumnName("UmidadeMaxima");
+
+                            b1.Property<double>("Minima")
+                                .HasColumnType("double")
+                                .HasColumnName("UmidadeMinima");
+
+                            b1.HasKey("SoloId");
+
+                            b1.ToTable("solos");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SoloId");
+                        });
+
+                    b.Navigation("FaixaDePh");
+
+                    b.Navigation("LimitesDeUmidade");
                 });
 
             modelBuilder.Entity("agendamento_setores", b =>
