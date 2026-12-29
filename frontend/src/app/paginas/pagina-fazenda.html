@@ -84,6 +84,7 @@
             <header>
               <h2 [id]="'setor-' + g.id">{{ g.nome }}</h2>
               <span class="conta">{{ plural(g.total, 'solo', 'solos') }}</span>
+              @if (g.agua; as agua) { <span class="conta" title="Água que o setor recebeu hoje">Hoje {{ agua }}</span> }
               @if (g.id !== null && g.rega) {
                 <app-botoes-de-rega class="do-setor" [setorId]="g.id" [nome]="'o setor ' + g.nome" />
               }
@@ -158,6 +159,11 @@
             </h2>
             <p class="suave">A regra e os agendamentos estão cuidando da fazenda. Problemas e falhas aparecem aqui.</p>
           }
+        </section>
+
+        <section class="cartao" aria-labelledby="titulo-agua">
+          <h2 id="titulo-agua">Água</h2>
+          <app-agua-dos-setores />
         </section>
 
         <section class="cartao" aria-labelledby="titulo-proximas">

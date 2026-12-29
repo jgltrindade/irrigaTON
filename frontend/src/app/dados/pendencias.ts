@@ -1,8 +1,9 @@
 // O que precisa de alguém: só o que o sistema não resolve sozinho.
 // Solo seco com a regra ligada não entra, porque a regra rega (ou explica por que adiou).
+// A exceção é o limite diário: aí a regra parou, e alguém precisa ver se o sensor está certo.
 // pH fora da faixa e umidade acima da máxima entram: água nenhuma resolve.
-import { formatarNumero, haQuantoTempo } from './formatos';
-import { Limites, limitesDe } from './limites';
+import { formatarNumero, formatarTempo, haQuantoTempo } from './formatos';
+import { Limites, limiteDiarioDe, limitesDe } from './limites';
 import { irrigadorLigado, phMedio, umidadeMedia } from './mesclagem';
 import { Comando, Irrigador, Sensor, Solo } from './modelos';
 
@@ -32,6 +33,9 @@ export interface Contexto {
   validadeMs: number;
   /** Para os solos que não definiram os próprios. */
   limitesPadrao: Limites;
+  limiteDiarioPadrao: number | null;
+  /** Quantos segundos o solo já foi regado hoje. */
+  regadoHoje: (solo: number) => number;
 }
 
 /** Um sensor parado por mais que isto vira pendência (antes disso, é só uma queda passageira). */
@@ -126,6 +130,19 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
         detalhe: `${formatarNumero(u.valor)}%, acima da máxima de ${formatarNumero(maxima)}%. ` + (irrigador
           ? 'A regra não rega assim: veja se há rega demais nos agendamentos ou água acumulada.'
           : 'Veja se há rega demais ou água acumulada.'),
+        acao: { tipo: 'abrir' },
+      });
+    }
+
+    // A menos de um segundo do limite, a regra já não tem o que regar
+    const limiteDiario = limiteDiarioDe(solo, c.limiteDiarioPadrao);
+    if (irrigador?.regaAutomatica && limiteDiario !== null && c.regadoHoje(solo.id) >= limiteDiario - 1
+      && u.valor !== null && u.valor < limites.umidade.minima) {
+      avisar({
+        chave: `limite-${solo.id}`,
+        texto: `${solo.nome} chegou ao limite de rega do dia`,
+        detalhe: `Já regou ${formatarTempo(limiteDiario)} hoje e o sensor ainda marca ${formatarNumero(u.valor)}%. ` +
+          'A regra só volta a regar amanhã: veja se o sensor está medindo certo ou se falta água na linha.',
         acao: { tipo: 'abrir' },
       });
     }

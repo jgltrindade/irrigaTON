@@ -105,7 +105,7 @@ sequenceDiagram
   participant X as DespachanteDeComandos
   participant B as mosquitto
   participant I as irrigador
-  R->>R: MotorDeDecisao.Decidir(...) = Regar 10 s
+  R->>R: MotorDeDecisao.Decidir(...) = Regar 14 s
   R->>D: grava decisão + comando Pendente (mesma transação)
   X->>D: busca pendentes
   X->>B: irrigacao/irrigadores/irrigador-01/comando
@@ -142,12 +142,12 @@ erDiagram
 | Tabela | Conteúdo | Índices e regras |
 | --- | --- | --- |
 | `setores` | Id e nome | Nome único. Excluir um setor deixa os solos sem setor |
-| `solos` | Id, nome, setor e limites próprios de umidade e de pH | Limites nulos: o solo usa o padrão da configuração. Excluir um solo deixa os aparelhos dele sem solo |
-| `aparelhos` | Sensores e irrigadores na mesma tabela, separados pela coluna `Tipo`. Nos sensores, `Mede` diz se é de umidade ou de pH. O solo fica em `SoloId` (sensores) e em `IrrigadorSoloId` (irrigadores) | `IrrigadorSoloId` é único: um irrigador por solo. O `Id` é o do tópico MQTT. Remover só preenche `RemovidoEm`, para guardar o histórico |
+| `solos` | Id, nome, setor e cultura e limites próprios de umidade, de pH e de rega por dia | Limites nulos: o solo usa o padrão da configuração. Excluir um solo deixa os aparelhos dele sem solo |
+| `aparelhos` | Sensores e irrigadores na mesma tabela, separados pela coluna `Tipo`. Nos sensores, `Mede` diz se é de umidade ou de pH. O solo fica em `SoloId` (sensores) e em `IrrigadorSoloId` (irrigadores), que também têm a vazão | `IrrigadorSoloId` é único: um irrigador por solo. O `Id` é o do tópico MQTT. Remover só preenche `RemovidoEm`, para guardar o histórico |
 | `leituras` | Umidade ou pH, e temperatura, com o horário em que o sensor mediu e o horário em que chegou | `MessageId` único; índice por sensor e horário. Leituras absurdas ficam com o motivo em `MotivoInvalida` |
 | `medias_por_hora` | O que sobra das leituras antigas: a média, o mínimo, o máximo e a quantidade | Uma linha por sensor, grandeza e hora |
 | `decisoes` | Cada decisão, com a umidade, os sensores usados e a previsão que valiam na hora | Índice por irrigador e horário |
-| `comandos` | Ligar ou desligar, a origem, o estado e as tentativas | `Estado` é token de concorrência; índice por estado e horário para o despachante |
+| `comandos` | Ligar ou desligar, a origem, o estado, as tentativas, e o solo e a vazão que valiam na hora | `Estado` é token de concorrência; índice por estado e horário para o despachante, e por solo e horário para o consumo |
 | `agendamentos` | Tipo, horários ou intervalo, dias, duração e alvos | Índice por `Ativo` e `ProximaExecucaoEm`, que o executor consulta a cada 10 s |
 
 O sensor guarda a última leitura válida (`UltimaUmidade` ou `UltimoPh`, e `UltimaLeituraEm`). Assim, a regra e o painel não precisam consultar a tabela de leituras a cada rodada. A última leitura só anda para a frente: uma leitura antiga que chega atrasada é gravada, mas não substitui a mais nova.
@@ -168,6 +168,8 @@ As migrações ficam em `backend/IrrigaTon.Api/Dados/Migracoes`. A API aplica as
 | Leituras antigas viram médias por hora | A 5 s por leitura, cada sensor grava 17 mil linhas por dia; o detalhe só interessa por um tempo |
 | Outbox para os comandos | Decidir e publicar não precisam dar certo juntos: o comando sai quando der |
 | Confirmação de cada comando pelo aparelho | O que vale é o que aconteceu com a bomba, não o que a API pediu |
+| Consumo calculado dos comandos, e não gravado à parte | Os comandos confirmados já dizem quando a água correu. Não há uma segunda conta para ficar diferente da primeira |
+| Limite diário só para a regra | Protege de um sensor com defeito sem impedir quem decidiu regar |
 | Regra como função pura | Cada caminho da decisão tem teste próprio, sem banco nem relógio |
 | Server-Sent Events em vez de WebSocket | O painel só precisa ouvir. O SSE reconecta sozinho e passa pelo nginx com pouca configuração |
 | Aparelho removido não é apagado | O histórico continua consultável, e cadastrar de novo o mesmo id traz o aparelho de volta |

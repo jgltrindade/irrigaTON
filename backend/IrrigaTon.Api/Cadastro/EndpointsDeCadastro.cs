@@ -45,7 +45,7 @@ public static class EndpointsDeCadastro
             string id, PedidoDeAssociacao pedido, IrrigaTonDbContext db, CanalDeEventos eventos, CancellationToken ct) =>
             await db.Irrigadores.FirstOrDefaultAsync(i => i.Id == id && i.RemovidoEm == null, ct) is { } irrigador
                 ? await SalvarIrrigadorAsync(irrigador,
-                    new PedidoDeIrrigador(null, irrigador.Nome, pedido.SoloId, irrigador.RegaAutomatica), db, eventos, ct, criado: false)
+                    new PedidoDeIrrigador(null, irrigador.Nome, pedido.SoloId, irrigador.RegaAutomatica, irrigador.VazaoLitrosPorMinuto), db, eventos, ct, criado: false)
                 : Results.NotFound());
         app.MapPut("/api/sensores/{id}/solo", async (
             string id, PedidoDeAssociacao pedido, IrrigaTonDbContext db, CanalDeEventos eventos, CancellationToken ct) =>
@@ -142,6 +142,9 @@ public static class EndpointsDeCadastro
             return Invalido("setorId", "Esse setor não existe.");
         if (pedido.LimitesDeUmidade?.Erro() is { } erroDeUmidade) return Invalido("limitesDeUmidade", erroDeUmidade);
         if (pedido.FaixaDePh?.Erro() is { } erroDePh) return Invalido("faixaDePh", erroDePh);
+        if (Validacao.Cultura(pedido.Cultura) is { } erroDeCultura) return Invalido("cultura", erroDeCultura);
+        if (Validacao.LimiteDiario(pedido.LimiteDiarioMinutos) is { } erroDoLimite)
+            return Invalido("limiteDiarioMinutos", erroDoLimite);
 
         // Poucos aparelhos: filtra na memória, sem depender de como o provedor traduz listas
         var irrigadores = await db.Irrigadores.Where(i => i.RemovidoEm == null).ToListAsync(ct);
@@ -157,6 +160,8 @@ public static class EndpointsDeCadastro
         solo.SetorId = pedido.SetorId;
         solo.LimitesDeUmidade = pedido.LimitesDeUmidade?.Limites();
         solo.FaixaDePh = pedido.FaixaDePh?.Faixa();
+        solo.Cultura = string.IsNullOrWhiteSpace(pedido.Cultura) ? null : pedido.Cultura.Trim();
+        solo.LimiteDiarioMinutos = pedido.LimiteDiarioMinutos;
         if (criado) db.Solos.Add(solo);
 
         foreach (var irrigador in irrigadores)
@@ -221,6 +226,8 @@ public static class EndpointsDeCadastro
         CancellationToken ct, bool criado)
     {
         if (Validacao.Nome(pedido.Nome) is { } erroDeNome) return Invalido("nome", erroDeNome);
+        if (Validacao.Vazao(pedido.VazaoLitrosPorMinuto) is { } erroDeVazao)
+            return Invalido("vazaoLitrosPorMinuto", erroDeVazao);
         if (pedido.SoloId is { } soloId)
         {
             if (await db.Solos.AsNoTracking().FirstOrDefaultAsync(s => s.Id == soloId, ct) is not { } solo)
@@ -233,6 +240,7 @@ public static class EndpointsDeCadastro
 
         irrigador.Nome = pedido.Nome?.Trim() ?? "";
         irrigador.RegaAutomatica = pedido.RegaAutomatica ?? true;
+        irrigador.VazaoLitrosPorMinuto = pedido.VazaoLitrosPorMinuto;
         irrigador.SoloId = pedido.SoloId;
 
         await db.SaveChangesAsync(ct);

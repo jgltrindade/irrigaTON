@@ -55,7 +55,8 @@ public class ExecutorDeAgendamentos(
         var previsao = await previsoes.ObterAsync(ct);
         var irrigadores = await db.Irrigadores.AsNoTracking().Where(i => i.RemovidoEm == null).ToListAsync(ct);
         var solos = await db.Solos.AsNoTracking().ToListAsync(ct);
-        var estados = await EstadoDosIrrigadores.CarregarAsync(db, irrigadores, agora, ct);
+        var inicioDoDia = Calendario.InicioDoDia(Calendario.DiaDe(agora, o.Fuso()), o.Fuso());
+        var estados = await EstadoDosIrrigadores.CarregarAsync(db, irrigadores, agora, inicioDoDia, ct);
         var novos = new List<object>();
 
         foreach (var agendamento in vencidos)
@@ -81,7 +82,7 @@ public class ExecutorDeAgendamentos(
 
                     if (!veredito.Regar) continue;
 
-                    var comando = Comando.Novo(irrigador.Id, AcaoDaBomba.Ligar, veredito.DuracaoSegundos,
+                    var comando = Comando.Novo(irrigador, AcaoDaBomba.Ligar, veredito.DuracaoSegundos,
                         OrigemDoComando.Agendamento, agora, decisao);
                     db.Comandos.Add(comando);
                     novos.Add(comando);

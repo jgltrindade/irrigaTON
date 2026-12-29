@@ -1,5 +1,3 @@
-@let regras = store.regras();
-
 @if (solo(); as solo) {
   @let irrigador = this.irrigador();
   <main>
@@ -9,7 +7,7 @@
         <span aria-hidden="true">/</span>
         <span>{{ setor() ?? 'Sem setor' }}</span>
       </p>
-      <h1>{{ solo.nome }}</h1>
+      <h1>{{ solo.nome }} @if (solo.cultura) { <span class="cultura">{{ solo.cultura }}</span> }</h1>
       @if (vizinhos().length > 1) {
         <nav class="vizinhos" [attr.aria-label]="setor() ? 'Solos de ' + setor() : 'Solos sem setor'">
           @for (v of vizinhos(); track v.id) {
@@ -104,7 +102,7 @@
                   @if (irrigador.regaAutomatica && umidade().total === 0) {
                     Sem sensor de umidade, a regra não tem como decidir: só os agendamentos e você regam este solo.
                   } @else if (irrigador.regaAutomatica) {
-                    Abaixo de {{ numero(limites().umidade.minima) }}%, a regra rega por {{ regras?.duracaoDaRegaSegundos ?? 10 }} s,
+                    Abaixo de {{ numero(limites().umidade.minima) }}%, a regra rega o tempo de chegar a {{ numero(alvo()) }}%,
                     a não ser que venha chuva.
                   } @else {
                     Só os agendamentos e você regam este solo.
@@ -143,6 +141,17 @@
       </section>
 
       <div class="lateral">
+        @if (agua(); as dias) {
+          <section aria-labelledby="titulo-agua">
+            <h2 id="titulo-agua">Água</h2>
+            <app-agua-por-dia [dias]="dias" [(periodo)]="periodo" />
+            <p class="suave sobre-a-agua">{{ sobreAAgua() }}</p>
+            @if (irrigador && irrigador.vazaoLitrosPorMinuto === null) {
+              <a routerLink="/cadastro" [queryParams]="{ solo: solo.id }">Informar a vazão do irrigador para ver em litros</a>
+            }
+          </section>
+        }
+
         <section aria-labelledby="titulo-agenda">
           <h2 id="titulo-agenda">Agendamentos</h2>
           @if (!irrigador && agendamentos().length) {

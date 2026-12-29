@@ -1,6 +1,7 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ApiService, mensagemDeErro } from './api.service';
-import { definirFuso } from './formatos';
+import { deHoje } from './consumo';
+import { definirFuso, diaDe } from './formatos';
 import { limitesDe, limitesPadrao } from './limites';
 import { Relogio } from './relogio';
 import { calcularPendencias } from './pendencias';
@@ -8,7 +9,7 @@ import {
   UltimasLeituras, avancarSerie, irrigadorLigado, juntar, mesclarComando, mesclarDecisao, substituir, ultimoValor,
 } from './mesclagem';
 import {
-  Acao, Agendamento, Comando, Configuracao, Decisao, Grandeza, Irrigador, Leitura, PontoDaSerie, Previsao,
+  Acao, Agendamento, Comando, Configuracao, Consumo, Decisao, Grandeza, Irrigador, Leitura, PontoDaSerie, Previsao,
   Sensor, Setor, Solo,
 } from './modelos';
 
@@ -18,6 +19,9 @@ const LIMITE_DA_LISTA = 30;
 const COMANDOS_DA_FAZENDA = 50;
 /** De quanto em quanto tempo tentar de novo quando o navegador desiste da conexão. */
 const NOVA_TENTATIVA_MS = 3000;
+const DIAS_DE_CONSUMO = 7;
+/** As durações oferecidas nos botões de rega. */
+const DURACOES = [10, 30, 60];
 
 /**
  * O estado do painel. Carrega tudo pelos GETs e depois só aplica os eventos ao vivo.
@@ -37,6 +41,8 @@ export class FazendaStore {
   private cargas = 0;
   private retidos: (() => void)[] = [];
   private cadastroCarregado = false;
+  private recargaDoConsumo: ReturnType<typeof setTimeout> | null = null;
+  private diaDoConsumo = '';
 
   readonly conexao = signal<EstadoDaConexao>('conectando');
   readonly carregado = signal(false);
@@ -50,6 +56,8 @@ export class FazendaStore {
   readonly sensores = signal<Sensor[]>([]);
   readonly agendamentos = signal<Agendamento[]>([]);
   readonly comandosDaFazenda = signal<Comando[]>([]);
+  /** A água dos últimos dias, em cada solo. Nulo até a primeira resposta. */
+  readonly consumo = signal<Consumo | null>(null);
 
   // O solo aberto na página de detalhe, com o histórico do irrigador dele, se tiver um
   readonly aberto = signal<number | null>(null);
@@ -98,11 +106,9 @@ export class FazendaStore {
 
   // ---- Operação rápida
 
-  /** As durações oferecidas nos botões de rega: a da regra, meio minuto e um minuto. */
   readonly duracoes = computed(() => {
     const maximo = this.configuracao()?.duracaoMaximaSegundos ?? 300;
-    const padrao = this.regras()?.duracaoDaRegaSegundos ?? 10;
-    return [...new Set([padrao, 30, 60])].filter((s) => s <= maximo).sort((a, b) => a - b);
+    return DURACOES.filter((s) => s <= maximo);
   });
 
   /** O comando mais novo de cada irrigador, para mostrar o retorno no próprio cartão. */
@@ -123,6 +129,8 @@ export class FazendaStore {
     agora: this.agora(),
     validadeMs: this.validadeMs(),
     limitesPadrao: this.limitesPadrao(),
+    limiteDiarioPadrao: this.regras()?.limiteDiarioMinutos ?? null,
+    regadoHoje: (solo) => deHoje(this.consumo(), solo).segundos,
   }));
 
   readonly regando = computed(() => this.irrigadores().filter((i) => irrigadorLigado(i, this.agora())));
@@ -189,6 +197,16 @@ export class FazendaStore {
     }
   }
 
+  constructor() {
+    // À meia-noite da fazenda, "hoje" recomeça do zero, mesmo sem nenhuma rega para avisar
+    effect(() => {
+      const hoje = diaDe(this.agora());
+      untracked(() => {
+        if (this.consumo() && hoje !== this.diaDoConsumo) this.recarregarConsumo();
+      });
+    });
+  }
+
   iniciar() {
     if (this.fonte) return;
     const fonte = new EventSource('/api/eventos');
@@ -213,7 +231,9 @@ export class FazendaStore {
       if (!s.removidoEm) this.sensores.update((lista) => substituir(lista, s));
     }));
     ouvir<Irrigador>('irrigador', (i) => this.aoVivo(() => {
+      const regava = this.irrigadores().some((x) => x.id === i.id && x.ligado);
       if (!i.removidoEm) this.irrigadores.update((lista) => substituir(lista, i));
+      if (regava && !i.ligado) this.recarregarConsumo();
     }));
     ouvir<Decisao>('decisao', (d) => {
       if (this.eDoAberto(d.irrigadorId)) this.decisoes.update((lista) => mesclarDecisao(lista, d, LIMITE_DA_LISTA));
@@ -286,12 +306,32 @@ export class FazendaStore {
     this.recarga = setTimeout(() => {
       this.recarga = null;
       void this.carregando(async () => {
-        await this.carregarCadastro();
+        await Promise.all([this.carregarCadastro(), this.carregarConsumo()]);
         // Trocar os sensores ou o irrigador do solo muda o histórico dele
         const aberto = this.aberto();
         if (aberto !== null) await this.carregarSolo(aberto);
       });
     }, 250);
+  }
+
+  /** Várias regas que terminam juntas (um setor inteiro) viram um pedido só. */
+  private recarregarConsumo() {
+    this.diaDoConsumo = diaDe(this.agora());
+    if (this.recargaDoConsumo) clearTimeout(this.recargaDoConsumo);
+    this.recargaDoConsumo = setTimeout(() => {
+      this.recargaDoConsumo = null;
+      void this.carregarConsumo();
+    }, 500);
+  }
+
+  /** O consumo é um extra: se este pedido falhar, o resto do painel segue, e a próxima rega tenta de novo. */
+  private async carregarConsumo() {
+    this.diaDoConsumo = diaDe(this.agora());
+    try {
+      this.consumo.set(await this.api.consumo(DIAS_DE_CONSUMO));
+    } catch {
+      // fica o último consumo conhecido
+    }
   }
 
   /**
@@ -345,7 +385,7 @@ export class FazendaStore {
       this.configuracao.set(configuracao);
       this.previsao.set(previsao);
       this.comandosDaFazenda.set(comandos);
-      await this.carregarCadastro();
+      await Promise.all([this.carregarCadastro(), this.carregarConsumo()]);
       this.erroAoCarregar.set(null);
 
       const aberto = this.aberto();

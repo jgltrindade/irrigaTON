@@ -23,7 +23,7 @@ public class RecebedorDeMensagensTestes : IDisposable
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         recebedor = new RecebedorDeMensagens(db, eventos, relogio, NullLogger<RecebedorDeMensagens>.Instance);
 
-        comando = Comando.Novo("irrigador-01", AcaoDaBomba.Ligar, 10, OrigemDoComando.Regra, Agora);
+        comando = Comando.Novo(new Irrigador { Id = "irrigador-01" }, AcaoDaBomba.Ligar, 10, OrigemDoComando.Regra, Agora);
         comando.MarcarEnviado(Agora);
         db.Irrigadores.Add(new Irrigador { Id = "irrigador-01", Online = true, CriadoEm = Agora });
         db.Irrigadores.Add(new Irrigador { Id = "irrigador-02", Online = true, CriadoEm = Agora });

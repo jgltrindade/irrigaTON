@@ -10,14 +10,14 @@ const iso = (segundosAtras: number) => new Date(agora - segundosAtras * 1000).to
 const numero = (letra: string) => letra.charCodeAt(0) - 96;
 
 function solos(...letras: string[]): Solo[] {
-  return letras.map((l) => ({ id: numero(l), nome: `Solo ${l}`, setorId: 1, limitesDeUmidade: null, faixaDePh: null, criadoEm: iso(9999) }));
+  return letras.map((l) => ({ id: numero(l), nome: `Solo ${l}`, setorId: 1, limitesDeUmidade: null, faixaDePh: null, cultura: null, limiteDiarioMinutos: null, criadoEm: iso(9999) }));
 }
 
 /** O irrigador "a" fica no solo "a". */
 function irrigador(id: string, extra: Partial<Irrigador> = {}): Irrigador {
   return {
     id, tipo: 'Irrigador', nome: id, soloId: numero(id), online: true, criadoEm: iso(9999), removidoEm: null,
-    ligado: false, desligaEm: null, estadoInformadoEm: iso(60), regaAutomatica: true, ...extra,
+    ligado: false, desligaEm: null, estadoInformadoEm: iso(60), regaAutomatica: true, vazaoLitrosPorMinuto: null, ...extra,
   };
 }
 
@@ -41,12 +41,23 @@ function comando(irrigadorId: string, segundosAtras: number, estado: Comando['es
 
 function contexto(extra: Partial<Contexto>): Contexto {
   // Sem dizer quais solos existem, são os dos irrigadores
-  return { solos: solos(...(extra.irrigadores ?? []).map((i) => i.id)), irrigadores: [], sensores: [], comandos: [], agora, validadeMs: 120_000, limitesPadrao: LIMITES_PADRAO, ...extra };
+  return { solos: solos(...(extra.irrigadores ?? []).map((i) => i.id)), irrigadores: [], sensores: [], comandos: [], agora, validadeMs: 120_000, limitesPadrao: LIMITES_PADRAO, limiteDiarioPadrao: 120, regadoHoje: () => 0, ...extra };
 }
 
 const chaves = (c: Contexto) => calcularPendencias(c).map((p) => p.chave);
 
 describe('calcularPendencias', () => {
+  it('solo seco que chegou ao limite do dia pede alguém: a regra parou', () => {
+    const seco = { irrigadores: [irrigador('a')], sensores: [sensor('s1', 'a', 4)] };
+    expect(chaves(contexto({ ...seco, regadoHoje: () => 7199 }))).toEqual(['limite-1']);
+    expect(calcularPendencias(contexto({ ...seco, regadoHoje: () => 7200 }))[0].detalhe).toMatch(/^Já regou 2 h hoje e o sensor ainda marca 4%\./);
+
+    // Ainda dentro do limite, sem limite, ou com o solo úmido, não há o que fazer
+    expect(chaves(contexto({ ...seco, regadoHoje: () => 7000 }))).toEqual([]);
+    expect(chaves(contexto({ ...seco, regadoHoje: () => 90_000, limiteDiarioPadrao: null }))).toEqual([]);
+    expect(chaves(contexto({ ...seco, sensores: [sensor('s1', 'a', 45)], regadoHoje: () => 9000 }))).toEqual([]);
+  });
+
   it('uma fazenda funcionando não pede nada, mesmo com solo seco: a regra cuida', () => {
     expect(chaves(contexto({
       irrigadores: [irrigador('a')],

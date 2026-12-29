@@ -76,12 +76,26 @@ Os limites da regra automática. Os de umidade são o padrão: um solo pode defi
 | `UmidadeMinima` | `30` | Em %. Daqui para cima, o solo está bom e não rega |
 | `UmidadeCritica` | `15` | Em %. Daqui para baixo, rega sem olhar a previsão |
 | `UmidadeMaxima` | não tem | Em %. Daqui para cima, o painel avisa. A regra não usa |
-| `DuracaoDaRegaSegundos` | `10` | Quanto dura uma rega da regra. Também é a primeira duração pronta no painel |
+| `UmidadePorSegundo` | `1.5` | Quantos pontos de umidade cada segundo de água soma. É daí que sai a duração da rega. O padrão é o do simulador |
+| `FolgaDaRega` | `10` | Em pontos de umidade. A rega busca a mínima do solo mais esta folga |
+| `RegaMinimaSegundos` | `5` | A menor rega da regra |
+| `RegaMaximaSegundos` | `60` | A maior rega da regra de uma vez só |
+| `LimiteDiarioMinutos` | `120` | Quanto cada solo pode regar por dia até a regra parar. Um solo pode definir o dele. `0` desliga |
 | `EsperaEntreRegasMinutos` | `2` | Depois de ligar, quanto esperar até avaliar de novo |
 | `LeituraValidaPorMinutos` | `2` | Uma leitura mais velha que isso fica fora da média |
 | `ChuvaMinimaMm` | `2` | Chuva prevista que faz adiar a rega |
 | `ProbabilidadeMinima` | `60` | Em %. Chance mínima de chuva para adiar |
 | `IntervaloDeAvaliacaoSegundos` | `30` | De quanto em quanto tempo a regra roda |
+
+> **Vindo de uma versão com `DuracaoDaRegaSegundos`?** Essa opção saiu: agora a duração é calculada. Se você tinha `Irrigacao__DuracaoDaRegaSegundos` em algum lugar, pode apagar, porque ela não faz mais nada. Para regas de tempo fixo, iguale `RegaMinimaSegundos` e `RegaMaximaSegundos`.
+
+### `Culturas`
+
+As culturas prontas do Cadastro, com os limites que cada uma preenche. Mudar a lista não muda os solos já cadastrados. Os valores do projeto são pontos de partida: confirme com quem entende do seu solo e da sua cultura.
+
+```json
+{ "Nome": "Tomate", "Umidade": { "Minima": 34, "Critica": 20, "Maxima": 65 }, "Ph": { "Minimo": 5.8, "Maximo": 6.8 } }
+```
 
 ### `Ph`
 

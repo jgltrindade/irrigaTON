@@ -34,6 +34,18 @@ public static class Calendario
         return null;
     }
 
+    /// <summary>O dia da fazenda num momento em UTC.</summary>
+    public static DateOnly DiaDe(DateTime utc, TimeZoneInfo fuso) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), fuso));
+
+    /// <summary>Quando o dia da fazenda começa, em UTC.</summary>
+    public static DateTime InicioDoDia(DateOnly dia, TimeZoneInfo fuso)
+    {
+        var inicio = dia.ToDateTime(TimeOnly.MinValue);
+        while (fuso.IsInvalidTime(inicio)) inicio = inicio.AddMinutes(30); // o horário de verão já começou à meia-noite
+        return TimeZoneInfo.ConvertTimeToUtc(inicio, fuso);
+    }
+
     /// <summary>Os horários de um dia, em ordem.</summary>
     public static IEnumerable<TimeOnly> HorariosDoDia(Agendamento agendamento) => agendamento.Tipo switch
     {

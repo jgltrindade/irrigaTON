@@ -21,8 +21,8 @@ frontend/src/
 
 | Rota | Tela | O que faz |
 | --- | --- | --- |
-| `/` | `PaginaFazenda` | Operação do dia a dia: resumo, régua das próximas horas, blocos por setor, pendências |
-| `/solos/:id` | `PaginaSolo` | Um solo: medidas, rega (se tiver irrigador), sensores, gráficos de 30 min (umidade e pH), agendamentos, comandos e decisões |
+| `/` | `PaginaFazenda` | Operação do dia a dia: resumo, régua das próximas horas, blocos por setor, pendências, água por setor |
+| `/solos/:id` | `PaginaSolo` | Um solo: medidas, rega (se tiver irrigador), sensores, gráficos de 30 min (umidade e pH), água por dia, agendamentos, comandos e decisões |
 | `/agendamentos` | `PaginaAgendamentos` | Lista e formulário de agendamentos |
 | `/cadastro` | `PaginaCadastro` | Setores, solos, irrigadores, sensores e associações. `?solo=3` já abre a edição do solo. `/aparelhos`, o endereço antigo, leva para cá |
 
@@ -36,7 +36,8 @@ frontend/src/
 | `modelos.ts` | Os tipos que a API devolve |
 | `mesclagem.ts` | Funções puras para juntar um evento ao estado: substituir um item, mesclar um comando, andar as séries de umidade e de pH, calcular as médias de umidade e de pH |
 | `limites.ts` | Os limites que valem em cada solo, os próprios ou os padrões, e a conferência deles no formulário, igual à da API |
-| `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, umidade acima da máxima, pH fora da faixa, comando recusado ou sem resposta, aparelhos sem solo |
+| `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, umidade acima da máxima, pH fora da faixa, solo seco que chegou ao limite de rega do dia, comando recusado ou sem resposta, aparelhos sem solo |
+| `consumo.ts` | As somas da água, por dia, por solo e por setor, e o texto delas: em litros ou, sem vazão informada, em tempo |
 | `relogio.ts` | Um *signal* com a hora, atualizado a cada segundo. Faz os "há 5 s" contarem e a água subir no bloco |
 | `formatos.ts` | Números, durações e horários no fuso da fazenda |
 | `tema.ts` | Claro ou escuro |
@@ -55,6 +56,8 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `icone-de-aparelho` | O ícone e a cor de cada tipo de aparelho no Cadastro: aspersor, gota (umidade) e frasco (pH) |
 | `escala-de-ph` | O pH na escala de 4 a 9 (ou mais, se a faixa do solo pedir), com a faixa boa marcada, na tela do solo |
 | `grafico-do-solo` | A umidade média ou o pH dos últimos 30 min, com os trechos de rega e os limites, e a tabela equivalente |
+| `agua-por-dia` | O total de água do período e uma coluna para cada um dos últimos 7 dias. Tocar numa coluna escolhe o dia. Na Fazenda e no solo |
+| `agua-dos-setores` | O cartão **Água** da Fazenda: os dias e, no período escolhido, quanto foi para cada setor e solo |
 | `tabela-de-comandos`, `lista-de-decisoes` | O histórico na tela do solo |
 | `situacao` | Em palavras, a umidade, o pH, o estado do irrigador e o andamento de um pedido de rega |
 | `icone-de-estado` | Os ícones de bom, atenção, crítico e andamento, para que a cor nunca seja a única pista |
@@ -70,7 +73,7 @@ sequenceDiagram
   P->>A: GET /api/acesso (sem sessão, 401: tela de entrada)
   P->>A: abre GET /api/eventos (EventSource)
   A-->>P: conexão aberta
-  P->>A: GET configuracao, previsao, comandos, fazenda, agendamentos
+  P->>A: GET configuracao, previsao, comandos, fazenda, agendamentos, consumo
   A-->>P: estado inteiro
   loop ao vivo
     A-->>P: event: leitura / sensor / irrigador / comando / ...
@@ -89,6 +92,8 @@ sequenceDiagram
 - **Cadastro:** o evento `cadastro` não traz o item, só avisa. O store junta avisos seguidos numa recarga só, depois de 250 ms.
 - **Resposta otimista:** quem acabou de salvar algo chama `atualizarLocal` com a resposta da API, sem esperar o evento.
 - **Solo aberto:** as séries de umidade e de pH, as decisões e os comandos detalhados só são mantidos para o solo aberto na tela. Se o cadastro muda, ele é recarregado.
+
+- **Consumo:** não tem evento próprio. O store pede `GET /api/consumo` de novo quando uma rega termina, quando o cadastro muda e quando o dia vira na fazenda.
 
 ### Comandos
 

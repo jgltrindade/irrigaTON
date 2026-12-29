@@ -1,4 +1,5 @@
 using IrrigaTon.Api.Agendamentos;
+using IrrigaTon.Api.Cadastro;
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Irrigacao;
@@ -81,10 +82,11 @@ public static class EndpointsDeOperacao
         // Os limites que o painel desenha, para não ficarem duplicados no frontend
         app.MapGet("/api/configuracao", (
             IOptionsMonitor<RegrasDeIrrigacao> regras, IOptionsMonitor<FaixaDePh> ph,
-            IOptionsMonitor<OpcoesDeAgendamento> agendamentos) => Results.Ok(new
+            IOptionsMonitor<OpcoesDeAgendamento> agendamentos, IOptionsMonitor<List<Cultura>> culturas) => Results.Ok(new
         {
             Irrigacao = regras.CurrentValue,
             Ph = ph.CurrentValue,
+            Culturas = culturas.CurrentValue,
             DuracaoMaximaSegundos = Comando.DuracaoMaximaSegundos,
             agendamentos.CurrentValue.FusoHorario,
             IntervaloMinimoMinutos = PedidoDeAgendamento.IntervaloMinimoMinutos
@@ -141,7 +143,7 @@ public static class EndpointsDeOperacao
                 statusCode: StatusCodes.Status409Conflict);
 
         var comando = Comando.Novo(
-            id, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, relogio.GetUtcNow().UtcDateTime);
+            irrigador, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, relogio.GetUtcNow().UtcDateTime);
         db.Comandos.Add(comando);
         await db.SaveChangesAsync(ct);
         eventos.Publicar(TipoDeEvento.Comando, comando);
@@ -172,7 +174,7 @@ public static class EndpointsDeOperacao
 
         var agora = relogio.GetUtcNow().UtcDateTime;
         var comandos = online
-            .Select(i => Comando.Novo(i.Id, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, agora))
+            .Select(i => Comando.Novo(i, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, agora))
             .ToList();
         db.Comandos.AddRange(comandos);
         await db.SaveChangesAsync(ct);

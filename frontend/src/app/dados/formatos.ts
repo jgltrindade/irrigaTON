@@ -68,5 +68,30 @@ export function tempoDeResposta(enviadoEm: string | null, respondidoEm: string |
   return ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${formatarNumero(ms / 1000)} s`;
 }
 
+const diaDoCalendario = new Map<string, Intl.DateTimeFormat>();
+
+/** O dia de um momento no fuso da fazenda, como a API escreve: "2026-12-18". */
+export function diaDe(ms: number): string {
+  if (!diaDoCalendario.has(fuso)) {
+    diaDoCalendario.set(fuso, new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: fuso }));
+  }
+  return diaDoCalendario.get(fuso)!.format(ms);
+}
+
+const litrosInteiros = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+
+/** "4,5 L", "38 L" ou "1.240 L". */
+export const formatarLitros = (litros: number) =>
+  `${litros < 10 ? formatarNumero(litros) : litrosInteiros.format(litros)} L`;
+
+/** "45 s", "12 min" ou "1 h 05". */
+export function formatarTempo(segundos: number): string {
+  if (segundos < 60) return `${Math.round(segundos)} s`;
+  const minutos = Math.round(segundos / 60);
+  if (minutos < 60) return `${minutos} min`;
+  const resto = minutos % 60;
+  return `${Math.floor(minutos / 60)} h${resto ? ` ${String(resto).padStart(2, '0')}` : ''}`;
+}
+
 /** "1 sensor", "3 sensores". */
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;

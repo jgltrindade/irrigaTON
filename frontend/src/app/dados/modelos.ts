@@ -17,6 +17,10 @@ export interface Solo {
   /** Nulos quando o solo segue os padrões da fazenda. */
   limitesDeUmidade: LimitesDeUmidade | null;
   faixaDePh: FaixaDePh | null;
+  /** O que está plantado, só para informar. */
+  cultura: string | null;
+  /** Quanto a regra pode regar por dia. Nulo quando segue o padrão da fazenda. */
+  limiteDiarioMinutos: number | null;
   criadoEm: string;
 }
 
@@ -37,6 +41,15 @@ export interface PedidoDeSolo {
   /** Nulos deixam o solo com os padrões da fazenda. */
   limitesDeUmidade: LimitesDeUmidade | null;
   faixaDePh: FaixaDePh | null;
+  cultura: string | null;
+  limiteDiarioMinutos: number | null;
+}
+
+/** Uma cultura pronta: escolher uma preenche os limites do solo. */
+export interface Cultura {
+  nome: string;
+  umidade: LimitesDeUmidade;
+  ph: FaixaDePh;
 }
 
 interface Aparelho {
@@ -69,6 +82,8 @@ export interface Irrigador extends Aparelho {
   desligaEm: string | null;
   estadoInformadoEm: string | null;
   regaAutomatica: boolean;
+  /** Nula quando ninguém informou: aí o consumo dele só existe em tempo de rega. */
+  vazaoLitrosPorMinuto: number | null;
 }
 
 export interface Fazenda {
@@ -103,6 +118,7 @@ export type MotivoDaDecisao =
   | 'SemLeituraRecente'
   | 'AguardandoIntervalo'
   | 'UmidadeAdequada'
+  | 'LimiteDiario'
   | 'UmidadeCritica'
   | 'SemPrevisao'
   | 'ChuvaPrevista'
@@ -175,6 +191,27 @@ export type PedidoDeAgendamento = Pick<
   | 'dias' | 'duracaoSegundos' | 'pularSeNaoPrecisar' | 'soloIds' | 'setorIds'
 >;
 
+/** Quanta água cada solo recebeu, dia a dia, no fuso da fazenda. */
+export interface Consumo {
+  /** "2026-12-18", do mais antigo até hoje. */
+  dias: string[];
+  solos: ConsumoDoSolo[];
+}
+
+export interface ConsumoDoSolo {
+  soloId: number;
+  dias: ConsumoDoDia[];
+}
+
+export interface ConsumoDoDia {
+  dia: string;
+  segundos: number;
+  /** Só das regas com vazão conhecida. */
+  litros: number;
+  /** A parte do tempo que não deu para converter em litros. */
+  segundosSemVazao: number;
+}
+
 export interface Previsao {
   consultadaEm: string;
   horas: number;
@@ -193,7 +230,11 @@ export interface Configuracao {
     umidadeMinima: number;
     umidadeCritica: number;
     umidadeMaxima: number | null;
-    duracaoDaRegaSegundos: number;
+    umidadePorSegundo: number;
+    folgaDaRega: number;
+    regaMinimaSegundos: number;
+    regaMaximaSegundos: number;
+    limiteDiarioMinutos: number | null;
     esperaEntreRegasMinutos: number;
     leituraValidaPorMinutos: number;
     chuvaMinimaMm: number;
@@ -201,6 +242,7 @@ export interface Configuracao {
     intervaloDeAvaliacaoSegundos: number;
   };
   ph: FaixaDePh;
+  culturas: Cultura[];
   duracaoMaximaSegundos: number;
   fusoHorario: string;
   intervaloMinimoMinutos: number;

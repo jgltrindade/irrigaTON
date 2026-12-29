@@ -159,17 +159,25 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<DateTime?>("RespondidoEm")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int?>("SoloId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Tentativas")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("UltimoEnvioEm")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<double?>("VazaoLitrosPorMinuto")
+                        .HasColumnType("double");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CriadoEm");
 
                     b.HasIndex("DecisaoId");
+
+                    b.HasIndex("SoloId");
 
                     b.HasIndex("Estado", "CriadoEm");
 
@@ -348,6 +356,13 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("Cultura")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int?>("LimiteDiarioMinutos")
+                        .HasColumnType("int");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -413,6 +428,9 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .HasColumnType("int")
                         .HasColumnName("IrrigadorSoloId");
 
+                    b.Property<double?>("VazaoLitrosPorMinuto")
+                        .HasColumnType("double");
+
                     b.HasIndex("SoloId")
                         .IsUnique();
 
@@ -460,6 +478,11 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .HasForeignKey("IrrigadorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("IrrigaTon.Api.Dados.Solo", null)
+                        .WithMany()
+                        .HasForeignKey("SoloId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Decisao");
                 });

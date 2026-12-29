@@ -86,7 +86,7 @@ export class PaginaAgendamentos {
   }
 
   protected novo() {
-    this.r = vazio(this.store.regras()?.duracaoDaRegaSegundos ?? 10);
+    this.r = vazio(10);
     this.abrir(0);
   }
 

@@ -37,6 +37,7 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
         {
             e.ToTable("solos");
             e.Property(s => s.Nome).HasMaxLength(80);
+            e.Property(s => s.Cultura).HasMaxLength(40);
             // Excluir um setor deixa os solos dele sem setor
             e.HasOne<Setor>().WithMany().HasForeignKey(s => s.SetorId).OnDelete(DeleteBehavior.SetNull);
 
@@ -132,6 +133,7 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             e.HasIndex(c => new { c.IrrigadorId, c.CriadoEm });
             e.HasIndex(c => c.CriadoEm);
             e.HasOne<Irrigador>().WithMany().HasForeignKey(c => c.IrrigadorId);
+            e.HasOne<Solo>().WithMany().HasForeignKey(c => c.SoloId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(c => c.Decisao).WithMany().HasForeignKey(c => c.DecisaoId);
         });
 

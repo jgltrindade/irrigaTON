@@ -9,7 +9,7 @@ public class ComandoTestes
     private static readonly DateTime Criado = new(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc);
     private static readonly OpcoesDeComando Opcoes = new(); // resposta em 10 s, 3 tentativas, validade de 60 s
 
-    private static Comando Ligar() => Comando.Novo("vaso-01", AcaoDaBomba.Ligar, 10, OrigemDoComando.Regra, Criado);
+    private static Comando Ligar() => Comando.Novo(new Irrigador { Id = "vaso-01" }, AcaoDaBomba.Ligar, 10, OrigemDoComando.Regra, Criado);
 
     [Fact]
     public void Comando_novo_esta_pendente_e_deve_ser_enviado()
@@ -129,7 +129,7 @@ public class ComandoTestes
     [Fact]
     public void Desligar_nao_tem_duracao_mas_manda_zero_ao_aparelho()
     {
-        var c = Comando.Novo("vaso-01", AcaoDaBomba.Desligar, 30, OrigemDoComando.Manual, Criado);
+        var c = Comando.Novo(new Irrigador { Id = "vaso-01" }, AcaoDaBomba.Desligar, 30, OrigemDoComando.Manual, Criado);
 
         Assert.Null(c.DuracaoSegundos);
         using var json = JsonDocument.Parse(c.ParaMqtt());

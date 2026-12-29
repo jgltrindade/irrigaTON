@@ -11,6 +11,8 @@ public enum MotivoDaDecisao
     SemLeituraRecente,
     AguardandoIntervalo,
     UmidadeAdequada,
+    /// <summary>O solo já recebeu toda a rega que pode num dia.</summary>
+    LimiteDiario,
     UmidadeCritica,
     SemPrevisao,
     ChuvaPrevista,
@@ -27,9 +29,11 @@ public record LeituraDoSensor(string SensorId, bool Online, double Umidade, Date
 /// <param name="Sensores">Um item por sensor de umidade associado, com a última leitura válida dele (nulo se não houver).</param>
 /// <param name="UltimaRegaEm">Quando foi criado o último comando de ligar que deu certo ou está a caminho.</param>
 /// <param name="Limites">Os limites de umidade do solo dele. Nulo quando o solo usa os padrões.</param>
+/// <param name="LimiteDiarioMinutos">O limite diário de rega do solo dele. Nulo quando o solo usa o padrão.</param>
+/// <param name="RegadoHojeSegundos">Quanto o solo dele já foi regado hoje, pela regra, por agendamento ou à mão.</param>
 public record EstadoDoIrrigador(
     bool Online, bool Ligado, IReadOnlyList<LeituraDoSensor?> Sensores, DateTime? UltimaRegaEm,
-    LimitesDeUmidade? Limites = null);
+    LimitesDeUmidade? Limites = null, int? LimiteDiarioMinutos = null, double RegadoHojeSegundos = 0);
 
 /// <param name="UmidadeMedia">A média dos sensores usados, ou nula se nenhum serviu.</param>
 public record Veredito(
@@ -45,7 +49,7 @@ public static class MotorDeDecisao
     public static Veredito Decidir(
         EstadoDoIrrigador irrigador, PrevisaoDoTempo? previsao, RegrasDeIrrigacao padrao, DateTime agora)
     {
-        var regras = padrao.Para(irrigador.Limites);
+        var regras = padrao.Para(irrigador.Limites, irrigador.LimiteDiarioMinutos);
 
         // Primeiro, o que impede qualquer decisão
         if (!irrigador.Online)
@@ -74,18 +78,40 @@ public static class MotorDeDecisao
             return Nao(MotivoDaDecisao.UmidadeAdequada,
                 $"{texto} não está abaixo de {Numero(regras.UmidadeMinima)}%", umidade);
 
+        // Vale até para a umidade crítica: um sensor preso no zero pediria água o dia inteiro
+        var restante = regras.LimiteDiarioMinutos is > 0 and var limite
+            ? (int)Math.Floor(limite * 60 - irrigador.RegadoHojeSegundos)
+            : int.MaxValue;
+        if (restante < 1)
+            return Nao(MotivoDaDecisao.LimiteDiario,
+                $"{texto}, mas o solo chegou ao limite de {regras.LimiteDiarioMinutos} min de rega por dia", umidade);
+
+        var (duracao, tempo) = Tempo(umidade.Valor, regras, restante);
+
         if (umidade.Valor < regras.UmidadeCritica)
             return Sim(MotivoDaDecisao.UmidadeCritica,
-                $"{texto} é crítica: rega sem olhar a previsão", regras.DuracaoDaRegaSegundos, umidade);
+                $"{texto} é crítica, sem olhar a previsão: {tempo}", duracao, umidade);
 
         if (previsao is null)
             return Sim(MotivoDaDecisao.SemPrevisao,
-                $"{texto} e previsão indisponível: rega por segurança", regras.DuracaoDaRegaSegundos, umidade);
+                $"{texto} e previsão indisponível, rega por segurança: {tempo}", duracao, umidade);
 
         if (ChuvaPrevista(previsao, regras))
             return Nao(MotivoDaDecisao.ChuvaPrevista, $"{texto}, mas {TextoDaChuva(previsao)}", umidade);
 
-        return Sim(MotivoDaDecisao.SoloSeco, $"{texto} e sem chuva prevista", regras.DuracaoDaRegaSegundos, umidade);
+        return Sim(MotivoDaDecisao.SoloSeco, $"{texto} e sem chuva prevista: {tempo}", duracao, umidade);
+    }
+
+    /// <summary>Quanto regar e por quê: até o alvo, o máximo de uma vez ou o que resta do dia, o que for menor.</summary>
+    private static (int Segundos, string Texto) Tempo(double umidade, RegrasDeIrrigacao regras, int restante)
+    {
+        var segundos = regras.DuracaoPara(umidade);
+        if (restante < segundos) return (restante, $"{restante} s, o que resta do limite do dia");
+
+        var chega = umidade + segundos * regras.UmidadePorSegundo >= regras.Alvo();
+        return (segundos, chega
+            ? $"{segundos} s para chegar a {Numero(regras.Alvo())}%"
+            : $"{segundos} s, o máximo de uma vez");
     }
 
     /// <summary>

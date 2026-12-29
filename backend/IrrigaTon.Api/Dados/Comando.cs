@@ -32,6 +32,13 @@ public class Comando
 
     public Guid Id { get; private init; }
     public required string IrrigadorId { get; init; }
+
+    /// <summary>O solo em que o irrigador estava. Fica no comando porque o irrigador pode mudar de solo depois.</summary>
+    public int? SoloId { get; private init; }
+
+    /// <summary>A vazão do irrigador na hora, para o consumo antigo não mudar se ela for corrigida.</summary>
+    public double? VazaoLitrosPorMinuto { get; private init; }
+
     public AcaoDaBomba Acao { get; private init; }
     public int? DuracaoSegundos { get; private init; }
     public OrigemDoComando Origem { get; private init; }
@@ -50,11 +57,13 @@ public class Comando
     public string? Erro { get; private set; }
 
     public static Comando Novo(
-        string irrigadorId, AcaoDaBomba acao, int? duracaoSegundos, OrigemDoComando origem, DateTime agora,
+        Irrigador irrigador, AcaoDaBomba acao, int? duracaoSegundos, OrigemDoComando origem, DateTime agora,
         Decisao? decisao = null) => new()
     {
         Id = Guid.NewGuid(),
-        IrrigadorId = irrigadorId,
+        IrrigadorId = irrigador.Id,
+        SoloId = irrigador.SoloId,
+        VazaoLitrosPorMinuto = irrigador.VazaoLitrosPorMinuto,
         Acao = acao,
         DuracaoSegundos = acao == AcaoDaBomba.Ligar ? duracaoSegundos : null,
         Origem = origem,

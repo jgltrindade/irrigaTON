@@ -3,6 +3,7 @@ using IrrigaTon.Api.Acesso;
 using IrrigaTon.Api.Agendamentos;
 using IrrigaTon.Api.Cadastro;
 using IrrigaTon.Api.Comandos;
+using IrrigaTon.Api.Consumo;
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Irrigacao;
@@ -48,6 +49,7 @@ builder.Services.AddSingleton<ServicoDePrevisao>();
 // Regra automática e agendamentos
 builder.Services.Configure<RegrasDeIrrigacao>(builder.Configuration.GetSection("Irrigacao"));
 builder.Services.Configure<FaixaDePh>(builder.Configuration.GetSection("Ph"));
+builder.Services.Configure<List<Cultura>>(builder.Configuration.GetSection("Culturas"));
 builder.Services.Configure<OpcoesDeAgendamento>(builder.Configuration.GetSection("Agendamentos"));
 builder.Services.AddHostedService<AvaliadorDeIrrigacao>();
 builder.Services.AddHostedService<ExecutorDeAgendamentos>();
@@ -77,6 +79,7 @@ app.UseAuthorization();
 EndpointsDeAcesso.Mapear(app);
 EndpointsDeCadastro.Mapear(app);
 EndpointsDeOperacao.Mapear(app);
+EndpointsDeConsumo.Mapear(app);
 EndpointsDeAgendamentos.Mapear(app);
 
 app.Run();
