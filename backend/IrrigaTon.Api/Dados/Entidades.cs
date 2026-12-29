@@ -28,6 +28,12 @@ public class Solo
     /// <summary>Nula quando o solo usa a faixa padrão da fazenda (seção Ph da configuração).</summary>
     public FaixaDePh? FaixaDePh { get; set; }
 
+    /// <summary>O que está plantado. Só informa: quem decide a rega são os limites.</summary>
+    public string? Cultura { get; set; }
+
+    /// <summary>Quanto a regra pode regar este solo por dia. Nulo quando usa o padrão da fazenda.</summary>
+    public int? LimiteDiarioMinutos { get; set; }
+
     public DateTime CriadoEm { get; init; }
 }
 
@@ -105,6 +111,9 @@ public class Irrigador : Aparelho
 
     /// <summary>Desligada, o irrigador só rega por agendamento ou comando manual.</summary>
     public bool RegaAutomatica { get; set; } = true;
+
+    /// <summary>Quanta água ele solta, para o consumo ser medido em litros. Nula quando ninguém informou.</summary>
+    public double? VazaoLitrosPorMinuto { get; set; }
 
     /// <summary>Ligado de verdade agora: o aviso de desligar pode ter se perdido.</summary>
     public bool LigadoEm(DateTime agora) => Ligado && (DesligaEm is null || DesligaEm > agora);

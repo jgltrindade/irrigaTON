@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import {
-  Acao, Agendamento, Comando, ComandosDoSetor, Configuracao, Decisao, Fazenda, Grandeza, Irrigador,
+  Acao, Agendamento, Comando, ComandosDoSetor, Configuracao, Consumo, Decisao, Fazenda, Grandeza, Irrigador,
   PedidoDeAgendamento, PedidoDeSolo, PontoDaSerie, Previsao, Sensor, Setor, Solo,
 } from './modelos';
 
@@ -65,6 +65,11 @@ export class ApiService {
     return pontos.map((p) => ({ em: p.em, valor: p[campo], sensores: p.sensores }));
   }
 
+  /** A água de cada solo, do dia mais antigo até hoje. */
+  consumo(dias: number) {
+    return this.pegar(this.http.get<Consumo>('/api/consumo', { params: { dias } }));
+  }
+
   decisoes(irrigador: string, limite: number) {
     return this.pegar(this.http.get<Decisao[]>(`/api/irrigadores/${id(irrigador)}/decisoes`, { params: { limite } }));
   }
@@ -107,13 +112,14 @@ export class ApiService {
     return this.pegar(this.http.delete<void>(`/api/solos/${solo}`));
   }
 
-  cadastrarIrrigador(pedido: { id: string; nome: string; soloId: number | null }) {
+  cadastrarIrrigador(pedido: { id: string; nome: string; soloId: number | null; vazaoLitrosPorMinuto: number | null }) {
     return this.pegar(this.http.post<Irrigador>('/api/irrigadores', { ...pedido, regaAutomatica: true }));
   }
 
-  atualizarIrrigador(irrigador: Irrigador, mudancas: Partial<Pick<Irrigador, 'nome' | 'soloId' | 'regaAutomatica'>>) {
-    const { nome, soloId, regaAutomatica } = { ...irrigador, ...mudancas };
-    return this.pegar(this.http.put<Irrigador>(`/api/irrigadores/${id(irrigador.id)}`, { nome, soloId, regaAutomatica }));
+  atualizarIrrigador(irrigador: Irrigador, mudancas: Partial<Pick<Irrigador, 'nome' | 'soloId' | 'regaAutomatica' | 'vazaoLitrosPorMinuto'>>) {
+    const { nome, soloId, regaAutomatica, vazaoLitrosPorMinuto } = { ...irrigador, ...mudancas };
+    return this.pegar(this.http.put<Irrigador>(
+      `/api/irrigadores/${id(irrigador.id)}`, { nome, soloId, regaAutomatica, vazaoLitrosPorMinuto }));
   }
 
   removerIrrigador(irrigador: string) {

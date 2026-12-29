@@ -1,3 +1,4 @@
+using IrrigaTon.Api.Consumo;
 using IrrigaTon.Api.Dados;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,8 +7,9 @@ namespace IrrigaTon.Api.Irrigacao;
 /// <summary>Monta o que a regra precisa saber de cada irrigador, com poucas consultas para a fazenda toda.</summary>
 public static class EstadoDosIrrigadores
 {
+    /// <param name="inicioDoDia">Quando o dia da fazenda começou, em UTC: o limite diário conta daí.</param>
     public static async Task<Dictionary<string, EstadoDoIrrigador>> CarregarAsync(
-        IrrigaTonDbContext db, IEnumerable<Irrigador> irrigadores, DateTime agora, CancellationToken ct)
+        IrrigaTonDbContext db, IEnumerable<Irrigador> irrigadores, DateTime agora, DateTime inicioDoDia, CancellationToken ct)
     {
         // Só os de umidade decidem a rega; um solo só com sensores de pH fica sem sensores para a regra
         var sensores = (await db.Sensores.AsNoTracking()
@@ -15,10 +17,12 @@ public static class EstadoDosIrrigadores
                 .ToListAsync(ct))
             .ToLookup(s => s.SoloId!.Value);
 
-        // Só os solos que não seguem os padrões
-        var limites = (await db.Solos.AsNoTracking().ToListAsync(ct))
-            .Where(s => s.LimitesDeUmidade is not null)
-            .ToDictionary(s => s.Id, s => s.LimitesDeUmidade);
+        var solos = await db.Solos.AsNoTracking().ToDictionaryAsync(s => s.Id, ct);
+
+        var regadoHoje = (await Regas.CarregarAsync(db, inicioDoDia, agora, ct))
+            .Where(r => r.SoloId is not null)
+            .GroupBy(r => r.SoloId!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(r => r.Segundos));
 
         // Conta como rega o comando de ligar que deu certo ou ainda está a caminho.
         // Se o aparelho recusou ou não respondeu, a regra pode tentar de novo na próxima rodada.
@@ -31,16 +35,22 @@ public static class EstadoDosIrrigadores
             .Select(g => new { IrrigadorId = g.Key, Em = g.Max(c => c.CriadoEm) })
             .ToDictionaryAsync(r => r.IrrigadorId, r => r.Em, ct);
 
-        return irrigadores.ToDictionary(i => i.Id, i => new EstadoDoIrrigador(
-            i.Online,
-            i.LigadoEm(agora),
-            (i.SoloId is { } solo ? sensores[solo] : [])
-                .Select(s => s is { UltimaLeituraEm: { } em, UltimaUmidade: { } umidade }
-                    ? new LeituraDoSensor(s.Id, s.Online, umidade, em)
-                    : null)
-                .ToList(),
-            ultimasRegas.TryGetValue(i.Id, out var rega) ? rega : null,
-            i.SoloId is { } id ? limites.GetValueOrDefault(id) : null));
+        return irrigadores.ToDictionary(i => i.Id, i =>
+        {
+            var solo = i.SoloId is { } id ? solos.GetValueOrDefault(id) : null;
+            return new EstadoDoIrrigador(
+                i.Online,
+                i.LigadoEm(agora),
+                (solo is null ? [] : sensores[solo.Id])
+                    .Select(s => s is { UltimaLeituraEm: { } em, UltimaUmidade: { } umidade }
+                        ? new LeituraDoSensor(s.Id, s.Online, umidade, em)
+                        : null)
+                    .ToList(),
+                ultimasRegas.TryGetValue(i.Id, out var rega) ? rega : null,
+                solo?.LimitesDeUmidade,
+                solo?.LimiteDiarioMinutos,
+                solo is null ? 0 : regadoHoje.GetValueOrDefault(solo.Id));
+        });
     }
 
     /// <summary>A decisão gravada a partir de um veredito, com a previsão usada.</summary>

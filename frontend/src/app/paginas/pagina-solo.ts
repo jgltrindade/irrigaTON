@@ -1,6 +1,7 @@
 import { Component, OnDestroy, computed, effect, inject, input, numberAttribute, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { AguaPorDia, Periodo } from '../componentes/agua-por-dia';
 import { BotoesDeRega } from '../componentes/botoes-de-rega';
 import { GraficoDoSolo } from '../componentes/grafico-do-solo';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
@@ -9,9 +10,10 @@ import { LeituraDoSensor, MedidorDeSolo } from '../componentes/medidor-de-solo';
 import { TabelaDeComandos } from '../componentes/tabela-de-comandos';
 import { descreverSensores, progressoDaRega, retornoDoComando } from '../componentes/situacao';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
+import { deHoje, porDia } from '../dados/consumo';
 import { FazendaStore } from '../dados/fazenda.store';
-import { formatarHoraCurta, formatarNumero, formatarQuando, haQuantoTempo } from '../dados/formatos';
-import { limitesDe } from '../dados/limites';
+import { formatarHoraCurta, formatarNumero, formatarQuando, formatarTempo, haQuantoTempo } from '../dados/formatos';
+import { alvoDaRega, limiteDiarioDe, limitesDe } from '../dados/limites';
 import {
   descreverQuando, irrigadorLigado, leituraValida, phMedio, trechosDeRega, ultimoValor, umidadeMedia,
 } from '../dados/mesclagem';
@@ -20,7 +22,7 @@ import { Relogio } from '../dados/relogio';
 /** Um solo de perto: a umidade média e o pH dos seus sensores, o histórico e, se tiver irrigador, o controle. */
 @Component({
   selector: 'app-pagina-solo',
-  imports: [BotoesDeRega, FormsModule, GraficoDoSolo, IconeDeEstado, ListaDeDecisoes, MedidorDeSolo, RouterLink, TabelaDeComandos],
+  imports: [AguaPorDia, BotoesDeRega, FormsModule, GraficoDoSolo, IconeDeEstado, ListaDeDecisoes, MedidorDeSolo, RouterLink, TabelaDeComandos],
   templateUrl: './pagina-solo.html',
   styleUrl: './pagina-solo.css',
 })
@@ -51,7 +53,26 @@ export class PaginaSolo implements OnDestroy {
   protected readonly limitesProprios = computed(() => {
     const solo = this.solo();
     const quais = [solo?.limitesDeUmidade ? 'umidade' : '', solo?.faixaDePh ? 'pH' : ''].filter(Boolean);
-    return quais.length ? `Este solo tem limites próprios de ${quais.join(' e de ')}.` : null;
+    if (!quais.length) return null;
+    return `Este solo tem limites próprios de ${quais.join(' e de ')}${solo?.cultura ? `, para ${solo.cultura.toLowerCase()}` : ''}.`;
+  });
+
+  protected readonly alvo = computed(() => alvoDaRega(this.limites().umidade, this.store.regras()?.folgaDaRega ?? 10));
+  protected readonly limiteDiario = computed(() => limiteDiarioDe(this.solo(), this.store.regras()?.limiteDiarioMinutos ?? null));
+
+  protected readonly periodo = signal<Periodo>(null);
+  /** A água deste solo, dia a dia. Nula num solo que só mede e nunca foi regado. */
+  protected readonly agua = computed(() => {
+    const consumo = this.store.consumo();
+    if (!consumo) return null;
+    const dias = porDia(consumo, (id) => id === this.id());
+    return this.irrigador() || dias.some((d) => d.segundos > 0) ? dias : null;
+  });
+  protected readonly sobreAAgua = computed(() => {
+    const { segundos } = deHoje(this.store.consumo(), this.id());
+    const limite = this.limiteDiario();
+    const regou = segundos ? `Regou ${formatarTempo(segundos)} hoje` : 'Ainda não regou hoje';
+    return limite && this.irrigador()?.regaAutomatica ? `${regou}. O limite da regra é ${formatarTempo(limite)} por dia.` : `${regou}.`;
   });
 
   /** Cada sensor para a lista embaixo do cubo, com o mesmo número que ele tem no desenho. */
@@ -126,7 +147,10 @@ export class PaginaSolo implements OnDestroy {
   constructor() {
     effect(() => {
       const id = this.id();
-      untracked(() => this.store.abrirSolo(id));
+      untracked(() => {
+        this.store.abrirSolo(id);
+        this.periodo.set(null);
+      });
     });
   }
 

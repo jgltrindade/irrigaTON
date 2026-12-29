@@ -131,6 +131,7 @@
     border: 1px solid var(--linha);
   }
   figure.metade img { width: 62%; }
+  figure.estreita img { width: 48%; }
   figure.celular { float: right; width: 52mm; margin: 0 0 4mm 7mm; }
   figcaption { font-size: 9pt; color: var(--tinta-suave); margin-top: 2mm; }
 
@@ -160,6 +161,8 @@
   th { font-weight: 750; color: var(--tinta-suave); font-size: 9pt; }
   tr { break-inside: avoid; }
   td:first-child { white-space: nowrap; font-weight: 650; }
+  tr:first-child:has(th) ~ tr td:first-child { white-space: normal; width: 52mm; }
+  a { color: var(--agua); }
 
   .sumario { list-style: none; padding: 0; margin: 4mm 0 0; }
   .sumario li { display: flex; gap: 4mm; padding: 2.4mm 0; border-bottom: 1px solid var(--linha); margin: 0; }
@@ -179,7 +182,7 @@
     IrrigaTON
   </div>
   <h1>Guia de uso</h1>
-  <p class="sub">Como ligar o sistema, acompanhar a fazenda, regar, criar rotinas e cuidar dos aparelhos pelo painel.</p>
+  <p class="sub">Como ligar o sistema, acompanhar a fazenda, regar, criar rotinas e cuidar dos solos e aparelhos pelo painel.</p>
   <div class="agua">
     <svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z" fill="#8cc0ff"/></svg>
   </div>
@@ -194,27 +197,30 @@
 
 <section class="nova-pagina">
   <div class="abertura"><h2>O que tem neste guia</h2>
-  <p class="lead">O IrrigaTON rega cada área da fazenda quando o solo seca, a não ser que a chuva esteja chegando. Sensores medem a umidade, irrigadores ligam a água, e o painel mostra tudo ao vivo e deixa você regar na hora que quiser.</p>
+  <p class="lead">O IrrigaTON rega cada solo da fazenda quando ele seca, a não ser que a chuva esteja chegando. Sensores medem a umidade e o pH, irrigadores ligam a água, e o painel mostra tudo ao vivo e deixa você regar na hora que quiser.</p>
   </div>
   <ol class="sumario">
     <li><span>1</span><span>Ligar e desligar o sistema</span></li>
     <li><span>2</span><span>Como o painel se organiza</span></li>
     <li><span>3</span><span>A tela Fazenda</span></li>
     <li><span>4</span><span>Regar e parar</span></li>
-    <li><span>5</span><span>Precisa de você</span></li>
-    <li><span>6</span><span>A tela de um irrigador</span></li>
-    <li><span>7</span><span>Agendamentos</span></li>
-    <li><span>8</span><span>Aparelhos: setores, irrigadores e sensores</span></li>
-    <li><span>9</span><span>Tema escuro e celular</span></li>
-    <li><span>10</span><span>Quando algo não sai como esperado</span></li>
+    <li><span>5</span><span>A regra automática</span></li>
+    <li><span>6</span><span>Precisa de você</span></li>
+    <li><span>7</span><span>Quanta água foi usada</span></li>
+    <li><span>8</span><span>A tela de um solo</span></li>
+    <li><span>9</span><span>Agendamentos</span></li>
+    <li><span>10</span><span>Cadastro: setores, solos e aparelhos</span></li>
+    <li><span>11</span><span>Tema escuro e celular</span></li>
+    <li><span>12</span><span>Quando algo não sai como esperado</span></li>
   </ol>
 
   <h3>As palavras do painel</h3>
   <table>
-    <tr><td>Irrigador</td><td>O aparelho que liga e desliga a água de uma área, como uma linha de gotejamento.</td></tr>
-    <tr><td>Sensor</td><td>Mede a umidade do solo, de 0% a 100%. Cada sensor mede para um irrigador.</td></tr>
-    <tr><td>Setor</td><td>Um grupo de irrigadores, como um talhão. Dá para regar o setor inteiro de uma vez.</td></tr>
-    <tr><td>Regra automática</td><td>Rega sozinha quando a média dos sensores de um irrigador fica abaixo de 30%, a não ser que venha chuva.</td></tr>
+    <tr><td>Solo</td><td>Um pedaço da fazenda, como uma linha, um canteiro ou um viveiro. Você cadastra e associa a ele os aparelhos que tiver.</td></tr>
+    <tr><td>Setor</td><td>Um grupo de solos, como um talhão. Dá para regar o setor inteiro de uma vez.</td></tr>
+    <tr><td>Irrigador</td><td>O aparelho que liga e desliga a água de um solo. Um solo sem irrigador só mede.</td></tr>
+    <tr><td>Sensor</td><td>Mede a umidade ou o pH de um solo. Um solo pode ter só um tipo, os dois ou nenhum.</td></tr>
+    <tr><td>Regra automática</td><td>Rega sozinha quando a umidade média do solo fica abaixo da mínima dele, a não ser que venha chuva.</td></tr>
     <tr><td>Agendamento</td><td>Uma rega de rotina, em horários fixos ou a cada tanto tempo.</td></tr>
   </table>
 </section>
@@ -237,14 +243,18 @@
 cd irrigaTON</pre></div></li>
     <li><div><strong>Crie o arquivo de configuração</strong> a partir do exemplo.
       <pre>copy .env.example .env</pre>
-      Abra o <code>.env</code> num editor de texto e troque <code>MYSQL_PASSWORD</code> e <code>MYSQL_ROOT_PASSWORD</code> por senhas suas. Esse arquivo não vai para o Git.</div></li>
+      Abra o <code>.env</code> num editor de texto e troque as senhas: as duas do MySQL, a <code>PAINEL_SENHA</code>, a <code>MQTT_SENHA_API</code> e o <code>MQTT_SEGREDO_DOS_APARELHOS</code>. Esse arquivo não vai para o Git.</div></li>
     <li><div><strong>Suba o sistema.</strong> Na primeira vez, o Docker baixa e compila tudo, o que leva alguns minutos.
       <pre>docker compose up -d --build</pre></div></li>
-    <li><div><strong>Abra o painel</strong> em <code>http://localhost:8080</code>. Quando o canto do menu mostrar <span class="bom">Ao vivo</span>, os dados estão chegando.</div></li>
+    <li><div><strong>Abra o painel</strong> em <code>http://localhost:8080</code> e entre com o <code>PAINEL_USUARIO</code> (<code>fazenda</code>, se você não mudou) e a <code>PAINEL_SENHA</code>. Quando o topo da página mostrar <span class="bom">Ao vivo</span>, os dados estão chegando.</div></li>
   </ol>
+  <figure class="metade">
+    <img src="imagens/entrada.jpg" alt="A tela de entrada, com usuário e senha" />
+    <figcaption>A entrada. A sessão dura 14 dias sem uso, neste navegador.</figcaption>
+  </figure>
 
   <div class="nota">
-    <p>Com o banco vazio, o sistema já cria uma <strong>fazenda de exemplo</strong>: Talhão Norte e Talhão Sul, quatro irrigadores (Linha 1 a Linha 4), dois sensores em cada um e duas rotinas de rega. Para começar vazio, ponha <code>DEMONSTRACAO=false</code> no <code>.env</code> antes de subir.</p>
+    <p>Com o banco vazio, o sistema já cria uma <strong>fazenda de exemplo</strong>: Talhão Norte e Talhão Sul, cinco solos (Linha 1 a Linha 5) com um irrigador cada, e duas rotinas de rega. Para começar vazio, ponha <code>DEMONSTRACAO=false</code> no <code>.env</code> antes de subir. As imagens deste guia são da <a href="https://jgltrindade.github.io/irrigaTON/">demonstração na internet</a>, que tem um solo a mais e nenhuma tela de entrada.</p>
   </div>
 
   <h3>No dia a dia</h3>
@@ -263,13 +273,14 @@ cd irrigaTON</pre></div></li>
 
 <section>
   <div class="abertura"><h2>2. Como o painel se organiza</h2>
-  <p>O menu à esquerda leva às três telas:</p>
+  <p>O topo da página leva às três telas. No celular, elas ficam numa cápsula no pé da tela.</p>
   <table>
     <tr><td>Fazenda</td><td>A operação do dia a dia: quem está regando, o que precisa de atenção, e os botões para regar.</td></tr>
     <tr><td>Agendamentos</td><td>As regas de rotina.</td></tr>
-    <tr><td>Aparelhos</td><td>O cadastro: setores, irrigadores, sensores e quem mede para quem.</td></tr>
+    <tr><td>Cadastro</td><td>Os setores, os solos, os aparelhos de cada um e os limites.</td></tr>
   </table>
-  <p>No pé do menu ficam o <strong>estado da conexão</strong> e o <strong>botão de tema</strong>, que troca entre claro e escuro.</p>
+  </div>
+  <p>Um toque no nome de um solo abre a tela dele. À direita, no topo, ficam o <strong>estado da conexão</strong>, o <strong>botão de tema</strong> e o de <strong>sair</strong>.</p>
   <table>
     <tr><td><span class="bom">Ao vivo</span></td><td>Tudo chegando em tempo real. Não precisa recarregar a página.</td></tr>
     <tr><td>Conectando</td><td>O painel acabou de abrir e está buscando os dados.</td></tr>
@@ -279,39 +290,41 @@ cd irrigaTON</pre></div></li>
 </section>
 
 <section>
-  <h2>3. A tela Fazenda</h2>
+  <div class="abertura"><h2>3. A tela Fazenda</h2>
   <p class="lead">É a tela de abertura. Em poucos segundos ela responde a três perguntas: o que está regando, o que precisa de mim, e se vai chover.</p>
   <figure>
     <img src="imagens/fazenda.jpg" alt="A tela Fazenda" />
-    <figcaption>A Fazenda com o resumo, a régua das próximas horas, os blocos de cada irrigador por setor e, à direita, o que precisa de você.</figcaption>
+    <figcaption>A Fazenda com o resumo, a régua das próximas horas, os solos de cada setor e, à direita, o que precisa de você.</figcaption>
   </figure>
   </div>
 
   <h3>Abas de setor</h3>
-  <p>Ao lado do título, <strong>Todos</strong> mostra a fazenda inteira, e cada setor mostra só os irrigadores dele.</p>
+  <p>Ao lado do título, <strong>Todos</strong> mostra a fazenda inteira, e cada setor mostra só os solos dele.</p>
 
   <h3>O resumo</h3>
   <p>A faixa logo abaixo do título tem sempre as mesmas partes, para a página não pular quando algo muda:</p>
   <ul>
     <li><strong>Regando:</strong> quantos estão regando agora, e quais.</li>
-    <li><strong>Precisam de você:</strong> quantos problemas pedem uma ação sua (veja a seção 5).</li>
-    <li><strong>Offline:</strong> quantos aparelhos perderam a conexão.</li>
+    <li><strong>Precisam de você:</strong> quantos solos pedem uma ação sua (veja a seção 6).</li>
+    <li><strong>Offline:</strong> quantos perderam a conexão.</li>
     <li><strong>Chuva nas próximas 6 h:</strong> quanto deve chover e a maior chance no período, segundo o Open-Meteo.</li>
     <li><strong>Parar todos:</strong> desliga de uma vez todos que estão regando. Fica apagado quando nada rega.</li>
   </ul>
-  <p>Regando, Precisam de você e Offline também são filtros: um toque mostra só os irrigadores daquele grupo, e outro toque volta a mostrar todos.</p>
+  <p>Regando, Precisam de você e Offline também são filtros: um toque mostra só os solos daquele grupo, e outro toque volta a mostrar todos.</p>
 
   <h3>A régua das próximas horas</h3>
   <p>Mostra as próximas 12 horas. A faixa listrada é a chuva prevista, e cada marca com horário é uma rega agendada. Passe o mouse ou o foco do teclado sobre uma marca para ver o nome do agendamento.</p>
 
-  <h3>Os blocos</h3>
-  <p>Cada irrigador tem um bloco com a umidade média do solo, o nome, a situação e quantos sensores entraram na média. Um toque no nome abre a tela do irrigador.</p>
+  <h3>Os solos</h3>
+  <p>Cada solo tem um bloco com o que ele mede: a umidade média, o pH ou os dois lado a lado. No desenho, a terra molhada sobe até a umidade atual.</p>
   <table>
-    <tr><td><span class="bom">Umidade adequada</span></td><td>30% ou mais. Não precisa regar.</td></tr>
-    <tr><td><span class="atencao">Solo seco</span></td><td>Abaixo de 30%. A regra vai regar, a não ser que venha chuva.</td></tr>
-    <tr><td><span class="critico">Umidade crítica</span></td><td>Abaixo de 15%. A regra rega mesmo com chuva prevista.</td></tr>
-    <tr><td>Regando, desliga em…</td><td>A água está ligada, com a contagem até desligar.</td></tr>
-    <tr><td><span class="critico">Offline</span></td><td>O aparelho perdeu a conexão. Os botões de regar ficam apagados até ele voltar.</td></tr>
+    <tr><td><span class="bom">Adequada</span></td><td>Na umidade mínima do solo ou acima. Não precisa regar.</td></tr>
+    <tr><td><span class="atencao">Baixa</span></td><td>Abaixo da mínima. A regra vai regar, a não ser que venha chuva.</td></tr>
+    <tr><td><span class="critico">Crítica</span></td><td>Abaixo da crítica. A regra rega mesmo com chuva prevista.</td></tr>
+    <tr><td><span class="atencao">Alta</span></td><td>Acima da máxima, nos solos que têm uma.</td></tr>
+    <tr><td>pH baixo ou alto</td><td>Fora da faixa boa do solo. Regar não corrige: é preciso tratar o solo.</td></tr>
+    <tr><td>Desliga em…</td><td>A água está ligada, com a contagem até desligar.</td></tr>
+    <tr><td><span class="critico">Offline</span></td><td>O irrigador perdeu a conexão. Os botões de regar ficam apagados até ele voltar.</td></tr>
   </table>
 </section>
 
@@ -320,77 +333,108 @@ cd irrigaTON</pre></div></li>
   <p class="lead">Regar é um toque. O painel mostra o pedido saindo, chegando e sendo confirmado pelo aparelho.</p>
   </div>
 
-  <h3>Um irrigador</h3>
-  <p>No bloco, toque em <strong>10 s</strong>, <strong>30 s</strong> ou <strong>1 min</strong> ao lado de <strong>Regar</strong>. Enquanto a água corre, o bloco <strong>enche como uma caixa d'água</strong>: começa vazio e fica cheio quando a rega termina. Para interromper antes, toque em <strong>Parar a rega</strong>.</p>
-  <figure class="metade">
-    <img src="imagens/bloco-regando.png" alt="Bloco da Linha 1 regando, cheio de água até quase o topo" />
-    <figcaption>A Linha 1 no fim de uma rega de 1 min: a água subiu quase até o topo. Embaixo, o andamento do pedido.</figcaption>
+  <h3>Um solo</h3>
+  <p>No bloco, toque em <strong>10 s</strong>, <strong>30 s</strong> ou <strong>1 min</strong> embaixo de <strong>Regar</strong>. Enquanto a água corre, o bloco <strong>enche como uma caixa d'água</strong>: começa vazio e fica cheio quando a rega termina. Para interromper antes, toque em <strong>Parar a rega</strong>.</p>
+  <figure class="estreita">
+    <img src="imagens/bloco-regando.jpg" alt="Bloco da Linha 2 regando, com a água acima do cubo de terra" />
+    <figcaption>A Linha 2 no meio de uma rega de 30 s. Embaixo, o andamento do pedido.</figcaption>
   </figure>
-  <p>Embaixo do bloco aparece quem pediu e como está o pedido, por exemplo <span class="bom">Você pediu 1 min de rega: confirmado.</span> Os pedidos da regra automática aparecem da mesma forma: <em>A regra pediu 10 s de rega</em>.</p>
+  <p>Embaixo do bloco aparece quem pediu e como está o pedido, por exemplo <span class="bom">Você pediu 30 s de rega: confirmado.</span> Os pedidos da regra automática aparecem da mesma forma: <em>A regra pediu 14 s de rega</em>.</p>
 
   <h3>Um setor inteiro</h3>
-  <p>Ao lado do nome do setor há os mesmos botões. Eles regam todos os irrigadores do setor, e <strong>Parar</strong> aparece quando algum deles está regando. Irrigadores offline ficam de fora, e o painel avisa quais.</p>
+  <p>Ao lado do nome do setor há os mesmos botões. Eles regam todos os solos do setor que têm irrigador, e <strong>Parar</strong> aparece quando algum deles está regando. Irrigadores offline ficam de fora, e o painel avisa quais.</p>
 
   <h3>Outra duração</h3>
-  <p>Na tela do irrigador, o campo <strong>Outra duração</strong> aceita de 1 a 300 segundos.</p>
+  <p>Na tela do solo, o campo <strong>Outra duração</strong> aceita de 1 a 300 segundos.</p>
 
   <h3>O caminho de um pedido</h3>
   <table>
-    <tr><td>Na fila</td><td>O pedido foi registrado e vai sair em instantes.</td></tr>
-    <tr><td>Esperando o aparelho</td><td>O pedido saiu. Sem resposta em 10 s, é enviado de novo, até 3 vezes.</td></tr>
+    <tr><td>Esperando o irrigador</td><td>O pedido foi registrado e saiu. Sem resposta em 10 s, é enviado de novo, até 3 vezes.</td></tr>
     <tr><td><span class="bom">Confirmado</span></td><td>O aparelho fez o que foi pedido.</td></tr>
     <tr><td><span class="critico">Recusado</span></td><td>O aparelho respondeu que não pôde, com o motivo.</td></tr>
-    <tr><td><span class="atencao">Sem resposta</span></td><td>O aparelho não respondeu depois de 3 envios, ou o pedido passou de 1 min sem sair. Ele não é mais enviado, porque o solo pode ter mudado.</td></tr>
+    <tr><td><span class="atencao">Não respondeu</span></td><td>O aparelho não respondeu depois de 3 envios, ou o pedido passou de 1 min sem sair. Ele não é mais enviado, porque o solo pode ter mudado.</td></tr>
   </table>
   <div class="nota"><p>Um pedido repetido nunca rega duas vezes: o aparelho reconhece a repetição, confirma de novo e não repete a ação.</p></div>
 </section>
 
 <section>
-  <div class="abertura"><h2>5. Precisa de você</h2>
-  <p class="lead">A coluna à direita da Fazenda junta tudo que a regra e os agendamentos não resolvem sozinhos. Quando está vazia, mostra <span class="bom">Nada precisa de você agora</span>.</p>
+  <div class="abertura"><h2>5. A regra automática</h2>
+  <p class="lead">A cada 30 s, a regra olha a umidade média de cada solo com irrigador e decide se rega. Ela pode ser desligada solo a solo.</p>
   </div>
-  <p>Cada item vem com o botão que resolve:</p>
   <table>
-    <tr><th>Aviso</th><th>O que fazer</th></tr>
-    <tr><td>Linha 1 está offline</td><td>Verifique a energia e a rede do aparelho. Os pedidos voltam a funcionar quando ele reconectar.</td></tr>
-    <tr><td>Linha 1 não tem sensores</td><td><strong>Resolver em Aparelhos</strong>: associe pelo menos um sensor. Sem sensor, a regra não rega.</td></tr>
-    <tr><td>Linha 1 está sem leitura</td><td>Nenhum sensor dele mediu nos últimos 2 min. Veja os sensores em <strong>Ver irrigador</strong>.</td></tr>
-    <tr><td>Sensor 2, de Linha 1, parou de medir</td><td>Um sensor ficou fora da média. A média segue com os outros.</td></tr>
-    <tr><td>Linha 1 com solo seco</td><td>Aparece quando a regra automática dele está desligada. Regue pelo bloco ou ligue a regra.</td></tr>
-    <tr><td>Linha 1 não confirmou o pedido</td><td><strong>Pedir de novo</strong> reenvia o mesmo pedido.</td></tr>
-    <tr><td>2 sensores não medem para nenhum irrigador</td><td><strong>Resolver em Aparelhos</strong>: escolha para qual irrigador cada um mede.</td></tr>
+    <tr><th>Umidade do solo</th><th>O que a regra faz</th></tr>
+    <tr><td>Na mínima ou acima</td><td>Não rega. A mínima é 30%, se o solo não tiver a dele.</td></tr>
+    <tr><td>Abaixo da mínima</td><td>Rega, a não ser que venham pelo menos 2 mm de chuva nas próximas 6 h, com 60% de chance ou mais.</td></tr>
+    <tr><td>Abaixo da crítica</td><td>Rega mesmo com chuva prevista. A crítica é 15%, se o solo não tiver a dele.</td></tr>
   </table>
 
-  <h3>Próximas regas e comandos recentes</h3>
-  <p>Abaixo dos avisos ficam as <strong>próximas regas agendadas</strong>, com o horário e quanto falta, e os <strong>comandos recentes</strong> da fazenda inteira, com quem pediu e a situação de cada um.</p>
+  <h3>Quanto tempo ela rega</h3>
+  <p>O tempo de levar o solo até um pouco acima da mínima: a mínima mais 10 pontos. Um solo com 25% e mínima de 30% rega 10 s, para chegar a 40%. Cada rega fica entre 5 s e 1 min. Se não bastar, a regra espera 2 min, para a água chegar aos sensores, e avalia de novo.</p>
+
+  <h3>O limite diário</h3>
+  <p>Um sensor com defeito, sempre marcando seco, faria a regra regar sem parar. Por isso, quando um solo soma <strong>2 h de rega no dia</strong>, a regra para até o dia seguinte. Cada solo pode ter o próprio limite, no Cadastro.</p>
+  <div class="nota"><p>Toda a água do dia entra na conta, inclusive a dos agendamentos e a que você pediu. Mas o limite só segura a regra: os agendamentos e os seus pedidos continuam regando.</p></div>
 </section>
 
 <section>
-  <div class="abertura"><h2>6. A tela de um irrigador</h2>
-  <p class="lead">Abre com um toque no nome do irrigador. Tem tudo sobre ele: o solo agora, os últimos 30 minutos, e o porquê de cada rega.</p>
-  <figure>
-    <img src="imagens/irrigador.jpg" alt="Tela da Linha 1 regando, com o gráfico dos últimos 30 minutos" />
-    <figcaption>A Linha 1 no fim de uma rega: a umidade subiu de 13% para quase 100%.</figcaption>
+  <div class="abertura"><h2>6. Precisa de você</h2>
+  <p class="lead">A coluna à direita da Fazenda junta o que a regra e os agendamentos não resolvem sozinhos. Cada item vem com o botão que resolve.</p>
+  </div>
+  <table>
+    <tr><th>Aviso</th><th>O que fazer</th></tr>
+    <tr><td>Irrigador offline</td><td>Verifique a energia e a rede do aparelho. Os pedidos voltam a funcionar quando ele reconectar.</td></tr>
+    <tr><td>Solo sem sensores ou sem aparelho</td><td><strong>Resolver no Cadastro</strong>: associe os aparelhos dele. Sem sensor de umidade, a regra não rega.</td></tr>
+    <tr><td>Solo sem leitura</td><td>Nenhum sensor dele mediu nos últimos 2 min. Veja os sensores em <strong>Ver solo</strong>.</td></tr>
+    <tr><td>Sensor parou de medir</td><td>Ele ficou fora da média, que segue com os outros.</td></tr>
+    <tr><td>Solo seco ou umidade crítica</td><td>Aparece quando a regra está desligada ou o solo não tem irrigador. Regue pelo próprio aviso ou ligue a regra.</td></tr>
+    <tr><td>Limite de rega do dia</td><td>O solo já regou o máximo do dia e o sensor ainda marca seco. Veja se o sensor está com defeito e se a água está chegando. Se estiver tudo certo, aumente o limite do solo.</td></tr>
+    <tr><td>Umidade alta</td><td>Passou da máxima do solo. Confira os agendamentos e a drenagem.</td></tr>
+    <tr><td>pH baixo ou alto</td><td>Regar não corrige. É preciso tratar o solo.</td></tr>
+    <tr><td>Pedido recusado ou sem resposta</td><td><strong>Pedir de novo</strong> reenvia o mesmo pedido.</td></tr>
+    <tr><td>Aparelho sem solo</td><td><strong>Resolver no Cadastro</strong>: escolha em que solo ele está.</td></tr>
+  </table>
+  <p>Mais abaixo ficam a <strong>água</strong> da fazenda (seção 7), as <strong>próximas regas</strong> agendadas e os <strong>comandos recentes</strong>, com quem pediu e a situação de cada um.</p>
+</section>
+
+<section>
+  <div class="abertura"><h2>7. Quanta água foi usada</h2>
+  <p class="lead">O cartão Água, na Fazenda, mostra os últimos 7 dias em litros e quanto foi para cada setor e cada solo.</p>
+  <figure class="estreita">
+    <img src="imagens/agua.jpg" alt="O cartão Água, com uma coluna por dia e o total de cada setor e solo" />
+    <figcaption>A água de hoje. O mesmo total aparece ao lado do nome de cada setor.</figcaption>
   </figure>
   </div>
   <ul>
-    <li><strong>O solo em corte</strong> mostra a umidade média e as linhas de 30% (mínima) e 15% (crítica).</li>
-    <li><strong>Os botões de rega</strong> e o campo <strong>Outra duração</strong>.</li>
-    <li><strong>Sensores:</strong> a leitura de cada um e há quanto tempo chegou. <strong>Associar ou desassociar sensores</strong> leva a Aparelhos.</li>
-    <li><strong>Chuva nas próximas 6 h</strong>, com o horário da última consulta ao Open-Meteo.</li>
-    <li><strong>Regra automática:</strong> desmarque <em>Regar sozinho quando o solo secar</em> para esse irrigador regar só por agendamento ou por você.</li>
-    <li><strong>Últimos 30 minutos:</strong> a linha é a umidade média, as faixas claras são as regas, e as linhas tracejadas são os limites da regra. <strong>Ver os últimos pontos em tabela</strong> mostra os mesmos números em texto.</li>
+    <li><strong>Toque numa coluna</strong> para ver aquele dia. <strong>7 dias</strong> soma todos.</li>
+    <li>Na <strong>tela de um solo</strong>, o mesmo cartão mostra só a água dele e quanto ele já regou do limite do dia.</li>
+    <li>Os litros vêm da <strong>vazão do irrigador</strong>, em litros por minuto, que você informa no Cadastro. Sem ela, o painel mostra o tempo de rega. Ao informar a vazão, as regas antigas sem vazão também viram litros.</li>
   </ul>
-  <figure>
-    <img src="imagens/irrigador-historico.jpg" alt="Parte de baixo da tela do irrigador, com a regra automática, agendamentos e comandos" />
-    <figcaption>Mais abaixo: a regra automática, os agendamentos que regam este irrigador e a tabela de comandos.</figcaption>
-  </figure>
-  <h3>Por que regou, ou não</h3>
-  <p>No fim da tela, cada decisão da regra e dos agendamentos vem com o motivo em português: <em>Umidade adequada</em>, <em>Chuva prevista</em>, <em>Aguardando a água chegar aos sensores</em> e assim por diante. Se um irrigador não regou quando você esperava, a resposta está aqui.</p>
+  <div class="nota"><p>É uma conta, não uma medição: o tempo com a água aberta vezes a vazão. Para saber a vazão, veja a ficha do aparelho ou encha um balde de volume conhecido e marque o tempo.</p></div>
 </section>
 
 <section>
-  <div class="abertura"><h2>7. Agendamentos</h2>
+  <div class="abertura"><h2>8. A tela de um solo</h2>
+  <p class="lead">Abre com um toque no nome do solo. Tem tudo sobre ele: como está agora, os últimos 30 minutos, e o porquê de cada rega.</p>
+  <figure>
+    <img src="imagens/solo.jpg" alt="Tela da Linha 1, com o cubo de terra e o gráfico dos últimos 30 minutos" />
+    <figcaption>A Linha 1, com tomate. No gráfico, cada faixa clara é uma rega, e a umidade sobe logo depois.</figcaption>
+  </figure>
+  </div>
+  <ul>
+    <li><strong>O cubo de terra</strong> mostra a umidade média, os sensores numerados e as linhas dos limites do solo. Embaixo, a leitura de cada sensor e há quanto tempo chegou.</li>
+    <li><strong>O pH</strong>, se houver sensor, aparece numa escala com a faixa boa marcada.</li>
+    <li><strong>Os botões de rega</strong> e o campo <strong>Outra duração</strong>, se o solo tiver irrigador.</li>
+    <li><strong>Regra automática:</strong> desmarque <em>Regar sozinho quando o solo secar</em> para esse solo regar só por agendamento ou por você.</li>
+    <li><strong>Últimos 30 minutos:</strong> a linha é a umidade média, as faixas claras são as regas, e as linhas tracejadas são os limites. <strong>Ver os últimos pontos</strong> mostra os mesmos números em tabela.</li>
+    <li><strong>Água, agendamentos e comandos</strong> deste solo ficam mais abaixo.</li>
+    <li><strong>Editar aparelhos e limites</strong> leva ao Cadastro, já no solo certo.</li>
+  </ul>
+  <h3>Por que regou, ou não</h3>
+  <p>No fim da tela, cada decisão da regra e dos agendamentos vem com o motivo e a conta: <em>umidade de 25% e sem chuva prevista: 10 s para chegar a 40%</em>. Se um solo não regou quando você esperava, a resposta está aqui.</p>
+</section>
+
+<section>
+  <div class="abertura"><h2>9. Agendamentos</h2>
   <p class="lead">Para regas de rotina: todo dia às 6h, a cada 30 min durante a tarde, só nos dias úteis.</p>
   <figure>
     <img src="imagens/agendamentos.jpg" alt="Lista de agendamentos" />
@@ -409,9 +453,9 @@ cd irrigaTON</pre></div></li>
     <li><div>Dê um <strong>nome</strong> e a <strong>duração da rega</strong>, de 1 a 300 segundos.</div></li>
     <li><div>Em <strong>Quando</strong>, escolha <strong>Em horários fixos</strong> (use <strong>Adicionar horário</strong> para mais de um) ou <strong>A cada tanto tempo</strong>, com o intervalo, de no mínimo 5 min, e a janela do dia.</div></li>
     <li><div>Marque os <strong>dias da semana</strong>. <strong>Todo dia</strong> e <strong>Dias úteis</strong> são atalhos.</div></li>
-    <li><div>Em <strong>O que regar</strong>, marque um setor inteiro, irrigadores soltos, ou os dois.</div></li>
+    <li><div>Em <strong>O que regar</strong>, marque um setor inteiro, solos soltos, ou os dois.</div></li>
     <li><div>Deixe <strong>Pular se chover ou se o solo já estiver úmido</strong> marcado para a rotina só regar quando precisa. Desmarcado, ela rega sempre, como um timer.</div></li>
-    <li><div>Salve. A próxima rega aparece no cartão e na régua da Fazenda.</div></li>
+    <li><div>Toque em <strong>Criar agendamento</strong>. A próxima rega aparece no cartão e na régua da Fazenda.</div></li>
   </ol>
   <figure>
     <img src="imagens/agendamento-novo.jpg" alt="Formulário de novo agendamento" />
@@ -419,57 +463,63 @@ cd irrigaTON</pre></div></li>
   </figure>
   <div class="nota">
     <ul style="margin:0">
-      <li>Um <strong>setor inteiro</strong> inclui os irrigadores que entrarem nele depois.</li>
+      <li>Um <strong>setor inteiro</strong> inclui os solos que entrarem nele depois.</li>
       <li>Os horários são no fuso da fazenda, mostrado no topo da tela.</li>
       <li>Se o sistema estava desligado e perdeu um horário por mais de 5 min, aquela rega é registrada como perdida e não acontece atrasada.</li>
-      <li>Dois agendamentos no mesmo horário para o mesmo irrigador regam uma vez só.</li>
+      <li>Dois agendamentos no mesmo horário para o mesmo solo regam uma vez só.</li>
       <li>A regra automática continua valendo junto com os agendamentos.</li>
     </ul>
   </div>
 </section>
 
 <section>
-  <div class="abertura"><h2>8. Aparelhos</h2>
-  <p class="lead">O cadastro da fazenda, organizado por setor. Cada sensor mede para um irrigador, e o irrigador decide pela média dos seus sensores.</p>
+  <div class="abertura"><h2>10. Cadastro</h2>
+  <p class="lead">Os solos da fazenda, organizados por setor, com os aparelhos de cada um.</p>
   <figure>
-    <img src="imagens/aparelhos.jpg" alt="Tela Aparelhos com os setores Talhão Norte e Talhão Sul" />
-    <figcaption>Cada setor lista os irrigadores dele. Embaixo de cada irrigador ficam os sensores que medem para ele.</figcaption>
+    <img src="imagens/cadastro.jpg" alt="Tela Cadastro, com o Talhão Norte e os solos dele" />
+    <figcaption>Cada solo mostra os aparelhos dele com a última leitura: aspersor cinza é o irrigador, gota azul é umidade, frasco roxo é pH.</figcaption>
   </figure>
   </div>
-  <p>Em cada irrigador:</p>
   <ul>
-    <li>O <strong>interruptor Regra automática</strong> liga ou desliga a rega sozinha.</li>
-    <li>O selo <span class="bom">Online</span> ou <span class="critico">Offline</span> mostra a conexão.</li>
-    <li><strong>Editar</strong> muda o nome e o setor, ou remove o irrigador. Os sensores dele mudam de setor junto.</li>
+    <li>O <strong>interruptor Regra automática</strong> liga ou desliga a rega sozinha daquele solo.</li>
+    <li>Um <strong>toque num aparelho</strong> muda o nome, o solo e, no irrigador, a <strong>vazão</strong>. Também é onde ele é removido.</li>
+    <li><strong>+ Associar aparelho</strong> traz outro aparelho para o solo. Ele sai do solo em que estava.</li>
   </ul>
 
-  <h3>Sensores</h3>
-  <p>Cada sensor aparece como uma etiqueta com a última leitura. Um toque na etiqueta abre a edição: o <strong>nome</strong>, <strong>para qual irrigador mede</strong> e <strong>Remover sensor</strong>. O sensor fica sempre no setor do irrigador para o qual mede.</p>
-  <figure>
-    <img src="imagens/aparelhos-sensor.jpg" alt="Edição do Sensor 4, com os campos nome e Mede para" />
-    <figcaption>Editando o Sensor 4. Para mudar de irrigador, escolha outro em <em>Mede para</em> e salve.</figcaption>
+  <h3>Editar um solo</h3>
+  <p><strong>Novo solo</strong> cria um solo, e <strong>Editar</strong> abre os mesmos campos de um que já existe: o nome, o setor, os aparelhos, a cultura e os limites.</p>
+  <figure class="metade">
+    <img src="imagens/cadastro-solo.jpg" alt="Edição da Linha 1, com a cultura Tomate e os limites preenchidos" />
+    <figcaption>A Linha 1 com a cultura Tomate, que preencheu os limites de umidade e de pH.</figcaption>
   </figure>
-  <p>Para trazer um sensor para um irrigador, use <strong>+ Associar sensor</strong> ao lado das etiquetas e escolha o sensor. Ele deixa de medir para o irrigador anterior.</p>
+  <table>
+    <tr><td>Cultura</td><td>Escolher uma preenche os limites de umidade e de pH. Depois, dá para ajustar cada número. <strong>Nenhuma</strong> volta aos padrões, se você não tiver ajustado nada.</td></tr>
+    <tr><td>Limites de umidade</td><td>A mínima e a crítica mandam na regra. A máxima é opcional e só avisa.</td></tr>
+    <tr><td>Faixa boa de pH</td><td>Fora dela, o painel avisa.</td></tr>
+    <tr><td>Limite diário de rega</td><td>Quantos minutos a regra pode regar por dia. Aparece quando o solo tem irrigador.</td></tr>
+  </table>
+  <p>Com <strong>Definir para este solo</strong> desligado, o solo usa o padrão da fazenda.</p>
+  <div class="nota cuidado"><p>Os números das culturas são <strong>pontos de partida</strong>, não uma recomendação agronômica. A umidade certa depende do tipo de solo, e o pH, da análise dele. Confirme com quem acompanha a sua lavoura.</p></div>
 
   <h3>Setores</h3>
-  <p><strong>Novo setor</strong> cria um setor vazio. O <strong>Editar</strong> do setor muda o nome ou exclui o setor. Ao excluir, os irrigadores dele ficam sem setor, e os agendamentos deixam de regar aquele setor. Nada é apagado além do setor.</p>
+  <p><strong>Novo setor</strong> cria um setor vazio. O <strong>Editar</strong> do setor muda o nome ou exclui o setor. Ao excluir, os solos dele ficam sem setor, e os agendamentos deixam de regar aquele setor. Nada é apagado além do setor.</p>
 
   <h3>Cadastrar um aparelho</h3>
-  <p>Aparelhos novos que se conectam ao broker <strong>entram sozinhos</strong>, sem setor, e aparecem num aviso no topo da tela. Escolha o setor deles em <strong>Editar</strong>. Para cadastrar antes de o aparelho se conectar, use <strong>Cadastrar aparelho</strong>, escolha <strong>Irrigador</strong> ou <strong>Sensor de umidade</strong> e preencha o <strong>Id</strong>, que é o mesmo usado pelo aparelho no MQTT, por exemplo <code>irrigador-05</code>.</p>
+  <p>Aparelhos novos que se conectam ao broker <strong>entram sozinhos</strong>, sem solo, e aparecem num aviso no topo da tela: escolha o solo ali mesmo e toque em <strong>Associar</strong>. Para cadastrar antes de o aparelho se conectar, use <strong>Novo aparelho</strong>, escolha <strong>Irrigador</strong>, <strong>Sensor de umidade</strong> ou <strong>Sensor de pH</strong> e preencha o <strong>Id</strong>, que é o mesmo usado pelo aparelho no MQTT, por exemplo <code>irrigador-06</code>.</p>
   <figure>
-    <img src="imagens/aparelhos-cadastro.jpg" alt="Painel Cadastrar aparelho com Id, Nome e Setor" />
-    <figcaption>Cadastrando um irrigador. Para um sensor, o painel pede para qual irrigador ele mede.</figcaption>
+    <img src="imagens/cadastro-aparelho.jpg" alt="Formulário de novo aparelho, com Id, Nome, Vazão e Solo" />
+    <figcaption>Cadastrando um irrigador, com a vazão.</figcaption>
   </figure>
-  <div class="nota"><p>Remover um aparelho guarda o histórico dele, e as mensagens que ele mandar depois são ignoradas. Para trazê-lo de volta, cadastre de novo com o mesmo Id: ele volta com o histórico.</p></div>
+  <div class="nota"><p>Um aparelho de verdade também precisa de uma senha no broker. A documentação técnica explica como criar. Remover um aparelho guarda o histórico dele; para trazê-lo de volta, cadastre de novo com o mesmo Id.</p></div>
 </section>
 
 <section>
-  <h2>9. Tema escuro e celular</h2>
+  <h2>11. Tema escuro e celular</h2>
   <h3>Tema</h3>
-  <p>O botão redondo no pé do menu, com a lua ou o sol, troca entre o tema claro e o escuro. Até você escolher, o painel segue o tema do sistema. Depois do primeiro toque, ele lembra da sua escolha neste navegador.</p>
+  <p>O botão redondo no topo, com a lua ou o sol, troca entre o tema claro e o escuro. Até você escolher, o painel segue o tema do sistema. Depois do primeiro toque, ele lembra da sua escolha neste navegador.</p>
   <figure>
-    <img src="imagens/fazenda-escuro.jpg" alt="A Fazenda no tema escuro, com a Linha 3 regando" />
-    <figcaption>O tema escuro, com a Linha 3 regando por pedido da regra.</figcaption>
+    <img src="imagens/fazenda-escuro.jpg" alt="A Fazenda no tema escuro" />
+    <figcaption>A Fazenda no tema escuro.</figcaption>
   </figure>
 
   <h3>Celular</h3>
@@ -477,25 +527,24 @@ cd irrigaTON</pre></div></li>
     <img src="imagens/celular.jpg" alt="A Fazenda no celular" />
     <figcaption>A Fazenda num celular.</figcaption>
   </figure>
-  <p>O painel funciona no navegador do celular, na mesma rede do computador que roda o sistema. O menu vai para o topo, os blocos ficam um embaixo do outro, e o resumo rola de lado com <strong>Parar todos</strong> sempre à vista.</p>
-  <p>Por segurança, as portas do sistema só aceitam conexões do próprio computador. Para abrir no celular, é preciso liberar a porta do painel na rede local, de preferência numa rede de confiança.</p>
+  <p>O painel funciona no navegador do celular. As telas ficam numa cápsula no pé, os solos ficam um embaixo do outro, e o resumo rola de lado com <strong>Parar todos</strong> sempre à vista.</p>
+  <p>Por segurança, as portas do sistema só aceitam conexões do próprio computador. Para abrir no celular, é preciso liberar a porta do painel na rede local, de preferência com HTTPS na frente e numa rede de confiança.</p>
   <div class="claro-fim"></div>
 </section>
 
 <section>
-  <h2>10. Quando algo não sai como esperado</h2>
+  <h2>12. Quando algo não sai como esperado</h2>
   <table>
     <tr><th>O que acontece</th><th>O que fazer</th></tr>
-    <tr><td>O Compose para e pede o <code>.env</code></td><td>Faltou criar o <code>.env</code> ou preencher as duas senhas. Veja a seção 1.</td></tr>
+    <tr><td>O Compose para e pede uma variável</td><td>Falta uma senha no <code>.env</code>. Compare com o <code>.env.example</code> e veja a seção 1.</td></tr>
     <tr><td>A página não abre</td><td>Rode <code>docker compose ps</code> e veja se tudo está <em>running</em>. Se a porta 8080 já estiver em uso, mude <code>PAINEL_PORTA</code> no <code>.env</code>.</td></tr>
+    <tr><td>Não consigo entrar</td><td>Use a <code>PAINEL_SENHA</code> do <code>.env</code>. Se você a trocou, rode <code>docker compose up -d</code>. Depois de 10 tentativas, espere 1 min.</td></tr>
     <tr><td>Reconectando à API</td><td>A API parou ou está reiniciando. Veja o motivo com <code>docker compose logs api</code>. O painel volta sozinho quando ela voltar.</td></tr>
-    <tr><td>Não foi possível carregar os dados</td><td>A API respondeu com erro. Confira se o MySQL está de pé com <code>docker compose ps</code>.</td></tr>
     <tr><td>Um irrigador ficou offline</td><td>Na simulação, quedas fazem parte das falhas de propósito, e o aparelho volta em segundos. Se não voltar, rode <code>docker compose restart simulador</code>.</td></tr>
-    <tr><td>Os botões de regar estão apagados</td><td>O irrigador está offline. Os pedidos voltam quando ele reconectar.</td></tr>
     <tr><td>Sem previsão</td><td>O Open-Meteo não respondeu, ou falta internet. A última previsão vale por 3 h. Depois disso, a regra rega sem olhar a chuva, por segurança.</td></tr>
-    <tr><td>A regra não regou o solo seco</td><td>Veja <strong>Por que regou, ou não</strong> na tela do irrigador. Os motivos mais comuns: chuva prevista, uma rega há menos de 2 min (a água ainda está chegando aos sensores), regra desligada ou nenhum sensor com leitura.</td></tr>
-    <tr><td>Um pedido ficou sem resposta</td><td>O aparelho não respondeu a 3 envios. Use <strong>Pedir de novo</strong> em Precisa de você.</td></tr>
-    <tr><td>Uma leitura absurda apareceu</td><td>Valores fora de 0% a 100% são guardados, mas ficam fora da média e da regra.</td></tr>
+    <tr><td>A regra não regou o solo seco</td><td>Veja <strong>Por que regou, ou não</strong> na tela do solo. Os motivos mais comuns: chuva prevista, uma rega há menos de 2 min, limite do dia, regra desligada ou nenhum sensor com leitura.</td></tr>
+    <tr><td>A água aparece em minutos</td><td>Falta a vazão do irrigador. Informe no Cadastro, com um toque nele.</td></tr>
+    <tr><td>Uma leitura absurda apareceu</td><td>Valores impossíveis são guardados, mas ficam fora da média e da regra.</td></tr>
   </table>
 
   <h3>Para saber mais</h3>

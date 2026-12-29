@@ -1,3 +1,4 @@
+using IrrigaTon.Api.Agendamentos;
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Previsao;
@@ -11,6 +12,7 @@ public class AvaliadorDeIrrigacao(
     IServiceScopeFactory escopos,
     ServicoDePrevisao previsoes,
     IOptionsMonitor<RegrasDeIrrigacao> regras,
+    IOptionsMonitor<OpcoesDeAgendamento> agendamentos,
     TimeProvider relogio,
     CanalDeEventos eventos,
     ILogger<AvaliadorDeIrrigacao> log) : BackgroundService
@@ -48,7 +50,9 @@ public class AvaliadorDeIrrigacao(
         var irrigadores = await db.Irrigadores.AsNoTracking()
             .Where(i => i.RemovidoEm == null && i.RegaAutomatica)
             .ToListAsync(ct);
-        var estados = await EstadoDosIrrigadores.CarregarAsync(db, irrigadores, agora, ct);
+        var fuso = agendamentos.CurrentValue.Fuso();
+        var inicioDoDia = Calendario.InicioDoDia(Calendario.DiaDe(agora, fuso), fuso);
+        var estados = await EstadoDosIrrigadores.CarregarAsync(db, irrigadores, agora, inicioDoDia, ct);
 
         // O último motivo da regra automática de cada irrigador, para não repetir a mesma decisão
         var motivosAnteriores = (await db.Decisoes.AsNoTracking()
@@ -79,7 +83,7 @@ public class AvaliadorDeIrrigacao(
             if (veredito.Regar)
             {
                 var comando = Comando.Novo(
-                    irrigador.Id, AcaoDaBomba.Ligar, veredito.DuracaoSegundos, OrigemDoComando.Regra, agora, decisao);
+                    irrigador, AcaoDaBomba.Ligar, veredito.DuracaoSegundos, OrigemDoComando.Regra, agora, decisao);
                 db.Comandos.Add(comando);
                 novos.Add(comando);
                 log.LogInformation("{Id}: REGAR por {Duracao}s, {Descricao}",

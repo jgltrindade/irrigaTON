@@ -30,8 +30,15 @@ Um solo pode definir os próprios limites no Cadastro. Umidade e pH são indepen
 | Umidade crítica | 15% (`Irrigacao:UmidadeCritica`) | Abaixo dela, rega mesmo com chuva prevista |
 | Umidade máxima | Não tem (`Irrigacao:UmidadeMaxima`) | Acima dela, o painel avisa. Não entra na regra |
 | pH mínimo e máximo | 5,5 e 6,5 (`Ph:Minimo` e `Ph:Maximo`) | Fora deles, o painel avisa. Não entram na regra |
+| Limite diário de rega | 120 min (`Irrigacao:LimiteDiarioMinutos`) | Ao chegar nele, a regra para até o dia seguinte |
 
 A crítica fica abaixo da mínima, e a mínima, abaixo da máxima. Os três valores de umidade são definidos juntos, para um limite próprio não se misturar com um padrão que não combina com ele.
+
+### Culturas prontas
+
+Escolher a cultura no Cadastro (alface, tomate, milho...) preenche os limites de umidade e de pH do solo. A lista vem da seção `Culturas` do `appsettings.json`. O solo guarda o nome da cultura e uma **cópia** dos números: a regra só olha os números, e mudar a lista depois não muda os solos já cadastrados.
+
+Os valores que vêm no projeto são pontos de partida, não uma recomendação agronômica: a umidade certa depende do tipo de solo, e o pH, da análise dele. Ajuste os números de cada solo ou a lista inteira.
 
 ## Regra automática
 
@@ -45,14 +52,36 @@ A cada 30 s (`Irrigacao:IntervaloDeAvaliacaoSegundos`), o `AvaliadorDeIrrigacao`
 | 4 | Nenhum sensor de umidade com leitura válida | Não rega | `SemLeituraRecente` |
 | 5 | Comando de ligar há menos de 2 min, confirmado ou a caminho | Não rega: a água ainda está chegando aos sensores | `AguardandoIntervalo` |
 | 6 | Umidade na mínima do solo ou acima (30% no padrão) | Não rega | `UmidadeAdequada` |
-| 7 | Umidade abaixo da crítica do solo (15% no padrão) | **Rega**, sem olhar a previsão | `UmidadeCritica` |
-| 8 | Previsão indisponível | **Rega**, por segurança | `SemPrevisao` |
-| 9 | Pelo menos 2 mm de chuva nas próximas 6 h, com 60% de chance ou mais | Adia | `ChuvaPrevista` |
-| 10 | Nenhuma das anteriores | **Rega** por 10 s | `SoloSeco` |
+| 7 | O solo já regou o limite do dia (120 min no padrão) | Não rega, nem com a umidade crítica | `LimiteDiario` |
+| 8 | Umidade abaixo da crítica do solo (15% no padrão) | **Rega**, sem olhar a previsão | `UmidadeCritica` |
+| 9 | Previsão indisponível | **Rega**, por segurança | `SemPrevisao` |
+| 10 | Pelo menos 2 mm de chuva nas próximas 6 h, com 60% de chance ou mais | Adia | `ChuvaPrevista` |
+| 11 | Nenhuma das anteriores | **Rega** | `SoloSeco` |
 
 A ordem importa. Por exemplo, a condição 5 vem antes da 6 porque, logo depois de uma rega, os sensores ainda não mostram a água. Sem essa espera, a regra regaria de novo a cada rodada.
 
 Fora os limites próprios dos solos, todos os números vêm da seção `Irrigacao` do `appsettings.json` (veja [Configuração](configuracao.md)). Os padrões combinam com o simulador, onde o solo seca em minutos. Numa fazenda real, a espera entre regas e o intervalo de avaliação seriam maiores.
+
+### Quanto dura a rega
+
+A regra rega o tempo de levar o solo até o **alvo**: a umidade mínima dele mais uma folga de 10 pontos (`Irrigacao:FolgaDaRega`), sem passar da máxima. Sem a folga, o solo voltaria a ficar seco logo depois.
+
+```
+duração = (alvo − umidade) ÷ umidade que cada segundo de água soma
+```
+
+Com os padrões, um solo com 25% rega (40 − 25) ÷ 1,5 = 10 s. Cada rega fica entre 5 e 60 s: se 60 s não bastam, a regra avalia de novo depois da espera de 2 min. O texto da decisão mostra a conta: *umidade de 25% e sem chuva prevista: 10 s para chegar a 40%*.
+
+O quanto cada segundo soma (`Irrigacao:UmidadePorSegundo`, 1,5 ponto) é o do simulador. Numa fazenda real, meça: regue por um tempo conhecido e veja quanto a umidade subiu.
+
+### O limite diário
+
+Um sensor com defeito, sempre marcando seco, faria a regra regar sem parar. Por isso cada solo tem um limite de rega por dia, em minutos, próprio ou o padrão da fazenda.
+
+- **O que conta:** toda a água que o solo recebeu desde a meia-noite no fuso da fazenda, da regra, dos agendamentos e de quem regou na mão.
+- **O que para:** só a regra. Agendamentos e comandos manuais continuam regando, porque alguém os pediu.
+- **A última rega** é encurtada para caber no que resta do dia.
+- **O aviso:** se o solo chega ao limite e continua seco, o painel avisa em **Precisa de você**. É sinal de sensor com defeito, de água que não chega ou de limite baixo.
 
 ### Motivos de uma decisão
 
@@ -82,6 +111,15 @@ O `ExecutorDeAgendamentos` verifica a cada 10 s os agendamentos ativos com `Prox
 - **Executar agora** (`POST /api/agendamentos/{id}/executar`) roda o agendamento sem mexer nos próximos horários.
 
 A regra automática continua valendo junto com os agendamentos. Para um irrigador regar só por agendamento, desligue a regra dele.
+
+## O consumo de água
+
+O consumo sai dos comandos **confirmados** pelo aparelho, e não de uma medição: tempo com a água aberta vezes a vazão do irrigador, em litros por minuto, informada no Cadastro.
+
+- Cada comando guarda o solo e a vazão que valiam na hora. Mudar o irrigador de solo ou corrigir a vazão não reescreve o que já passou.
+- Um comando feito antes de alguém informar a vazão usa a atual do irrigador. Sem nenhuma, a API devolve só o tempo, e o painel mostra minutos no lugar de litros.
+- Uma rega interrompida por **Parar** ou por outro comando conta só até ali. Uma rega que atravessa a meia-noite conta no dia em que começou.
+- Se o irrigador perde a energia no meio de uma rega, a conta ainda considera a rega inteira. Para uma medição exata, seria preciso um hidrômetro.
 
 ## O caminho de um comando
 
@@ -119,7 +157,7 @@ A previsão vem do [Open-Meteo](https://open-meteo.com), que é gratuito e não 
 | --- | --- |
 | Consulta no máximo a cada 30 min. O Open-Meteo atualiza de hora em hora | `Previsao:AtualizarACadaMinutos` |
 | Se o Open-Meteo falhar, a última previsão vale por até 3 h | `Previsao:ValidaPorHoras` |
-| Depois disso, a regra segue sem previsão (condição 8) e a API tenta de novo a cada 1 min | |
+| Depois disso, a regra segue sem previsão (condição 9) e a API tenta de novo a cada 1 min | |
 | Local da fazenda, padrão São Paulo | `Previsao:Latitude`, `Previsao:Longitude` |
 
 Novas tentativas, timeout e circuit breaker vêm do `AddStandardResilienceHandler` do .NET.

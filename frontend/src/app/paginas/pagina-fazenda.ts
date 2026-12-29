@@ -1,9 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AguaDosSetores } from '../componentes/agua-dos-setores';
 import { BotoesDeRega, formatarDuracao } from '../componentes/botoes-de-rega';
 import { CartaoDeSolo } from '../componentes/cartao-de-solo';
 import { IconeDeEstado, Tom } from '../componentes/icone-de-estado';
 import { MarcaDaRegua, ReguaDoDia } from '../componentes/regua-do-dia';
+import { deHoje, descreverAgua, somar } from '../dados/consumo';
 import { FazendaStore } from '../dados/fazenda.store';
 import { daquiAQuanto, formatarHora, formatarHoraCurta, formatarNumero, formatarQuando, plural } from '../dados/formatos';
 import { descreverAlvos } from '../dados/mesclagem';
@@ -27,12 +29,14 @@ interface Grupo {
   total: number;
   /** Algum solo do setor tem irrigador: dá para regar o setor inteiro. */
   rega: boolean;
+  /** Quanto o setor recebeu hoje. Nulo enquanto ninguém regou nele. */
+  agua: string | null;
 }
 
 /** A fazenda para operar: o que precisa de alguém primeiro, e a rega a um toque em cada solo. */
 @Component({
   selector: 'app-pagina-fazenda',
-  imports: [BotoesDeRega, CartaoDeSolo, IconeDeEstado, ReguaDoDia, RouterLink],
+  imports: [AguaDosSetores, BotoesDeRega, CartaoDeSolo, IconeDeEstado, ReguaDoDia, RouterLink],
   templateUrl: './pagina-fazenda.html',
   styleUrl: './pagina-fazenda.css',
 })
@@ -119,7 +123,9 @@ export class PaginaFazenda {
   protected readonly grupos = computed((): Grupo[] => {
     const grupo = (id: number | null, nome: string): Grupo => {
       const solos = this.store.solos().filter((s) => s.setorId === id);
+      const agua = somar(solos.map((s) => deHoje(this.store.consumo(), s.id)));
       return {
+        agua: agua.segundos ? descreverAgua(agua) : null,
         id, nome, total: solos.length, solos: solos.filter((s) => this.passa(s)),
         rega: solos.some((s) => this.store.irrigadorPorSolo().has(s.id)),
       };

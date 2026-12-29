@@ -318,6 +318,13 @@ h2 {
   color: var(--tinta-suave);
 }
 
+/* O que está plantado, antes de "Ver medidas" */
+.id .cultura {
+  margin-right: 0.6rem;
+  color: var(--bom);
+  font-weight: 700;
+}
+
 a.quem {
   width: fit-content;
   color: inherit;
@@ -591,6 +598,10 @@ strong.de-ph {
 
 .limites .campo {
   align-content: start;
+}
+
+.cultura-pronta {
+  max-width: 24rem;
 }
 
 .limites input {

@@ -28,4 +28,4 @@ O guia é uma página HTML com as telas do painel em [guia/](guia/). Ele usa a f
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --user-data-dir="$env:TEMP\irrigaton-pdf" --allow-file-access-from-files --no-pdf-header-footer --virtual-time-budget=5000 --print-to-pdf="$PWD\docs\guia-de-uso.pdf" "file:///$((Resolve-Path docs\guia\guia.html) -replace '\\','/')"
 ```
 
-O comando volta antes de o PDF ficar pronto: ele aparece uns segundos depois. O `--user-data-dir` separado evita que o comando se junte a um Edge já aberto, e o `--allow-file-access-from-files` deixa a página carregar a fonte de outra pasta. As capturas de tela foram feitas com o painel em 1280×800 e a fazenda de exemplo.
+O comando volta antes de o PDF ficar pronto: ele aparece uns segundos depois. O `--user-data-dir` separado evita que o comando se junte a um Edge já aberto, e o `--allow-file-access-from-files` deixa a página carregar a fonte de outra pasta. As capturas de tela são da demonstração, com o painel em 1280×860 e sem a faixa que avisa que é uma demonstração. A da entrada é do sistema instalado.

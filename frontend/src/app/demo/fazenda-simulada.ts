@@ -1,8 +1,10 @@
 import {
-  Acao, Agendamento, Comando, Configuracao, Decisao, FaixaDePh, Fazenda, Grandeza, Irrigador, Leitura, LimitesDeUmidade,
+  Acao, Agendamento, Comando, Configuracao, Consumo, Cultura, Decisao, FaixaDePh, Fazenda, Grandeza, Irrigador, Leitura, LimitesDeUmidade,
   MotivoDaDecisao, PedidoDeAgendamento, Previsao, Sensor, Setor, Solo,
 } from '../dados/modelos';
-import { erroNaUmidade, erroNoPh, limitesDe, limitesPadrao } from '../dados/limites';
+import {
+  alvoDaRega, erroNaUmidade, erroNoLimiteDiario, erroNoPh, limiteDiarioDe, limitesDe, limitesPadrao,
+} from '../dados/limites';
 
 /**
  * Uma fazenda inteira dentro do navegador, para a demonstração no GitHub Pages: faz o papel
@@ -28,12 +30,37 @@ const HISTORICO_MS = 40 * MINUTO;
 const FUSO_MS = -3 * 60 * MINUTO; // America/Sao_Paulo, sem horário de verão desde 2019
 const DURACAO_MAXIMA = 300;
 
+const cultura = (nome: string, minima: number, critica: number, maxima: number, minimo: number, maximo: number): Cultura =>
+  ({ nome, umidade: { minima, critica, maxima }, ph: { minimo, maximo } });
+
+/** As mesmas da seção Culturas do appsettings.json da API. */
+const culturas = [
+  cultura('Alface', 40, 25, 70, 6, 6.8),
+  cultura('Batata', 35, 20, 60, 5, 6),
+  cultura('Café', 26, 12, 60, 5, 6),
+  cultura('Cenoura', 32, 18, 60, 5.7, 6.8),
+  cultura('Feijão', 28, 15, 60, 5.5, 6.8),
+  cultura('Milho', 28, 14, 65, 5.5, 7),
+  cultura('Morango', 38, 25, 65, 5.5, 6.5),
+  cultura('Pimentão', 35, 20, 65, 5.5, 6.8),
+  cultura('Tomate', 34, 20, 65, 5.8, 6.8),
+];
+const prontos = (nome: string) => {
+  const { umidade, ph } = culturas.find((c) => c.nome === nome)!;
+  return { cultura: nome, limitesDeUmidade: { ...umidade }, faixaDePh: { ...ph } };
+};
+const SEM_CULTURA = { cultura: null, limitesDeUmidade: null, faixaDePh: null };
+
 const configuracao: Configuracao = {
   irrigacao: {
     umidadeMinima: 30,
     umidadeCritica: 15,
     umidadeMaxima: null,
-    duracaoDaRegaSegundos: 10,
+    umidadePorSegundo: 1.5,
+    folgaDaRega: 10,
+    regaMinimaSegundos: 5,
+    regaMaximaSegundos: 60,
+    limiteDiarioMinutos: 120,
     esperaEntreRegasMinutos: 2,
     leituraValidaPorMinutos: 2,
     chuvaMinimaMm: 2,
@@ -41,6 +68,7 @@ const configuracao: Configuracao = {
     intervaloDeAvaliacaoSegundos: 30,
   },
   ph: { minimo: 5.5, maximo: 6.5 },
+  culturas,
   duracaoMaximaSegundos: DURACAO_MAXIMA,
   fusoHorario: 'America/Sao_Paulo',
   intervaloMinimoMinutos: 5,
@@ -77,12 +105,24 @@ interface Lido {
   valor: number;
 }
 
+/** O tempo de rega de um solo num dia, por irrigador e vazão, para os litros saírem na hora de responder. */
+interface Regado {
+  solo: number;
+  dia: string;
+  irrigador: string;
+  vazao: number | null;
+  segundos: number;
+}
+
 interface Tarefa {
   quando: number;
   fazer: (agora: number) => void;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
+/** "2026-12-18", no fuso da fazenda. */
+const diaDe = (ms: number) => iso(ms + FUSO_MS).slice(0, 10);
+const DIA = 24 * 60 * MINUTO;
 const arredondar = (n: number) => Math.round(n * 10) / 10;
 const numero = (n: number) => String(arredondar(n)).replace('.', ',');
 const ruido = (amplitude: number) => (Math.random() * 2 - 1) * amplitude;
@@ -127,6 +167,7 @@ export class FazendaSimulada {
   private comandos: Comando[] = [];
   private agendamentos: Agendamento[] = [];
   private tarefas: Tarefa[] = [];
+  private readonly regados = new Map<string, Regado>();
   private readonly ultimoMotivo = new Map<string, MotivoDaDecisao>();
   private readonly previsao: Previsao;
 
@@ -169,20 +210,23 @@ export class FazendaSimulada {
       [2, 26, 0.15, 5.1, false],
       [2, 40, 0.6, 6.2, true],
     ];
+    // Uma linha já plantada com uma cultura pronta; as outras seguem os padrões da fazenda
     linhas.forEach(([setorId, umidade, secagem, ph, regaAutomatica], i) => {
       const n = i + 1;
-      this.solos.push({ id: n, nome: `Linha ${n}`, setorId, limitesDeUmidade: null, faixaDePh: null, criadoEm });
+      this.solos.push({ id: n, nome: `Linha ${n}`, setorId, ...(n === 1 ? prontos('Tomate') : SEM_CULTURA), limiteDiarioMinutos: null, criadoEm });
       this.areas.set(n, novaArea(umidade, secagem, ph));
       this.irrigadores.push({
         id: `irrigador-0${n}`, tipo: 'Irrigador', nome: `Irrigador ${n}`, soloId: n, online: true, criadoEm, removidoEm: null,
         ligado: false, desligaEm: null, estadoInformadoEm: iso(t), regaAutomatica,
+        vazaoLitrosPorMinuto: [30, 24, 30, 18, 24][i],
       });
     });
     // O viveiro não tem irrigador: alguém rega à mão, e os sensores só acompanham. As mudas pedem mais água que o padrão
     this.solos.push({
-      id: 6, nome: 'Viveiro', setorId: 1, limitesDeUmidade: { minima: 35, critica: 20, maxima: 60 }, faixaDePh: null, criadoEm,
+      id: 6, nome: 'Viveiro', setorId: 1, ...prontos('Alface'), limiteDiarioMinutos: null, criadoEm,
     });
-    this.areas.set(6, novaArea(47, 0.04, 6.1));
+    this.areas.set(6, novaArea(54, 0.04, 6.3));
+    this.inventarConsumo(t);
 
     // Os sensores 1 a 8 vão de dois em dois nas Linhas 1 a 4, o 9 fica no viveiro e o 10 ainda não está em nenhum solo
     for (let n = 1; n <= 10; n++) {
@@ -222,6 +266,52 @@ export class FazendaSimulada {
         duracaoSegundos: 45, pularSeNaoPrecisar: false, soloIds: [4], setorIds: [],
       }),
     ];
+  }
+
+  /** Os seis dias de antes e o de hoje até aqui, no ritmo em que cada linha seca. */
+  private inventarConsumo(t: number) {
+    const porDia = [2600, 3400, 2150, 420, 160];
+    this.irrigadores.forEach((i, n) => {
+      for (let atras = 6; atras >= 0; atras--) {
+        const quando = t - atras * DIA;
+        const variacao = 0.85 + 0.3 * Math.abs(Math.sin((Math.floor(quando / DIA) + 1) * (n + 2) * 1.7));
+        const parte = atras === 0 ? ((t + FUSO_MS) % DIA) / DIA : 1;
+        this.contarRega(i, quando, Math.round(porDia[n] * variacao * parte));
+      }
+    });
+  }
+
+  private contarRega(i: Irrigador, t: number, segundos: number) {
+    if (i.soloId === null || segundos <= 0) return;
+    const dia = diaDe(t);
+    const chave = [i.soloId, dia, i.id, i.vazaoLitrosPorMinuto].join('|');
+    const antes = this.regados.get(chave)?.segundos ?? 0;
+    this.regados.set(chave, {
+      solo: i.soloId, dia, irrigador: i.id, vazao: i.vazaoLitrosPorMinuto, segundos: antes + segundos,
+    });
+  }
+
+  /** EndpointsDeConsumo: a água de cada solo, dia a dia, com hoje no fim. */
+  private consumo(quantos: number, t: number): Consumo {
+    const dias = Array.from({ length: Math.min(31, Math.max(1, quantos)) }, (_, n) => diaDe(t - n * DIA)).reverse();
+    const vazaoDeHoje = new Map(this.irrigadores.map((i) => [i.id, i.vazaoLitrosPorMinuto]));
+    return {
+      dias,
+      solos: this.solos.map((s) => ({
+        soloId: s.id,
+        dias: dias.map((dia) => {
+          const regas = [...this.regados.values()].filter((r) => r.solo === s.id && r.dia === dia)
+            .map((r) => ({ segundos: r.segundos, vazao: r.vazao ?? vazaoDeHoje.get(r.irrigador) ?? null }));
+          const total = (lista: { segundos: number }[]) => Math.round(lista.reduce((a, r) => a + r.segundos, 0));
+          return {
+            dia,
+            segundos: total(regas),
+            litros: arredondar(regas.reduce((a, r) => a + (r.segundos / 60) * (r.vazao ?? 0), 0)),
+            segundosSemVazao: total(regas.filter((r) => r.vazao === null)),
+          };
+        }),
+      })),
+    };
   }
 
   // ---- O tempo
@@ -283,6 +373,7 @@ export class FazendaSimulada {
       const i = this.irrigadorDe(solo);
       const fimDaRega = i?.ligado && i.desligaEm ? Math.min(Date.parse(i.desligaEm), t) : this.agora;
       const regando = Math.max(0, (fimDaRega - this.agora) / 1000);
+      if (i) this.contarRega(i, this.agora, regando);
       // Sem irrigador, alguém rega à mão antes de secar de vez
       area.umidade = Math.min(100, Math.max(i ? 0 : 20, area.umidade - segundos * 0.05 * area.secagem * calor + regando * 1.5));
       area.ph += (7 - area.ph) * (1 - Math.exp(-0.004 * regando));
@@ -377,11 +468,38 @@ export class FazendaSimulada {
     if (ultimaRega && t - Date.parse(ultimaRega.criadoEm) < regras.esperaEntreRegasMinutos * MINUTO) {
       return nao('AguardandoIntervalo', `última rega há menos de ${regras.esperaEntreRegasMinutos} min`, u);
     }
-    const { minima, critica } = this.limitesDoIrrigador(i);
+    const limites = this.limitesDoIrrigador(i);
+    const { minima, critica } = limites;
     if (u.valor >= minima) return nao('UmidadeAdequada', `${u.texto} não está abaixo de ${numero(minima)}%`, u);
-    if (u.valor < critica) return sim('UmidadeCritica', `${u.texto} é crítica: rega sem olhar a previsão`, regras.duracaoDaRegaSegundos, u);
+
+    const limiteDiario = limiteDiarioDe(this.solos.find((s) => s.id === i.soloId) ?? null, regras.limiteDiarioMinutos);
+    const restante = limiteDiario === null ? Infinity : Math.floor(limiteDiario - this.regadoHoje(i.soloId!, t));
+    if (restante < 1) {
+      return nao('LimiteDiario', `${u.texto}, mas o solo chegou ao limite de ${limiteDiario! / 60} min de rega por dia`, u);
+    }
+
+    const { segundos, texto } = this.tempoDeRega(u.valor, limites, restante);
+    if (u.valor < critica) return sim('UmidadeCritica', `${u.texto} é crítica, sem olhar a previsão: ${texto}`, segundos, u);
     if (this.chuvaPrevista()) return nao('ChuvaPrevista', `${u.texto}, mas ${this.textoDaChuva()}`, u);
-    return sim('SoloSeco', `${u.texto} e sem chuva prevista`, regras.duracaoDaRegaSegundos, u);
+    return sim('SoloSeco', `${u.texto} e sem chuva prevista: ${texto}`, segundos, u);
+  }
+
+  /** Quanto regar e por quê: até o alvo, o máximo de uma vez ou o que resta do dia, o que for menor. */
+  private tempoDeRega(umidade: number, limites: LimitesDeUmidade, restante: number) {
+    const alvo = alvoDaRega(limites, regras.folgaDaRega);
+    const preciso = Math.ceil((alvo - umidade) / regras.umidadePorSegundo);
+    const segundos = Math.min(Math.max(preciso, regras.regaMinimaSegundos), regras.regaMaximaSegundos);
+    if (restante < segundos) return { segundos: restante, texto: `${restante} s, o que resta do limite do dia` };
+    return {
+      segundos,
+      texto: umidade + segundos * regras.umidadePorSegundo >= alvo
+        ? `${segundos} s para chegar a ${numero(alvo)}%` : `${segundos} s, o máximo de uma vez`,
+    };
+  }
+
+  private regadoHoje(solo: number, t: number) {
+    const hoje = diaDe(t);
+    return [...this.regados.values()].filter((r) => r.solo === solo && r.dia === hoje).reduce((a, r) => a + r.segundos, 0);
   }
 
   private decidirAgendado(i: Irrigador, t: number, duracao: number, pular: boolean): Veredito {
@@ -494,6 +612,7 @@ export class FazendaSimulada {
       case 'GET configuracao': return ok(configuracao);
       case 'GET previsao': return ok(this.previsao);
       case 'GET fazenda': return ok(this.fazenda());
+      case 'GET consumo': return ok(this.consumo(Number(parametros['dias'] ?? 7), t));
       case 'GET setores': return ok(this.setores);
       case 'GET solos': return ok(this.solos);
       case 'GET irrigadores': return ok(this.fazenda().irrigadores);
@@ -697,8 +816,16 @@ export class FazendaSimulada {
     const erroDePh = faixaDePh && erroNoPh(faixaDePh);
     if (erroDePh) return invalido({ faixaDePh: erroDePh });
 
-    const solo: Solo = atual ?? { id: this.proximoId.solo++, nome, setorId: null, limitesDeUmidade: null, faixaDePh: null, criadoEm: iso(t) };
-    Object.assign(solo, { nome, setorId: setor.id, limitesDeUmidade, faixaDePh });
+    const plantado = String(dados['cultura'] ?? '').trim() || null;
+    if (plantado && plantado.length > 40) return invalido({ cultura: 'A cultura vai até 40 caracteres.' });
+    const limiteDiarioMinutos = (dados['limiteDiarioMinutos'] ?? null) as number | null;
+    const erroDoLimite = limiteDiarioMinutos !== null && erroNoLimiteDiario(limiteDiarioMinutos);
+    if (erroDoLimite) return invalido({ limiteDiarioMinutos: erroDoLimite });
+
+    const solo: Solo = atual ?? {
+      id: this.proximoId.solo++, nome, setorId: null, ...SEM_CULTURA, limiteDiarioMinutos: null, criadoEm: iso(t),
+    };
+    Object.assign(solo, { nome, setorId: setor.id, limitesDeUmidade, faixaDePh, cultura: plantado, limiteDiarioMinutos });
     if (!atual) {
       this.solos.push(solo);
       this.areas.set(solo.id, novaArea(34 + ruido(6), 0.7 + Math.random() * 0.5, 6 + ruido(0.6)));
@@ -727,17 +854,31 @@ export class FazendaSimulada {
     return { status: 204, corpo: null };
   }
 
+  /** Nula sem vazão; o erro, se o número não fizer sentido. */
+  private vazao(dados: Record<string, unknown>): { valor: number | null; erro?: Resposta } {
+    const bruta = dados['vazaoLitrosPorMinuto'];
+    if (bruta === null || bruta === undefined || bruta === '') return { valor: null };
+    const valor = Number(bruta);
+    return valor > 0 && valor <= 10_000 ? { valor } : {
+      valor: null,
+      erro: invalido({ vazaoLitrosPorMinuto: 'A vazão precisa ser maior que zero e ir até 10.000 litros por minuto.' }),
+    };
+  }
+
   private cadastrarIrrigador(dados: Record<string, unknown>, t: number): Resposta {
     const id = this.idValido(dados);
     if (id.erro) return id.erro;
     const nome = this.nome(dados, false);
     if (nome === null) return invalido({ nome: 'Dê um nome de até 80 caracteres.' });
+    const vazao = this.vazao(dados);
+    if (vazao.erro) return vazao.erro;
     const solo = this.vagaParaIrrigador(dados['soloId'], id.id!);
     if (solo.erro) return solo.erro;
     const antigo = this.irrigadores.find((i) => i.id === id.id);
     const irrigador: Irrigador = {
       id: id.id!, tipo: 'Irrigador', nome, soloId: solo.id!, online: true, criadoEm: antigo?.criadoEm ?? iso(t),
       removidoEm: null, ligado: false, desligaEm: null, estadoInformadoEm: iso(t), regaAutomatica: dados['regaAutomatica'] !== false,
+      vazaoLitrosPorMinuto: vazao.valor,
     };
     this.irrigadores = [...this.irrigadores.filter((i) => i.id !== irrigador.id), irrigador];
     this.cadastroMudou();
@@ -749,9 +890,13 @@ export class FazendaSimulada {
     if (!i) return naoEncontrado('Esse irrigador');
     const nome = this.nome(dados, false);
     if (nome === null) return invalido({ nome: 'Dê um nome de até 80 caracteres.' });
+    const vazao = this.vazao(dados);
+    if (vazao.erro) return vazao.erro;
     const solo = this.vagaParaIrrigador(dados['soloId'], id);
     if (solo.erro) return solo.erro;
-    Object.assign(i, { nome, soloId: solo.id, regaAutomatica: dados['regaAutomatica'] !== false });
+    Object.assign(i, {
+      nome, soloId: solo.id, regaAutomatica: dados['regaAutomatica'] !== false, vazaoLitrosPorMinuto: vazao.valor,
+    });
     this.cadastroMudou();
     return { status: 200, corpo: { ...i } };
   }

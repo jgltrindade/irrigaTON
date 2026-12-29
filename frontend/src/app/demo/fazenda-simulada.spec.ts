@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Agendamento, Comando, Decisao, Fazenda, Irrigador, Solo } from '../dados/modelos';
+import { Agendamento, Comando, Configuracao, Consumo, Decisao, Fazenda, Irrigador, Solo } from '../dados/modelos';
 import { FazendaSimulada, proximaExecucao } from './fazenda-simulada';
+import appsettings from '../../../../backend/IrrigaTon.Api/appsettings.json';
 
 // 19/12/2026 (sábado), 15:00 em São Paulo
 const AGORA = Date.parse('2026-12-19T18:00:00Z');
@@ -110,6 +111,8 @@ describe('FazendaSimulada', () => {
       nome: 'Linha 3', setorId: 2, irrigadorId: 'irrigador-03', sensorIds: ['sensor-05', 'sensor-06'], limitesDeUmidade, faixaDePh,
     });
     const ultima = () => get<Decisao[]>('irrigadores/irrigador-03/decisoes')[0];
+    // A fazenda pode abrir logo depois de uma rega: espera a água chegar aos sensores
+    for (let n = 0; n < 10 && ultima().motivo !== 'UmidadeAdequada'; n++) vi.advanceTimersByTime(30_000);
     expect(ultima().motivo).toBe('UmidadeAdequada');
 
     // Uma mínima bem acima do que o solo tem: a próxima avaliação rega
@@ -122,6 +125,75 @@ describe('FazendaSimulada', () => {
     expect(salvar(null, { minimo: 7, maximo: 6 }).status).toBe(400);
 
     expect((salvar(null).corpo as Solo).limitesDeUmidade).toBeNull();
+  });
+
+  it('rega o tempo de chegar à mínima mais a folga, e explica', () => {
+    const daRegra = get<Decisao[]>('decisoes', { limite: '400' }).filter((d) => d.regar && d.origem === 'Regra');
+    expect(daRegra.length).toBeGreaterThan(3);
+    for (const d of daRegra) {
+      const alvo = d.irrigadorId === 'irrigador-01' ? 44 : 40; // a Linha 1 tem tomate, com mínima de 34%
+      expect(d.duracaoSegundos).toBe(Math.ceil((alvo - d.umidadeSolo!) / 1.5));
+      expect(d.descricao).toContain(`${d.duracaoSegundos} s para chegar a ${alvo}%`);
+    }
+  });
+
+  it('para no limite diário do solo e volta a regar no dia seguinte', () => {
+    const r = fazenda.responder('PUT', 'solos/2', {}, {
+      nome: 'Linha 2', setorId: 1, irrigadorId: 'irrigador-02', sensorIds: ['sensor-03', 'sensor-04'], limiteDiarioMinutos: 1,
+    });
+    expect(r.status).toBe(200);
+    const daRegra = () => get<Decisao[]>('irrigadores/irrigador-02/decisoes', { limite: '400' }).filter((d) => d.origem === 'Regra');
+
+    vi.advanceTimersByTime(30 * 60_000);
+    expect(daRegra()[0]).toMatchObject({ regar: false, motivo: 'LimiteDiario' });
+    expect(daRegra()[0].descricao).toMatch(/limite de 1 min de rega por dia$/);
+
+    vi.setSystemTime(Date.parse('2026-12-20T03:10:00Z')); // 00:10 em São Paulo
+    fazenda.responder('GET', 'fazenda', {}, null);
+    expect(daRegra()[0].decididaEm > '2026-12-20T03:00:00Z').toBe(true);
+    expect(daRegra().some((d) => d.regar && d.decididaEm > '2026-12-20T03:00:00Z')).toBe(true);
+  });
+
+  it('mede a água em litros pela vazão, e uma rega nova entra na conta de hoje', () => {
+    const hoje = (solo: number) => {
+      const c = get<Consumo>('consumo', { dias: '7' });
+      expect(c.dias).toHaveLength(7);
+      expect(c.dias.at(-1)).toBe('2026-12-19');
+      return c.solos.find((s) => s.soloId === solo)!.dias.at(-1)!;
+    };
+    const antes = hoje(4);
+    fazenda.responder('POST', 'irrigadores/irrigador-04/comandos', {}, { acao: 'ligar', duracaoSegundos: 60 });
+    vi.advanceTimersByTime(70_000);
+    const depois = hoje(4);
+    expect(depois.segundos - antes.segundos).toBe(60);
+    expect(depois.litros - antes.litros).toBeCloseTo(18, 5); // 18 L/min
+    expect(hoje(6)).toMatchObject({ segundos: 0, litros: 0 }); // o viveiro não tem irrigador
+  });
+
+  it('sem vazão, sobra o tempo de rega até alguém informar', () => {
+    const irrigador = (vazaoLitrosPorMinuto: number | null) =>
+      fazenda.responder('PUT', 'irrigadores/irrigador-04', {}, { nome: 'Irrigador 4', soloId: null, regaAutomatica: false, vazaoLitrosPorMinuto });
+    expect(irrigador(-2).status).toBe(400);
+
+    const estufa = (fazenda.responder('POST', 'solos', {}, { nome: 'Estufa' }).corpo as Solo).id;
+    fazenda.responder('PUT', 'irrigadores/irrigador-04', {}, { nome: '', soloId: estufa, regaAutomatica: false });
+    fazenda.responder('POST', 'irrigadores/irrigador-04/comandos', {}, { acao: 'ligar', duracaoSegundos: 30 });
+    vi.advanceTimersByTime(40_000);
+    const hoje = () => get<Consumo>('consumo').solos.find((s) => s.soloId === estufa)!.dias.at(-1)!;
+    expect(hoje()).toMatchObject({ segundos: 30, litros: 0, segundosSemVazao: 30 });
+
+    irrigador(20);
+    expect(hoje()).toMatchObject({ segundos: 30, litros: 10, segundosSemVazao: 0 });
+  });
+
+  it('as culturas prontas são as mesmas da API', () => {
+    const { culturas } = get<Configuracao>('configuracao');
+    const daApi = (appsettings as { Culturas: { Nome: string; Umidade: Record<string, number>; Ph: Record<string, number> }[] }).Culturas;
+    expect(culturas).toEqual(daApi.map((c) => ({
+      nome: c.Nome,
+      umidade: { minima: c.Umidade['Minima'], critica: c.Umidade['Critica'], maxima: c.Umidade['Maxima'] },
+      ph: { minimo: c.Ph['Minimo'], maximo: c.Ph['Maximo'] },
+    })));
   });
 
   it('um solo que já tem irrigador não recebe outro pelo cadastro do aparelho', () => {

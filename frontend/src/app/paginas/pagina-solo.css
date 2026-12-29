@@ -16,6 +16,25 @@ h1 {
   letter-spacing: -0.025em;
 }
 
+/* O que está plantado, ao lado do nome */
+.cultura {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+  background: var(--bom-fundo);
+  color: var(--bom);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+.sobre-a-agua {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
 /* Duas colunas: o solo e o controle à esquerda, o que aconteceu à direita */
 .painel {
   display: grid;

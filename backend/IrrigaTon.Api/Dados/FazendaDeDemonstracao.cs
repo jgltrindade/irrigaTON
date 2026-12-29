@@ -24,7 +24,7 @@ public static class FazendaDeDemonstracao
             var solo = new Solo { Nome = $"Linha {n}", SetorId = (n <= 2 ? norte : sul).Id, CriadoEm = agora };
             solos.Add(solo);
             db.Solos.Add(solo);
-            db.Irrigadores.Add(new Irrigador { Id = $"irrigador-{n:00}", Nome = $"Irrigador {n}", Solo = solo, CriadoEm = agora });
+            db.Irrigadores.Add(new Irrigador { Id = $"irrigador-{n:00}", Nome = $"Irrigador {n}", Solo = solo, VazaoLitrosPorMinuto = 18 + 6 * (n % 3), CriadoEm = agora });
 
             // No simulador, os sensores 1 e 2 ficam na área do irrigador 1, os 3 e 4 na do 2, e assim por diante
             if (n <= 4)

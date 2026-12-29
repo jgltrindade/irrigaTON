@@ -71,7 +71,8 @@ public class MotorDeDecisaoTestes
 
         Assert.True(v.Regar);
         Assert.Equal(MotivoDaDecisao.SoloSeco, v.Motivo);
-        Assert.Equal(Regras.DuracaoDaRegaSegundos, v.DuracaoSegundos);
+        Assert.Equal(10, v.DuracaoSegundos); // de 25% a 40%, a 1,5 ponto por segundo
+        Assert.Equal("umidade de 25% e sem chuva prevista: 10 s para chegar a 40%", v.Descricao);
     }
 
     [Fact]
@@ -178,6 +179,110 @@ public class MotorDeDecisaoTestes
         Assert.True(Decidir(irrigador, SemChuva).Regar);
     }
 
+    // ---- Duração conforme a necessidade
+
+    [Theory]
+    [InlineData(29.9, 7)]  // quase na mínima: rega pouco
+    [InlineData(20, 14)]
+    [InlineData(10, 20)]   // crítica: rega o dobro
+    [InlineData(0, 27)]
+    public void Quanto_mais_seco_o_solo_mais_tempo_de_rega(double umidade, int segundos)
+    {
+        Assert.Equal(segundos, Decidir(Irrigador(Sensor(umidade)), SemChuva).DuracaoSegundos);
+    }
+
+    [Fact]
+    public void A_rega_nao_busca_passar_da_maxima_do_solo()
+    {
+        var regras = Regras.Para(new LimitesDeUmidade { Minima = 30, Critica = 15, Maxima = 33 });
+
+        Assert.Equal(33, regras.Alvo());
+        Assert.Equal(6, regras.DuracaoPara(24));
+    }
+
+    [Fact]
+    public void A_duracao_fica_entre_a_minima_e_a_maxima_de_uma_rega()
+    {
+        var lento = Regras with { UmidadePorSegundo = 0.1 };
+        var rapido = Regras with { UmidadePorSegundo = 50 };
+
+        Assert.Equal(60, lento.DuracaoPara(25));
+        Assert.Equal(5, rapido.DuracaoPara(25));
+        Assert.Equal("umidade de 25% e sem chuva prevista: 60 s, o máximo de uma vez",
+            MotorDeDecisao.Decidir(Irrigador(Sensor(25)), SemChuva, lento, Agora).Descricao);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Ganho_mal_configurado_rega_o_maximo_de_uma_vez_em_vez_de_quebrar(double ganho)
+    {
+        Assert.Equal(60, (Regras with { UmidadePorSegundo = ganho }).DuracaoPara(25));
+    }
+
+    [Fact]
+    public void Nenhuma_configuracao_passa_do_que_o_aparelho_aceita()
+    {
+        Assert.Equal(300, (Regras with { UmidadePorSegundo = 0.01, RegaMaximaSegundos = 900 }).DuracaoPara(10));
+    }
+
+    // ---- Limite diário
+
+    [Theory]
+    [InlineData(25)]
+    [InlineData(3)] // um sensor preso perto do zero é justamente o caso a segurar
+    public void Solo_que_chegou_ao_limite_do_dia_nao_rega(double umidade)
+    {
+        var v = Decidir(Irrigador(Sensor(umidade)) with { RegadoHojeSegundos = 120 * 60 }, SemChuva);
+
+        Assert.False(v.Regar);
+        Assert.Equal(MotivoDaDecisao.LimiteDiario, v.Motivo);
+        Assert.EndsWith("mas o solo chegou ao limite de 120 min de rega por dia", v.Descricao);
+    }
+
+    [Fact]
+    public void O_solo_pode_ter_o_proprio_limite()
+    {
+        var irrigador = Irrigador(Sensor(25)) with { RegadoHojeSegundos = 300 };
+
+        Assert.True(Decidir(irrigador, SemChuva).Regar);
+        Assert.Equal(MotivoDaDecisao.LimiteDiario, Decidir(irrigador with { LimiteDiarioMinutos = 5 }, SemChuva).Motivo);
+    }
+
+    [Fact]
+    public void A_ultima_rega_do_dia_so_usa_o_que_resta()
+    {
+        var v = Decidir(Irrigador(Sensor(25)) with { LimiteDiarioMinutos = 5, RegadoHojeSegundos = 296 }, SemChuva);
+
+        Assert.Equal(4, v.DuracaoSegundos);
+        Assert.EndsWith("4 s, o que resta do limite do dia", v.Descricao);
+    }
+
+    [Fact]
+    public void Solo_umido_continua_adequado_mesmo_no_limite()
+    {
+        var v = Decidir(Irrigador(Sensor(45)) with { RegadoHojeSegundos = 9999 }, SemChuva);
+
+        Assert.Equal(MotivoDaDecisao.UmidadeAdequada, v.Motivo);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    public void Sem_limite_na_configuracao_a_regra_nao_para(int? limite)
+    {
+        var regras = Regras with { LimiteDiarioMinutos = limite };
+
+        Assert.True(MotorDeDecisao.Decidir(
+            Irrigador(Sensor(25)) with { RegadoHojeSegundos = 80_000 }, SemChuva, regras, Agora).Regar);
+    }
+
+    [Fact]
+    public void O_limite_e_da_regra_e_o_agendamento_segue()
+    {
+        Assert.True(Agendado(Irrigador(Sensor(25)) with { RegadoHojeSegundos = 9999 }, SemChuva).Regar);
+    }
+
     // ---- Vários sensores
 
     [Fact]
@@ -197,7 +302,7 @@ public class MotorDeDecisaoTestes
         Assert.True(v.Regar); // média 28,3: abaixo de 30, mesmo com um sensor acima
         Assert.Equal(28.3, v.UmidadeMedia);
         Assert.Equal(3, v.SensoresUsados);
-        Assert.Equal("umidade média de 28,3% em 3 sensores e sem chuva prevista", v.Descricao);
+        Assert.Equal("umidade média de 28,3% em 3 sensores e sem chuva prevista: 8 s para chegar a 40%", v.Descricao);
     }
 
     [Fact]

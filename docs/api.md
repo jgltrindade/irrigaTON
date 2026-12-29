@@ -49,11 +49,11 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
 ```json
 {
   "setores": [{ "id": 1, "nome": "Talhão Norte", "criadoEm": "2026-12-19T12:27:38Z" }],
-  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "limitesDeUmidade": null, "faixaDePh": null, "criadoEm": "2026-12-19T12:27:38Z" }],
+  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "limitesDeUmidade": null, "faixaDePh": null, "cultura": null, "limiteDiarioMinutos": null, "criadoEm": "2026-12-19T12:27:38Z" }],
   "irrigadores": [{
     "id": "irrigador-01", "tipo": "Irrigador", "nome": "Irrigador 1", "soloId": 1, "online": true,
     "ligado": false, "desligaEm": null, "estadoInformadoEm": "2026-12-19T16:33:13Z",
-    "regaAutomatica": true, "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
+    "regaAutomatica": true, "vazaoLitrosPorMinuto": 24, "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
   }],
   "sensores": [{
     "id": "sensor-01", "tipo": "Sensor", "mede": "Umidade", "nome": "Sensor 1", "soloId": 1, "online": true,
@@ -90,24 +90,27 @@ O corpo também aceita os limites próprios do solo:
 {
   "nome": "Viveiro", "setorId": 1, "irrigadorId": null, "sensorIds": ["sensor-09", "ph-06"],
   "limitesDeUmidade": { "minima": 35, "critica": 20, "maxima": 60 },
-  "faixaDePh": { "minimo": 6, "maximo": 7 }
+  "faixaDePh": { "minimo": 6, "maximo": 7 },
+  "cultura": "Alface", "limiteDiarioMinutos": 45
 }
 ```
 
 - Sem `limitesDeUmidade` ou sem `faixaDePh` (ou com `null`), o solo usa o padrão da fazenda. Como o `PUT` substitui o solo inteiro, omitir também apaga os limites que ele tinha.
 - `maxima` é opcional. Os outros números são obrigatórios quando o objeto vem no pedido.
+- `cultura` é só um nome, de até 40 caracteres. Não muda a regra: quem quer os limites de uma cultura pronta manda os números, que estão em `GET /api/configuracao`.
+- `limiteDiarioMinutos` vai de 1 a 1440. Sem ele, vale o padrão da fazenda.
 - Responde `400` se a ordem não for crítica, mínima e máxima, se a umidade sair de 0 a 100 ou se o pH sair de 0 a 14.
 
 ### Irrigadores
 
 | Rota | Corpo | Resposta |
 | --- | --- | --- |
-| `POST /api/irrigadores` | `{"id": "irrigador-05", "nome": "Irrigador 5", "soloId": 5, "regaAutomatica": true}` | `201`. Um id removido do mesmo tipo volta à ativa, com o histórico. `409` se o id está em uso ou se o solo já tem irrigador |
-| `PUT /api/irrigadores/{id}` | `{"nome": "Irrigador 5", "soloId": 5, "regaAutomatica": false}` | `200`, ou `409` se o solo já tem outro irrigador |
+| `POST /api/irrigadores` | `{"id": "irrigador-05", "nome": "Irrigador 5", "soloId": 5, "regaAutomatica": true, "vazaoLitrosPorMinuto": 30}` | `201`. Um id removido do mesmo tipo volta à ativa, com o histórico. `409` se o id está em uso ou se o solo já tem irrigador |
+| `PUT /api/irrigadores/{id}` | `{"nome": "Irrigador 5", "soloId": 5, "regaAutomatica": false, "vazaoLitrosPorMinuto": 30}` | `200`, ou `409` se o solo já tem outro irrigador |
 | `DELETE /api/irrigadores/{id}` | | `204`. O solo dele continua, sem irrigador |
 | `PUT /api/irrigadores/{id}/solo` | `{"soloId": 5}` | `200`. Só troca o solo; `null` desassocia |
 
-> **O `PUT` substitui o cadastro inteiro.** Um campo omitido volta ao padrão: nome vazio, sem solo e regra ligada. Mande sempre os três campos.
+> **O `PUT` substitui o cadastro inteiro.** Um campo omitido volta ao padrão: nome vazio, sem solo, regra ligada e sem vazão. Mande sempre os quatro campos.
 
 Para trocar o irrigador de um solo por outro de uma vez, use o `PUT /api/solos/{id}`.
 
@@ -131,9 +134,29 @@ Os ids seguem a mesma regra dos tópicos MQTT: de 1 a 64 letras, números, hífe
 | `GET /api/sensores/{id}/leituras` | `limite` (padrão 100), `incluirInvalidas` (padrão `false`) | Leituras, da mais recente para a mais antiga |
 | `GET /api/solos/{id}/umidade` | `minutos` (padrão 30) | A média dos sensores de umidade associados hoje, ponto a ponto: `[{"em": "...", "umidade": 22.6, "sensores": 2}]` |
 | `GET /api/solos/{id}/ph` | `minutos` (padrão 30) | O mesmo, com os sensores de pH: `[{"em": "...", "ph": 6.12, "sensores": 1}]`. Vazio se o solo não tem nenhum |
+| `GET /api/consumo` | `dias` (padrão 7) | A água de cada solo por dia, em segundos e em litros |
 | `GET /api/decisoes` e `GET /api/irrigadores/{id}/decisoes` | `limite` (padrão 50) | Decisões da regra e dos agendamentos |
 | `GET /api/comandos` e `GET /api/irrigadores/{id}/comandos` | `limite` (padrão 50) | Comandos, com estado e tentativas |
 | `GET /api/comandos/{comandoId}` | | Um comando, para acompanhar até a confirmação |
+
+### `GET /api/consumo`
+
+A água de cada solo, dia a dia, no fuso da fazenda. `dias` vai de 1 a 31 (padrão 7), e o último é hoje.
+
+```json
+{
+  "dias": ["2026-12-18", "2026-12-19"],
+  "solos": [{
+    "soloId": 1,
+    "dias": [
+      { "dia": "2026-12-18", "segundos": 1860, "litros": 744, "segundosSemVazao": 0 },
+      { "dia": "2026-12-19", "segundos": 420, "litros": 168, "segundosSemVazao": 0 }
+    ]
+  }]
+}
+```
+
+`segundosSemVazao` é a parte do tempo que não virou litros, porque o irrigador não tem vazão informada. De onde sai a conta está em [O consumo de água](regras.md#o-consumo-de-água).
 
 Uma leitura:
 
@@ -257,11 +280,13 @@ A resposta traz também `ultimaExecucaoEm` e `proximaExecucaoEm` (em UTC). `prox
 ```json
 {
   "irrigacao": {
-    "umidadeMinima": 30, "umidadeCritica": 15, "umidadeMaxima": null, "duracaoDaRegaSegundos": 10,
+    "umidadeMinima": 30, "umidadeCritica": 15, "umidadeMaxima": null,
+    "umidadePorSegundo": 1.5, "folgaDaRega": 10, "regaMinimaSegundos": 5, "regaMaximaSegundos": 60, "limiteDiarioMinutos": 120,
     "esperaEntreRegasMinutos": 2, "leituraValidaPorMinutos": 2,
     "chuvaMinimaMm": 2, "probabilidadeMinima": 60, "intervaloDeAvaliacaoSegundos": 30
   },
   "ph": { "minimo": 5.5, "maximo": 6.5 },
+  "culturas": [{ "nome": "Tomate", "umidade": { "minima": 34, "critica": 20, "maxima": 65 }, "ph": { "minimo": 5.8, "maximo": 6.8 } }],
   "duracaoMaximaSegundos": 300, "fusoHorario": "America/Sao_Paulo", "intervaloMinimoMinutos": 5
 }
 ```

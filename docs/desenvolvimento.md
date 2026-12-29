@@ -25,6 +25,7 @@
 │   │   ├── Agendamentos/       calendário, executor e rotas
 │   │   ├── Cadastro/           setores, solos, irrigadores e sensores
 │   │   ├── Comandos/           despachante (outbox) e rotas de operação
+│   │   ├── Consumo/            a água de cada solo, tirada dos comandos
 │   │   ├── Dados/              entidades, DbContext, migrações e fazenda de exemplo
 │   │   ├── Eventos/            o canal de Server-Sent Events
 │   │   ├── Irrigacao/          a regra (função pura) e o avaliador
@@ -103,11 +104,12 @@ cd backend
 dotnet test
 ```
 
-São 155 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso (`TimeProvider`) e, onde precisam de banco, o provedor em memória do EF Core.
+São 192 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso (`TimeProvider`) e, onde precisam de banco, o provedor em memória do EF Core.
 
 | Arquivo | Cobre |
 | --- | --- |
-| `MotorDeDecisaoTestes` | Cada linha da regra, com os limites padrão e os do solo, com a média de vários sensores e com os agendamentos |
+| `MotorDeDecisaoTestes` | Cada linha da regra, a duração de cada rega, o limite diário, com os limites padrão e os do solo, com a média de vários sensores e com os agendamentos |
+| `ConsumoTestes` | A água por solo e por dia: regas interrompidas, a virada do dia, vazão que muda ou falta |
 | `CalendarioTestes` | Dias da semana, janelas, intervalos e horário de verão |
 | `ExecutorDeAgendamentosTestes` | Alvos por setor e por solo, solo sem irrigador, atrasos e dois agendamentos na mesma hora |
 | `CadastroTestes` | Solos, limites próprios e associações, troca de aparelhos entre solos, conflitos, remoção e volta de um aparelho |
@@ -125,7 +127,7 @@ cd frontend
 npx ng test --watch=false
 ```
 
-Cobrem as contas feitas na tela: as médias de umidade e de pH, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências e quanto da rega já passou. O `fazenda.store.spec.ts` usa uma API e um `EventSource` falsos para checar que os eventos que chegam durante a carga esperam por ela. O `demo/fazenda-simulada.spec.ts` confere a fazenda da demonstração: o histórico ao abrir, um comando até a confirmação, os erros e os horários dos agendamentos.
+Cobrem as contas feitas na tela: as médias de umidade e de pH, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências, a água por dia e quanto da rega já passou. O `fazenda.store.spec.ts` usa uma API e um `EventSource` falsos para checar que os eventos que chegam durante a carga esperam por ela. O `demo/fazenda-simulada.spec.ts` confere a fazenda da demonstração: o histórico ao abrir, um comando até a confirmação, os erros e os horários dos agendamentos.
 
 ### Nos pull requests
 

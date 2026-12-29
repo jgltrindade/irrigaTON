@@ -6,8 +6,8 @@ import { IconeDeAparelho } from '../componentes/icone-de-aparelho';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { FazendaStore } from '../dados/fazenda.store';
-import { formatarMedida, formatarNumero, haQuantoTempo, plural } from '../dados/formatos';
-import { Rascunho, descreverUmidade, erroNaUmidade, erroNoPh } from '../dados/limites';
+import { formatarMedida, formatarNumero, formatarTempo, haQuantoTempo, plural } from '../dados/formatos';
+import { Rascunho, descreverUmidade, erroNaUmidade, erroNoLimiteDiario, erroNoPh } from '../dados/limites';
 import { ultimoValor } from '../dados/mesclagem';
 import { FaixaDePh, Grandeza, Irrigador, LimitesDeUmidade, PedidoDeSolo, Sensor, Setor, Solo } from '../dados/modelos';
 import { Relogio } from '../dados/relogio';
@@ -29,13 +29,16 @@ interface Grupo {
 }
 
 /** No formulário, um campo de limite pode estar vazio; nulo é o solo que segue o padrão. */
-type RascunhoDeSolo = Omit<PedidoDeSolo, 'limitesDeUmidade' | 'faixaDePh'> & {
+type RascunhoDeSolo = Omit<PedidoDeSolo, 'limitesDeUmidade' | 'faixaDePh' | 'limiteDiarioMinutos'> & {
   limitesDeUmidade: Rascunho<LimitesDeUmidade> | null;
   faixaDePh: Rascunho<FaixaDePh> | null;
+  limiteDiario: { minutos: number | null } | null;
 };
 
-const soloVazio = (): RascunhoDeSolo =>
-  ({ nome: '', setorId: null, irrigadorId: null, sensorIds: [], limitesDeUmidade: null, faixaDePh: null });
+const soloVazio = (): RascunhoDeSolo => ({
+  nome: '', setorId: null, irrigadorId: null, sensorIds: [], cultura: null,
+  limitesDeUmidade: null, faixaDePh: null, limiteDiario: null,
+});
 
 /**
  * O cadastro da fazenda, lido como a fazenda: cada setor com seus solos, e cada solo com o irrigador
@@ -72,12 +75,12 @@ export class PaginaCadastro {
   protected readonly cadastro = signal<Cadastro | null>(null);
 
   /** O que a pessoa está digitando na edição aberta. */
-  protected rascunho = { nome: '', soloId: null as number | null };
+  protected rascunho = { nome: '', soloId: null as number | null, vazaoLitrosPorMinuto: null as number | null };
   /** O solo do formulário aberto, novo ou em edição, com quem está marcado para ficar nele. */
   protected rascunhoDeSolo = soloVazio();
 
   protected novoSetor = '';
-  protected novoIrrigador = { id: '', nome: '', soloId: null as number | null };
+  protected novoIrrigador = { id: '', nome: '', soloId: null as number | null, vazaoLitrosPorMinuto: null as number | null };
   protected novoSensor = { id: '', nome: '', soloId: null as number | null };
 
   private readonly porId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id, 'pt-BR', { numeric: true });
@@ -226,7 +229,68 @@ export class PaginaCadastro {
   }
 
   protected podeSalvarSolo() {
-    return this.rascunhoDeSolo.nome.trim() !== '' && !this.erroDeUmidade() && !this.erroDePh();
+    return this.rascunhoDeSolo.nome.trim() !== '' && !this.erroDeUmidade() && !this.erroDePh() && !this.erroDoLimiteDiario();
+  }
+
+  /** Os 120 minutos de sempre, ou um ponto de partida razoável quando a fazenda não tem limite. */
+  protected definirLimiteDiario(proprio: boolean) {
+    this.rascunhoDeSolo.limiteDiario = proprio ? { minutos: this.store.regras()?.limiteDiarioMinutos || 120 } : null;
+  }
+
+  protected erroDoLimiteDiario() {
+    const l = this.rascunhoDeSolo.limiteDiario;
+    return l && erroNoLimiteDiario(l.minutos);
+  }
+
+  protected readonly limiteDiarioPadrao = computed(() => {
+    const minutos = this.store.regras()?.limiteDiarioMinutos;
+    return minutos
+      ? `Usa o padrão da fazenda: ${formatarTempo(minutos * 60)}. É o que segura a rega se um sensor com defeito marcar seco o dia todo.`
+      : 'Sem limite: a regra rega sempre que o solo estiver seco.';
+  });
+
+  // ---- Culturas prontas
+
+  /** As prontas e a deste solo, que pode ter saído da lista depois. */
+  protected culturas() {
+    const prontas = (this.store.configuracao()?.culturas ?? []).map((c) => c.nome);
+    const atual = this.rascunhoDeSolo.cultura;
+    return atual && !prontas.includes(atual) ? [atual, ...prontas] : prontas;
+  }
+
+  private pronta(nome: string | null) {
+    return this.store.configuracao()?.culturas.find((c) => c.nome === nome) ?? null;
+  }
+
+  /** Os limites do formulário ainda são os da cultura? */
+  private segueACultura(nome: string | null) {
+    const c = this.pronta(nome);
+    const { limitesDeUmidade: u, faixaDePh: f } = this.rascunhoDeSolo;
+    return c !== null && u !== null && f !== null
+      && u.minima === c.umidade.minima && u.critica === c.umidade.critica && u.maxima === c.umidade.maxima
+      && f.minimo === c.ph.minimo && f.maximo === c.ph.maximo;
+  }
+
+  /** Escolher preenche os limites. Tirar a cultura volta aos padrões, a não ser que alguém tenha ajustado os números. */
+  protected escolherCultura(nome: string | null) {
+    const seguia = this.segueACultura(this.rascunhoDeSolo.cultura);
+    this.rascunhoDeSolo.cultura = nome;
+    const c = this.pronta(nome);
+    if (c) {
+      this.rascunhoDeSolo.limitesDeUmidade = { ...c.umidade };
+      this.rascunhoDeSolo.faixaDePh = { ...c.ph };
+    } else if (seguia) {
+      this.rascunhoDeSolo.limitesDeUmidade = null;
+      this.rascunhoDeSolo.faixaDePh = null;
+    }
+  }
+
+  protected ajudaDaCultura() {
+    const { cultura } = this.rascunhoDeSolo;
+    if (cultura === null) return 'Escolher uma preenche os limites de umidade e de pH.';
+    return this.segueACultura(cultura)
+      ? 'Os limites abaixo são um ponto de partida: ajuste ao seu solo, se precisar.'
+      : 'Os limites abaixo foram ajustados para este solo.';
   }
 
   protected abrirCadastro(qual: Cadastro) {
@@ -238,7 +302,7 @@ export class PaginaCadastro {
   }
 
   protected editarSetor(s: Setor) {
-    this.rascunho = { nome: s.nome, soloId: null };
+    this.rascunho = { nome: s.nome, soloId: null, vazaoLitrosPorMinuto: null };
     this.editando.set(`setor:${s.id}`);
   }
 
@@ -247,6 +311,8 @@ export class PaginaCadastro {
     this.rascunhoDeSolo = {
       nome: s.nome, setorId: s.setorId, irrigadorId: this.irrigadorDo(s.id)?.id ?? null,
       sensorIds: this.sensoresDo(s.id).map((x) => x.id),
+      cultura: s.cultura,
+      limiteDiario: s.limiteDiarioMinutos === null ? null : { minutos: s.limiteDiarioMinutos },
       limitesDeUmidade: s.limitesDeUmidade && { ...s.limitesDeUmidade },
       faixaDePh: s.faixaDePh && { ...s.faixaDePh },
     };
@@ -254,7 +320,9 @@ export class PaginaCadastro {
   }
 
   protected editarAparelho(a: Aparelho) {
-    this.rascunho = { nome: a.nome, soloId: a.soloId };
+    this.rascunho = {
+      nome: a.nome, soloId: a.soloId, vazaoLitrosPorMinuto: a.tipo === 'Irrigador' ? a.vazaoLitrosPorMinuto : null,
+    };
     this.editando.set(this.chave(a));
   }
 
@@ -306,7 +374,8 @@ export class PaginaCadastro {
   protected async salvarSolo(s: Solo | null) {
     if (!this.podeSalvarSolo()) return;
     // Sem erros, os campos obrigatórios dos limites estão preenchidos
-    const pedido = { ...this.rascunhoDeSolo, nome: this.rascunhoDeSolo.nome.trim() } as PedidoDeSolo;
+    const { limiteDiario, ...resto } = this.rascunhoDeSolo;
+    const pedido = { ...resto, nome: resto.nome.trim(), limiteDiarioMinutos: limiteDiario?.minutos ?? null } as PedidoDeSolo;
     const salvo = await this.fazer(
       () => this.api.salvarSolo(pedido, s?.id).then(() => this.store.recarregarCadastro()),
       s ? `${pedido.nome} salvo.` : `Solo ${pedido.nome} criado.`);
@@ -329,7 +398,8 @@ export class PaginaCadastro {
     const pedido = { ...this.novoIrrigador, id: this.novoIrrigador.id.trim(), nome: this.novoIrrigador.nome.trim() };
     if (await this.fazer(async () => this.store.atualizarLocal(await this.api.cadastrarIrrigador(pedido)),
       `Irrigador ${pedido.nome || pedido.id} cadastrado. Ele aparece online quando se conectar ao broker.`))
-      this.novoIrrigador = { id: '', nome: '', soloId: null }; // o solo escolhido já está ocupado por este
+      // A vazão fica: quem cadastra vários costuma ter o mesmo modelo. O solo escolhido já está ocupado por este
+      this.novoIrrigador = { ...this.novoIrrigador, id: '', nome: '', soloId: null };
   }
 
   protected async cadastrarSensor(mede: Grandeza) {
@@ -344,7 +414,7 @@ export class PaginaCadastro {
       `Regra automática ${regaAutomatica ? 'ligada' : 'desligada'} para ${this.nomeDoSolo(i.soloId) || this.nome(i)}.`);
   }
 
-  private async salvarAparelho(a: Aparelho, mudancas: { nome?: string; soloId?: number | null }, texto: string) {
+  private async salvarAparelho(a: Aparelho, mudancas: { nome?: string; soloId?: number | null; vazaoLitrosPorMinuto?: number | null }, texto: string) {
     return this.fazer(async () => this.store.atualizarLocal(
       a.tipo === 'Irrigador' ? await this.api.atualizarIrrigador(a, mudancas) : await this.api.atualizarSensor(a, mudancas)), texto);
   }
@@ -364,13 +434,14 @@ export class PaginaCadastro {
   /** Salva o nome e o solo da edição aberta. */
   protected async salvarEdicao(a: Aparelho) {
     const nome = this.rascunho.nome.trim();
-    const { soloId } = this.rascunho;
-    if (nome === a.nome && soloId === a.soloId) return this.fecharEdicao();
+    const { soloId, vazaoLitrosPorMinuto } = this.rascunho;
+    const mesmaVazao = a.tipo !== 'Irrigador' || vazaoLitrosPorMinuto === a.vazaoLitrosPorMinuto;
+    if (nome === a.nome && soloId === a.soloId && mesmaVazao) return this.fecharEdicao();
     const quem = nome || a.id;
     const texto = soloId === a.soloId ? `${quem} salvo.`
       : soloId === null ? `${quem} ficou sem solo.`
       : `${quem} agora está em ${this.nomeDoSolo(soloId)}.`;
-    if (await this.salvarAparelho(a, { nome, soloId }, texto)) this.fecharEdicao();
+    if (await this.salvarAparelho(a, { nome, soloId, vazaoLitrosPorMinuto }, texto)) this.fecharEdicao();
   }
 
   protected async remover(a: Aparelho) {

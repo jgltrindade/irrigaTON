@@ -24,6 +24,17 @@ export function limitesDe(solo: Solo | null, padrao: Limites): Limites {
   return { umidade: solo?.limitesDeUmidade ?? padrao.umidade, ph: solo?.faixaDePh ?? padrao.ph };
 }
 
+/** Até onde a regra leva a umidade quando rega: a mínima mais a folga, sem passar da máxima. */
+export function alvoDaRega(l: LimitesDeUmidade, folga: number): number {
+  return Math.min(l.minima + folga, l.maxima ?? 100);
+}
+
+/** O limite diário que vale no solo, em segundos. Nulo quando não há limite (zero na configuração desliga). */
+export function limiteDiarioDe(solo: Solo | null, padraoMinutos: number | null): number | null {
+  const minutos = solo?.limiteDiarioMinutos ?? padraoMinutos;
+  return minutos ? minutos * 60 : null;
+}
+
 /** "mínima 30%, crítica 15% e sem máxima" */
 export function descreverUmidade(l: LimitesDeUmidade): string {
   const maxima = l.maxima === null ? 'sem máxima' : `máxima ${formatarNumero(l.maxima)}%`;
@@ -46,5 +57,11 @@ export function erroNoPh({ minimo, maximo }: Rascunho<FaixaDePh>): string | null
   if (minimo === null || maximo === null) return 'Informe o mínimo e o máximo do pH, ou use a faixa padrão.';
   if (minimo < 0 || maximo > 14) return 'O pH vai de 0 a 14.';
   if (minimo >= maximo) return 'O pH mínimo precisa ficar abaixo do máximo.';
+  return null;
+}
+
+export function erroNoLimiteDiario(minutos: number | null): string | null {
+  if (minutos === null) return 'Informe os minutos, ou use o limite padrão.';
+  if (!Number.isInteger(minutos) || minutos < 1 || minutos > 1440) return 'O limite diário vai de 1 a 1440 minutos.';
   return null;
 }

@@ -169,12 +169,45 @@ public class CadastroTestes : IDisposable
     }
 
     [Fact]
+    public async Task Solo_guarda_a_cultura_e_o_limite_diario_e_volta_ao_padrao_sem_eles()
+    {
+        await EndpointsDeCadastro.AtualizarSolo(
+            1, new PedidoDeSolo("Linha 1", null, Cultura: " Tomate ", LimiteDiarioMinutos: 45), db, eventos, ct);
+        Assert.Equal(("Tomate", 45), (Solo(1).Cultura, Solo(1).LimiteDiarioMinutos));
+
+        await EndpointsDeCadastro.AtualizarSolo(1, new PedidoDeSolo("Linha 1", null, Cultura: " "), db, eventos, ct);
+        Assert.Null(Solo(1).Cultura);
+        Assert.Null(Solo(1).LimiteDiarioMinutos);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1441)]
+    public async Task Limite_diario_fora_do_dia_e_recusado(int minutos)
+    {
+        Assert.Equal(400, Ajudantes.Status(await EndpointsDeCadastro.AtualizarSolo(
+            1, new PedidoDeSolo("Linha 1", null, LimiteDiarioMinutos: minutos), db, eventos, ct)));
+    }
+
+    [Theory]
+    [InlineData(0, 400)]
+    [InlineData(-3, 400)]
+    [InlineData(10_001, 400)]
+    [InlineData(12.5, 200)]
+    public async Task A_vazao_do_irrigador_precisa_fazer_sentido(double vazao, int status)
+    {
+        Assert.Equal(status, Ajudantes.Status(await EndpointsDeCadastro.AtualizarIrrigador(
+            "irrigador-01", new PedidoDeIrrigador(null, "", 1, true, vazao), db, eventos, ct)));
+        Assert.Equal(status == 200 ? vazao : null, db.Irrigadores.AsNoTracking().Single(i => i.Id == "irrigador-01").VazaoLitrosPorMinuto);
+    }
+
+    [Fact]
     public async Task A_regra_recebe_os_limites_do_solo_de_cada_irrigador()
     {
         await SalvarLimites(new(40, 20), null);
         db.ChangeTracker.Clear();
 
-        var estados = await EstadoDosIrrigadores.CarregarAsync(db, db.Irrigadores.AsNoTracking().ToList(), Agora, ct);
+        var estados = await EstadoDosIrrigadores.CarregarAsync(db, db.Irrigadores.AsNoTracking().ToList(), Agora, Agora.Date, ct);
 
         Assert.Equal(40, estados["irrigador-01"].Limites!.Minima);
         Assert.Null(estados["irrigador-02"].Limites);
@@ -350,7 +383,7 @@ public class CadastroTestes : IDisposable
             new Sensor { Id = "ph-02", Mede = Grandeza.Ph, SoloId = 2, UltimoPh = 7, UltimaLeituraEm = Agora, Online = true });
         db.SaveChanges();
 
-        var estados = await EstadoDosIrrigadores.CarregarAsync(db, db.Irrigadores.ToList(), Agora, ct);
+        var estados = await EstadoDosIrrigadores.CarregarAsync(db, db.Irrigadores.ToList(), Agora, Agora.Date, ct);
 
         Assert.Equal(40, Assert.Single(estados["irrigador-01"].Sensores)!.Umidade);
         Assert.Empty(estados["irrigador-02"].Sensores); // só com pH: a regra não rega
