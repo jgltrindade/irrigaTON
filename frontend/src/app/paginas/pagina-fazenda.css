@@ -375,7 +375,8 @@ aside ol {
   color: var(--tinta-suave);
 }
 
-.recentes a {
+.recentes a,
+.recentes .nome {
   color: var(--tinta);
   font-weight: 700;
   text-decoration: none;

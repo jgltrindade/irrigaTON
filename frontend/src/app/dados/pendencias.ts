@@ -2,14 +2,14 @@
 // Solo seco com a regra ligada não entra, porque a regra rega (ou explica por que adiou).
 // pH fora da faixa entra: água nenhuma resolve.
 import { formatarNumero, haQuantoTempo } from './formatos';
-import { MediaDosSensores, irrigadorLigado, phMedio, umidadeMedia } from './mesclagem';
-import { Comando, FaixaDePh, Irrigador, Sensor } from './modelos';
+import { irrigadorLigado, phMedio, umidadeMedia } from './mesclagem';
+import { Comando, FaixaDePh, Irrigador, Sensor, Solo } from './modelos';
 
 export type AcaoDaPendencia =
   | { tipo: 'regar'; irrigadorId: string }
   | { tipo: 'repetir'; comando: Comando }
-  | { tipo: 'abrir'; irrigadorId: string }
-  | { tipo: 'aparelhos' };
+  | { tipo: 'abrir' }
+  | { tipo: 'cadastro' };
 
 export interface Pendencia {
   /** Estável entre atualizações, para a lista não piscar. */
@@ -17,11 +17,13 @@ export interface Pendencia {
   tom: 'critico' | 'atencao';
   texto: string;
   detalhe: string;
-  irrigadorId: string | null;
+  /** O solo de que se trata, para marcar o cartão dele. */
+  soloId: number | null;
   acao: AcaoDaPendencia;
 }
 
 export interface Contexto {
+  solos: readonly Solo[];
   irrigadores: readonly Irrigador[];
   sensores: readonly Sensor[];
   comandos: readonly Comando[];
@@ -37,61 +39,58 @@ export const SENSOR_PARADO_MS = 5 * 60_000;
 /** Comandos que falharam há mais que isto já não pedem nada. */
 export const COMANDO_RECENTE_MS = 10 * 60_000;
 
-const nome = (i: Irrigador) => i.nome || i.id;
-const nomeDoSensor = (s: Sensor) => s.nome || s.id;
-
-export function umidadesPorIrrigador(c: Contexto): Map<string, MediaDosSensores> {
-  return new Map(c.irrigadores.map((i) => [
-    i.id, umidadeMedia(c.sensores.filter((s) => s.irrigadorId === i.id), c.agora, c.validadeMs),
-  ]));
-}
+const nome = (a: Irrigador | Sensor) => a.nome || a.id;
 
 export function calcularPendencias(c: Contexto): Pendencia[] {
   const lista: Pendencia[] = [];
-  const umidades = umidadesPorIrrigador(c);
 
-  for (const i of c.irrigadores) {
-    const u = umidades.get(i.id)!;
-    const sensores = c.sensores.filter((s) => s.irrigadorId === i.id);
+  for (const solo of c.solos) {
+    const irrigador = c.irrigadores.find((i) => i.soloId === solo.id) ?? null;
+    const sensores = c.sensores.filter((s) => s.soloId === solo.id);
     const deUmidade = sensores.filter((s) => s.mede === 'Umidade');
+    const u = umidadeMedia(sensores, c.agora, c.validadeMs);
     const parados = sensores.filter((s) => !s.ultimaLeituraEm || c.agora - Date.parse(s.ultimaLeituraEm) >= SENSOR_PARADO_MS);
+    const avisar = (p: Omit<Pendencia, 'soloId' | 'tom'> & { tom?: Pendencia['tom'] }) =>
+      lista.push({ tom: 'atencao', soloId: solo.id, ...p });
 
-    if (!i.online) {
-      lista.push({
-        chave: `offline-${i.id}`, tom: 'critico', irrigadorId: i.id,
-        texto: `${nome(i)} está offline`,
-        detalhe: 'Não recebe comandos nem regas agendadas até reconectar.',
-        acao: { tipo: 'abrir', irrigadorId: i.id },
+    if (irrigador && !irrigador.online) {
+      avisar({
+        chave: `offline-${irrigador.id}`, tom: 'critico',
+        texto: `${solo.nome} está com o irrigador offline`,
+        detalhe: 'Ele não recebe comandos nem regas agendadas até reconectar.',
+        acao: { tipo: 'abrir' },
       });
       continue;
     }
 
-    // Só com sensores de pH está certo: é um solo em que ninguém quis medir a umidade
+    // Um solo que só mede, ou só com sensores de pH, está certo: foi uma escolha. Vazio, ninguém terminou de montar.
     if (sensores.length === 0) {
-      lista.push({
-        chave: `sem-sensores-${i.id}`, tom: 'atencao', irrigadorId: i.id,
-        texto: `${nome(i)} não tem sensores`,
-        detalhe: 'Sem sensor, a regra automática nunca rega este irrigador.',
-        acao: { tipo: 'aparelhos' },
+      avisar({
+        chave: `sem-sensores-${solo.id}`,
+        texto: `${solo.nome} não tem ${irrigador ? 'sensores' : 'nenhum aparelho'}`,
+        detalhe: irrigador
+          ? 'Sem sensor, a regra automática nunca rega este solo.'
+          : 'Associe a ele um irrigador ou os sensores que medem ali.',
+        acao: { tipo: 'cadastro' },
       });
     } else if (deUmidade.length > 0 && u.valor === null) {
-      lista.push({
-        chave: `sem-leitura-${i.id}`, tom: 'atencao', irrigadorId: i.id,
-        texto: `${nome(i)} está sem leitura`,
+      avisar({
+        chave: `sem-leitura-${solo.id}`,
+        texto: `${solo.nome} está sem leitura`,
         detalhe: (deUmidade.length === 1
           ? 'O sensor de umidade não mandou leitura válida nos últimos minutos.'
           : `Nenhum dos ${deUmidade.length} sensores de umidade mandou leitura válida nos últimos minutos.`) +
-          ' Sem leitura, a regra não decide.',
-        acao: { tipo: 'abrir', irrigadorId: i.id },
+          (irrigador ? ' Sem leitura, a regra não decide.' : ''),
+        acao: { tipo: 'abrir' },
       });
     } else {
       // Um sensor parado há muito tempo deixa a média com menos pontos do que devia
       for (const s of parados.filter((p) => p.mede === 'Umidade')) {
-        lista.push({
-          chave: `sensor-parado-${s.id}`, tom: 'atencao', irrigadorId: i.id,
-          texto: `${nomeDoSensor(s)}, de ${nome(i)}, parou de medir`,
+        avisar({
+          chave: `sensor-parado-${s.id}`,
+          texto: `${nome(s)}, de ${solo.nome}, parou de medir`,
           detalhe: `Última leitura ${haQuantoTempo(s.ultimaLeituraEm, c.agora)}. A média segue com os outros sensores.`,
-          acao: { tipo: 'abrir', irrigadorId: i.id },
+          acao: { tipo: 'abrir' },
         });
       }
     }
@@ -99,33 +98,36 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
     // O pH não depende da umidade: um sensor parado ou um solo fora da faixa vale por si
     const ph = phMedio(sensores, c.agora, c.validadeMs);
     for (const s of parados.filter((p) => p.mede === 'Ph')) {
-      lista.push({
-        chave: `sensor-parado-${s.id}`, tom: 'atencao', irrigadorId: i.id,
-        texto: `${nomeDoSensor(s)}, de ${nome(i)}, parou de medir`,
+      avisar({
+        chave: `sensor-parado-${s.id}`,
+        texto: `${nome(s)}, de ${solo.nome}, parou de medir`,
         detalhe: `Última leitura ${haQuantoTempo(s.ultimaLeituraEm, c.agora)}. ` +
           (ph.valor === null ? 'O pH deste solo ficou sem medida.' : 'A média do pH segue com os outros sensores.'),
-        acao: { tipo: 'abrir', irrigadorId: i.id },
+        acao: { tipo: 'abrir' },
       });
     }
     if (ph.valor !== null && (ph.valor < c.faixaDePh.minimo || ph.valor > c.faixaDePh.maximo)) {
       const baixo = ph.valor < c.faixaDePh.minimo;
-      lista.push({
-        chave: `ph-${i.id}`, tom: 'atencao', irrigadorId: i.id,
-        texto: `${nome(i)} com pH ${baixo ? 'baixo' : 'alto'}`,
+      avisar({
+        chave: `ph-${solo.id}`,
+        texto: `${solo.nome} com pH ${baixo ? 'baixo' : 'alto'}`,
         detalhe: `pH ${formatarNumero(ph.valor)}, ${baixo ? 'abaixo' : 'acima'} da faixa de ` +
           `${formatarNumero(c.faixaDePh.minimo)} a ${formatarNumero(c.faixaDePh.maximo)}. Regar não corrige: é preciso tratar o solo.`,
-        acao: { tipo: 'abrir', irrigadorId: i.id },
+        acao: { tipo: 'abrir' },
       });
     }
 
-    // Com a regra desligada, ninguém rega sozinho
-    if (!i.regaAutomatica && u.valor !== null && u.valor < c.minima && !irrigadorLigado(i, c.agora)) {
+    // Sem irrigador, ou com a regra desligada, ninguém rega sozinho
+    const regaSozinho = irrigador !== null && (irrigador.regaAutomatica || irrigadorLigado(irrigador, c.agora));
+    if (!regaSozinho && u.valor !== null && u.valor < c.minima) {
       const critico = u.valor < c.critica;
-      lista.push({
-        chave: `seco-${i.id}`, tom: critico ? 'critico' : 'atencao', irrigadorId: i.id,
-        texto: `${nome(i)} com ${critico ? 'umidade crítica' : 'solo seco'}`,
-        detalhe: `${formatarNumero(u.valor)}% e a regra automática está desligada: só rega se alguém mandar ou num agendamento.`,
-        acao: { tipo: 'regar', irrigadorId: i.id },
+      avisar({
+        chave: `seco-${solo.id}`, tom: critico ? 'critico' : 'atencao',
+        texto: `${solo.nome} com ${critico ? 'umidade crítica' : 'solo seco'}`,
+        detalhe: `${formatarNumero(u.valor)}% e ` + (irrigador
+          ? 'a regra automática está desligada: só rega se alguém mandar ou num agendamento.'
+          : 'este solo não tem irrigador: a rega é por sua conta.'),
+        acao: irrigador ? { tipo: 'regar', irrigadorId: irrigador.id } : { tipo: 'abrir' },
       });
     }
   }
@@ -139,22 +141,27 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
     if (c.agora - Date.parse(cmd.criadoEm) > COMANDO_RECENTE_MS) continue;
     const irrigador = c.irrigadores.find((i) => i.id === cmd.irrigadorId);
     if (!irrigador || !irrigador.online) continue; // offline já está na lista
+    const solo = c.solos.find((s) => s.id === irrigador.soloId);
     const pedido = cmd.acao === 'Ligar' ? `regar ${cmd.duracaoSegundos} s` : 'desligar';
     lista.push({
-      chave: `comando-${cmd.id}`, tom: 'atencao', irrigadorId: irrigador.id,
-      texto: `${nome(irrigador)} ${cmd.estado === 'Recusado' ? 'recusou' : 'não confirmou'} o pedido de ${pedido}`,
+      chave: `comando-${cmd.id}`, tom: 'atencao', soloId: irrigador.soloId,
+      texto: `${solo?.nome ?? nome(irrigador)} ${cmd.estado === 'Recusado' ? 'recusou' : 'não confirmou'} o pedido de ${pedido}`,
       detalhe: cmd.erro ? cmd.erro.charAt(0).toUpperCase() + cmd.erro.slice(1) + '.' : 'O irrigador não respondeu.',
       acao: { tipo: 'repetir', comando: cmd },
     });
   }
 
-  const soltos = c.sensores.filter((s) => !s.irrigadorId);
+  const sensoresSoltos = c.sensores.filter((s) => s.soloId === null);
+  const soltos = [...c.irrigadores.filter((i) => i.soloId === null), ...sensoresSoltos];
   if (soltos.length) {
     lista.push({
-      chave: 'sensores-soltos', tom: 'atencao', irrigadorId: null,
-      texto: soltos.length === 1 ? `${nomeDoSensor(soltos[0])} não mede para nenhum irrigador` : `${soltos.length} sensores não medem para nenhum irrigador`,
-      detalhe: 'As leituras chegam, mas não entram em nenhuma média.',
-      acao: { tipo: 'aparelhos' },
+      chave: 'aparelhos-soltos', tom: 'atencao', soloId: null,
+      texto: soltos.length === 1 ? `${nome(soltos[0])} não está em nenhum solo` : `${soltos.length} aparelhos não estão em nenhum solo`,
+      detalhe: [
+        sensoresSoltos.length ? 'As leituras chegam, mas não entram em nenhuma média.' : '',
+        sensoresSoltos.length < soltos.length ? 'Sem solo, um irrigador não rega pela regra nem por agendamento.' : '',
+      ].filter(Boolean).join(' '),
+      acao: { tipo: 'cadastro' },
     });
   }
 

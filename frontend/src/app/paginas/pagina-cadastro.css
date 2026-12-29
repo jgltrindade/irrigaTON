@@ -3,7 +3,7 @@ main {
   gap: 1rem;
 }
 
-/* Título, explicação curta e as duas ações de criar */
+/* Título, explicação curta e as três ações de criar */
 .cabeca {
   display: flex;
   flex-wrap: wrap;
@@ -26,6 +26,7 @@ h1 {
 .acoes-topo {
   display: flex;
   gap: 0.5rem;
+  margin-left: auto;
 }
 
 .botao.aberto {
@@ -145,7 +146,7 @@ h2 {
   }
 }
 
-/* ---- Sensores soltos: contorno inteiro de atenção, nunca uma barra de um lado só */
+/* ---- Aparelhos soltos: contorno inteiro de atenção, nunca uma barra de um lado só */
 
 .soltos {
   box-shadow: inset 0 0 0 2px var(--contorno-atencao), var(--sombra);
@@ -242,14 +243,20 @@ h2 {
   border-top: 1px solid var(--linha);
 }
 
-/* Um irrigador: quem é, a regra, a situação e Editar numa linha; os sensores logo abaixo */
-.irrigador {
+/* Um solo: quem é, a regra do irrigador dele e Editar numa linha; os aparelhos logo abaixo */
+.solo {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.6rem 1rem;
   padding: 0.85rem 0;
   border-top: 1px solid var(--linha);
+  /* Quem chega de outra página para editar este solo rola até aqui, abaixo do header */
+  scroll-margin-top: calc(var(--altura-do-topo) + 0.5rem);
+}
+
+.solo > .editar {
+  grid-column: -2;
 }
 
 .icone {
@@ -258,13 +265,20 @@ h2 {
   width: 2.4rem;
   height: 2.4rem;
   border-radius: 50%;
-  background: var(--agua-clara);
-  color: var(--agua);
+  background: var(--painel-2);
+  color: var(--tinta-suave);
 }
 
 .icone svg {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+}
+
+.icone svg path:first-child {
   fill: currentColor;
 }
 
@@ -283,13 +297,22 @@ h2 {
   color: var(--tinta-suave);
 }
 
-a.id {
-  color: var(--agua);
+a.quem {
   width: fit-content;
+  color: inherit;
+  text-decoration: none;
 }
 
-.irrigador > .edicao,
-.irrigador > .sensores {
+a.quem .id {
+  color: var(--agua);
+}
+
+a.quem:hover .id {
+  text-decoration: underline;
+}
+
+.solo > .edicao,
+.solo > .aparelhos {
   grid-column: 2 / -1;
 }
 
@@ -378,23 +401,15 @@ a.id {
   stroke-linejoin: round;
 }
 
-/* Os sensores do irrigador como fichas: tocar numa abre a edição dela */
-.sensores {
+/* Os aparelhos do solo como fichas: tocar numa abre a edição dela */
+.aparelhos {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
 }
 
-.sensores > .suave {
-  font-size: 0.875rem;
-}
-
-.sensores > .nota {
-  flex-basis: 100%;
-}
-
-.sensor {
+.aparelho {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -410,11 +425,11 @@ a.id {
   transition: background-color 160ms var(--curva);
 }
 
-.sensor:hover {
+.aparelho:hover {
   background: var(--linha);
 }
 
-.sensor strong {
+.aparelho strong {
   font-weight: 800;
 }
 
@@ -422,17 +437,23 @@ strong.de-ph {
   color: var(--ph);
 }
 
-.sensor .quando {
+.gota {
+  width: 0.8rem;
+  height: 0.8rem;
+  fill: var(--agua);
+}
+
+.aparelho .quando {
   color: var(--tinta-suave);
   font-weight: 600;
 }
 
-.sensor.aberto {
+.aparelho.aberto {
   background: var(--agua-clara);
   box-shadow: inset 0 0 0 2px var(--agua);
 }
 
-.sensor.velho strong {
+.aparelho.velho strong {
   color: var(--tinta-suave);
 }
 
@@ -448,10 +469,101 @@ strong.de-ph {
   background: var(--critico);
 }
 
-/* "+ Associar sensor": um select de verdade, desenhado como ficha tracejada */
+/* ---- O formulário de um solo: os campos, os sensores para marcar e as ações */
+
+.form-solo {
+  display: grid;
+  gap: 1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.form-solo .campos {
+  margin-top: 0;
+}
+
+.cartao > h2 + .form-solo {
+  margin-top: 0.85rem;
+}
+
+.escolha {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.escolha legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.escolha .suave {
+  font-size: 0.875rem;
+}
+
+.fichas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ficha {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem 0.3rem 0.7rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--borda-campo);
+  background: var(--painel);
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ficha:has(:checked) {
+  background: var(--agua-clara);
+  box-shadow: inset 0 0 0 2px var(--agua);
+}
+
+.ficha:has(:focus-visible) {
+  outline: 2px solid var(--agua);
+  outline-offset: 2px;
+}
+
+.ficha input {
+  margin: 0;
+}
+
+.onde {
+  color: var(--tinta-suave);
+  font-weight: 550;
+}
+
+.escolha details {
+  margin-top: 0.5rem;
+}
+
+.escolha summary {
+  width: fit-content;
+  padding: 0.3rem 0;
+  color: var(--tinta-suave);
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.escolha details .fichas {
+  margin-top: 0.4rem;
+}
+
+/* "+ Associar aparelho": um select de verdade, desenhado como ficha tracejada */
 select.mais {
   /* Largura do rótulo, não da opção mais longa da lista */
-  width: 11.75rem;
+  width: 12.5rem;
   min-height: 2rem;
   padding: 0.2rem 2rem 0.2rem 0.8rem;
   border: 1px dashed var(--borda-campo);
@@ -463,13 +575,18 @@ select.mais {
   cursor: pointer;
 }
 
-/* No celular: Editar sobe para a linha do nome, a regra e a situação descem */
+/* No celular: Editar fica na linha do nome, e a regra desce */
 @media (max-width: 700px) {
-  .irrigador {
+  .solo {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'icone quem editar'
-      'chave chave estado';
+  }
+
+  .solo > .editar {
+    grid-area: 1 / 3;
+  }
+
+  .solo > .chave {
+    grid-column: 1 / -1;
   }
 
   /* O nome do setor e Editar na mesma linha; a contagem desce */
@@ -481,14 +598,8 @@ select.mais {
     order: 3;
   }
 
-  .irrigador > .icone { grid-area: icone; }
-  .irrigador > .quem { grid-area: quem; }
-  .irrigador > .editar { grid-area: editar; }
-  .irrigador > .chave { grid-area: chave; }
-  .irrigador > .estado { grid-area: estado; }
-
-  .irrigador > .edicao,
-  .irrigador > .sensores {
+  .solo > .edicao,
+  .solo > .aparelhos {
     grid-column: 1 / -1;
   }
 
@@ -497,11 +608,13 @@ select.mais {
   }
 
   .acoes-topo .botao {
-    flex: 1;
+    flex: 1 1 auto;
+    padding-inline: 0.6rem;
   }
 
   /* Nos formulários, Remover desce para a linha de baixo, alinhado à esquerda */
-  .edicao .empurra {
+  .edicao .empurra,
+  .form-solo .empurra {
     margin-left: 0;
   }
 }

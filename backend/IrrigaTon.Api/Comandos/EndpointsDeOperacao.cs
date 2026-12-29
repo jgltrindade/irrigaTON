@@ -25,8 +25,8 @@ public static class EndpointsDeOperacao
                 .ToListAsync(ct));
         });
 
-        app.MapGet("/api/irrigadores/{id}/umidade", SerieDeUmidade);
-        app.MapGet("/api/irrigadores/{id}/ph", SerieDePh);
+        app.MapGet("/api/solos/{id:int}/umidade", SerieDeUmidade);
+        app.MapGet("/api/solos/{id:int}/ph", SerieDePh);
 
         app.MapGet("/api/decisoes", async (IrrigaTonDbContext db, CancellationToken ct, int limite = 50) =>
             await db.Decisoes.AsNoTracking()
@@ -95,24 +95,24 @@ public static class EndpointsDeOperacao
             TypedResults.ServerSentEvents(eventos.AssinarAsync(ct)));
     }
 
-    /// <summary>A média dos sensores de umidade associados hoje ao irrigador, nos últimos minutos.</summary>
+    /// <summary>A média dos sensores de umidade associados hoje ao solo, nos últimos minutos.</summary>
     public static Task<IResult> SerieDeUmidade(
-        string id, IrrigaTonDbContext db, IOptionsMonitor<RegrasDeIrrigacao> regras, TimeProvider relogio,
+        int id, IrrigaTonDbContext db, IOptionsMonitor<RegrasDeIrrigacao> regras, TimeProvider relogio,
         CancellationToken ct, int minutos = 30) =>
-        SerieDoIrrigador(id, Grandeza.Umidade, SerieDoSolo.DeUmidade, db, regras, relogio, minutos, ct);
+        Serie(id, Grandeza.Umidade, SerieDoSolo.DeUmidade, db, regras, relogio, minutos, ct);
 
-    /// <summary>A média dos sensores de pH associados hoje ao irrigador, nos últimos minutos.</summary>
+    /// <summary>A média dos sensores de pH associados hoje ao solo, nos últimos minutos.</summary>
     public static Task<IResult> SerieDePh(
-        string id, IrrigaTonDbContext db, IOptionsMonitor<RegrasDeIrrigacao> regras, TimeProvider relogio,
+        int id, IrrigaTonDbContext db, IOptionsMonitor<RegrasDeIrrigacao> regras, TimeProvider relogio,
         CancellationToken ct, int minutos = 30) =>
-        SerieDoIrrigador(id, Grandeza.Ph, SerieDoSolo.DePh, db, regras, relogio, minutos, ct);
+        Serie(id, Grandeza.Ph, SerieDoSolo.DePh, db, regras, relogio, minutos, ct);
 
-    private static async Task<IResult> SerieDoIrrigador<T>(
-        string id, Grandeza grandeza, Func<IEnumerable<Leitura>, DateTime, TimeSpan, List<T>> calcular,
+    private static async Task<IResult> Serie<T>(
+        int id, Grandeza grandeza, Func<IEnumerable<Leitura>, DateTime, TimeSpan, List<T>> calcular,
         IrrigaTonDbContext db, IOptionsMonitor<RegrasDeIrrigacao> regras, TimeProvider relogio, int minutos,
         CancellationToken ct)
     {
-        if (!await db.Irrigadores.AnyAsync(i => i.Id == id, ct)) return Results.NotFound();
+        if (!await db.Solos.AnyAsync(s => s.Id == id, ct)) return Results.NotFound();
 
         var validade = TimeSpan.FromMinutes(regras.CurrentValue.LeituraValidaPorMinutos);
         var desde = relogio.GetUtcNow().UtcDateTime.AddMinutes(-Math.Clamp(minutos, 1, 24 * 60));
@@ -120,7 +120,7 @@ public static class EndpointsDeOperacao
         // Um pouco antes do início, para o primeiro ponto já ter a média de todos os sensores
         var leituras = await db.Leituras.AsNoTracking()
             .Where(l => l.MotivoInvalida == null && l.MedidaEm >= desde - validade
-                && db.Sensores.Any(s => s.Id == l.SensorId && s.IrrigadorId == id && s.Mede == grandeza && s.RemovidoEm == null))
+                && db.Sensores.Any(s => s.Id == l.SensorId && s.SoloId == id && s.Mede == grandeza && s.RemovidoEm == null))
             .ToListAsync(ct);
 
         return Results.Ok(calcular(leituras, desde, validade));
@@ -151,7 +151,7 @@ public static class EndpointsDeOperacao
 
     public record ComandosDoSetor(List<Comando> Comandos, List<string> Offline);
 
-    /// <summary>Um comando para cada irrigador do setor que estiver online. Os offline ficam listados na resposta.</summary>
+    /// <summary>Um comando para o irrigador de cada solo do setor, se estiver online. Os offline ficam listados na resposta.</summary>
     public static async Task<IResult> ComandarSetor(
         int id, PedidoDeComando pedido, IrrigaTonDbContext db, CanalDeEventos eventos, TimeProvider relogio,
         CancellationToken ct)
@@ -160,11 +160,11 @@ public static class EndpointsDeOperacao
         if (Validar(pedido) is { } invalido) return invalido;
 
         var irrigadores = await db.Irrigadores.AsNoTracking()
-            .Where(i => i.SetorId == id && i.RemovidoEm == null)
+            .Where(i => i.RemovidoEm == null && db.Solos.Any(s => s.Id == i.SoloId && s.SetorId == id))
             .OrderBy(i => i.Id)
             .ToListAsync(ct);
         if (irrigadores.Count == 0)
-            return Results.Problem("O setor não tem irrigadores.", statusCode: StatusCodes.Status409Conflict);
+            return Results.Problem("Nenhum solo do setor tem irrigador.", statusCode: StatusCodes.Status409Conflict);
 
         var online = irrigadores.Where(i => i.Online).ToList();
         if (online.Count == 0)

@@ -27,7 +27,7 @@ public class RecebedorDeMensagensTestes : IDisposable
         comando.MarcarEnviado(Agora);
         db.Irrigadores.Add(new Irrigador { Id = "irrigador-01", Online = true, CriadoEm = Agora });
         db.Irrigadores.Add(new Irrigador { Id = "irrigador-02", Online = true, CriadoEm = Agora });
-        db.Sensores.Add(new Sensor { Id = "sensor-01", Online = true, IrrigadorId = "irrigador-01", CriadoEm = Agora });
+        db.Sensores.Add(new Sensor { Id = "sensor-01", Online = true, SoloId = 1, CriadoEm = Agora });
         db.Sensores.Add(new Sensor { Id = "sensor-velho", CriadoEm = Agora, RemovidoEm = Agora });
         db.Comandos.Add(comando);
         db.SaveChanges();
@@ -85,14 +85,13 @@ public class RecebedorDeMensagensTestes : IDisposable
     }
 
     [Fact]
-    public async Task Aparelho_desconhecido_e_cadastrado_sozinho_sem_setor()
+    public async Task Aparelho_desconhecido_e_cadastrado_sozinho_sem_solo()
     {
         await Receber("irrigacao/sensores/sensor-novo/status", "online");
 
         var novo = Sensor("sensor-novo");
         Assert.True(novo.Online);
-        Assert.Null(novo.SetorId);
-        Assert.Null(novo.IrrigadorId);
+        Assert.Null(novo.SoloId);
     }
 
     [Fact]

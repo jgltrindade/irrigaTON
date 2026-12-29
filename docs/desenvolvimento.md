@@ -22,7 +22,7 @@
 │   ├── compose.yml
 │   ├── IrrigaTon.Api/
 │   │   ├── Agendamentos/       calendário, executor e rotas
-│   │   ├── Cadastro/           setores, irrigadores e sensores
+│   │   ├── Cadastro/           setores, solos, irrigadores e sensores
 │   │   ├── Comandos/           despachante (outbox) e rotas de operação
 │   │   ├── Dados/              entidades, DbContext, migrações e fazenda de exemplo
 │   │   ├── Eventos/            o canal de Server-Sent Events
@@ -73,7 +73,7 @@ dotnet run iot/simulador/simulador.cs -- --irrigadores 6 --sensores 3 --umidade 
 | `--falhas` | `0.05` | Chance de falha por leitura, de 0 a 1 |
 | `--host`, `--porta` | `localhost`, `1883` | O broker |
 
-Cada irrigador molha uma área, e os sensores da área medem a umidade ou o pH dela. Com `--sensores 2`, `sensor-01` e `sensor-02` ficam na área do `irrigador-01`, e `ph-04` fica na do `irrigador-04`. A API não sabe disso: quem diz qual sensor é de qual irrigador é o cadastro. Trocar a associação no painel muda a média, não a física.
+Cada irrigador molha uma área, e os sensores da área medem a umidade ou o pH dela. Com `--sensores 2`, `sensor-01` e `sensor-02` ficam na área do `irrigador-01`, e `ph-04` fica na do `irrigador-04`. A API não sabe disso: quem diz o que está em cada solo é o cadastro. Trocar a associação no painel muda a média, não a física.
 
 ## Painel fora do Docker
 
@@ -96,14 +96,14 @@ cd backend
 dotnet test
 ```
 
-São 103 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso (`TimeProvider`) e, onde precisam de banco, o provedor em memória do EF Core.
+São 122 casos em xUnit, sem banco nem broker de verdade. Usam um relógio falso (`TimeProvider`) e, onde precisam de banco, o provedor em memória do EF Core.
 
 | Arquivo | Cobre |
 | --- | --- |
 | `MotorDeDecisaoTestes` | Cada linha da regra, com a média de vários sensores e com os agendamentos |
 | `CalendarioTestes` | Dias da semana, janelas, intervalos e horário de verão |
-| `ExecutorDeAgendamentosTestes` | Alvos por setor, atrasos e dois agendamentos na mesma hora |
-| `CadastroTestes` | Associação, mudança de setor, remoção e volta de um aparelho |
+| `ExecutorDeAgendamentosTestes` | Alvos por setor e por solo, solo sem irrigador, atrasos e dois agendamentos na mesma hora |
+| `CadastroTestes` | Solos e associações, troca de aparelhos entre solos, conflitos, remoção e volta de um aparelho |
 | `RecebedorDeMensagensTestes` | Leituras válidas, duplicadas, absurdas e atrasadas; status, estado e confirmações |
 | `ComandoTestes` | Os estados de um comando, reenvio, validade e resposta atrasada |
 | `PrevisaoTestes` | A leitura da resposta do Open-Meteo e o cache |

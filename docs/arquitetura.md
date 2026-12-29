@@ -115,21 +115,23 @@ O painel carrega o estado inteiro por HTTP e depois só ouve `GET /api/eventos`.
 
 ```mermaid
 erDiagram
-  setores ||--o{ aparelhos : "agrupa"
-  aparelhos ||--o{ aparelhos : "irrigador de cada sensor"
+  setores ||--o{ solos : "agrupa"
+  solos ||--o| aparelhos : "irrigador"
+  solos ||--o{ aparelhos : "sensores"
   aparelhos ||--o{ leituras : "sensor mede"
   aparelhos ||--o{ decisoes : "sobre o irrigador"
   aparelhos ||--o{ comandos : "para o irrigador"
   decisoes ||--o| comandos : "gera"
   agendamentos ||--o{ decisoes : "origem"
-  agendamentos }o--o{ aparelhos : "agendamento_irrigadores"
+  agendamentos }o--o{ solos : "agendamento_solos"
   agendamentos }o--o{ setores : "agendamento_setores"
 ```
 
 | Tabela | Conteúdo | Índices e regras |
 | --- | --- | --- |
-| `setores` | Id e nome | Nome único. Excluir um setor deixa os aparelhos sem setor |
-| `aparelhos` | Sensores e irrigadores na mesma tabela, separados pela coluna `Tipo`. Nos sensores, `Mede` diz se é de umidade ou de pH | O `Id` é o do tópico MQTT. Remover só preenche `RemovidoEm`, para guardar o histórico |
+| `setores` | Id e nome | Nome único. Excluir um setor deixa os solos sem setor |
+| `solos` | Id, nome e setor | Excluir um solo deixa os aparelhos dele sem solo |
+| `aparelhos` | Sensores e irrigadores na mesma tabela, separados pela coluna `Tipo`. Nos sensores, `Mede` diz se é de umidade ou de pH. O solo fica em `SoloId` (sensores) e em `IrrigadorSoloId` (irrigadores) | `IrrigadorSoloId` é único: um irrigador por solo. O `Id` é o do tópico MQTT. Remover só preenche `RemovidoEm`, para guardar o histórico |
 | `leituras` | Umidade ou pH, e temperatura, com o horário em que o sensor mediu e o horário em que chegou | `MessageId` único; índice por sensor e horário. Leituras absurdas ficam com o motivo em `MotivoInvalida` |
 | `decisoes` | Cada decisão, com a umidade, os sensores usados e a previsão que valiam na hora | Índice por irrigador e horário |
 | `comandos` | Ligar ou desligar, a origem, o estado e as tentativas | `Estado` é token de concorrência; índice por estado e horário para o despachante |
@@ -152,4 +154,5 @@ As migrações ficam em `backend/IrrigaTon.Api/Dados/Migracoes`. A API aplica as
 | Regra como função pura | Cada caminho da decisão tem teste próprio, sem banco nem relógio |
 | Server-Sent Events em vez de WebSocket | O painel só precisa ouvir. O SSE reconecta sozinho e passa pelo nginx com pouca configuração |
 | Aparelho removido não é apagado | O histórico continua consultável, e cadastrar de novo o mesmo id traz o aparelho de volta |
-| Descoberta automática | Um aparelho novo que se conecta já aparece no painel, sem setor, pronto para ser organizado |
+| Descoberta automática | Um aparelho novo que se conecta já aparece no painel, sem solo, pronto para ser associado |
+| Solo separado dos aparelhos | O pedaço de terra fica; o irrigador e os sensores podem faltar, ser trocados ou mudar de lugar |

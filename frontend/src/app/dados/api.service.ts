@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import {
   Acao, Agendamento, Comando, ComandosDoSetor, Configuracao, Decisao, Fazenda, Grandeza, Irrigador,
-  PedidoDeAgendamento, PontoDaSerie, Previsao, Sensor, Setor,
+  PedidoDeAgendamento, PedidoDeSolo, PontoDaSerie, Previsao, Sensor, Setor, Solo,
 } from './modelos';
 
 const id = encodeURIComponent;
@@ -41,10 +41,10 @@ export class ApiService {
   // ---- Operação
 
   /** O histórico da umidade ou do pH. Cada rota dá ao valor o nome da medida; aqui os dois viram `valor`. */
-  async serie(irrigador: string, mede: Grandeza, minutos: number): Promise<PontoDaSerie[]> {
+  async serie(solo: number, mede: Grandeza, minutos: number): Promise<PontoDaSerie[]> {
     const campo = mede === 'Ph' ? 'ph' : 'umidade';
     const pontos = await this.pegar(this.http.get<{ em: string; umidade: number; ph: number; sensores: number }[]>(
-      `/api/irrigadores/${id(irrigador)}/${campo}`, { params: { minutos } }));
+      `/api/solos/${solo}/${campo}`, { params: { minutos } }));
     return pontos.map((p) => ({ em: p.em, valor: p[campo], sensores: p.sensores }));
   }
 
@@ -79,26 +79,37 @@ export class ApiService {
     return this.pegar(this.http.delete<void>(`/api/setores/${setor}`));
   }
 
-  cadastrarIrrigador(pedido: { id: string; nome: string; setorId: number | null }) {
+  /** Cria um solo ou, com o id, salva o que já existe. As associações vão junto, todas de uma vez. */
+  salvarSolo(pedido: PedidoDeSolo, solo?: number) {
+    return this.pegar(
+      solo ? this.http.put<Solo>(`/api/solos/${solo}`, pedido) : this.http.post<Solo>('/api/solos', pedido),
+    );
+  }
+
+  excluirSolo(solo: number) {
+    return this.pegar(this.http.delete<void>(`/api/solos/${solo}`));
+  }
+
+  cadastrarIrrigador(pedido: { id: string; nome: string; soloId: number | null }) {
     return this.pegar(this.http.post<Irrigador>('/api/irrigadores', { ...pedido, regaAutomatica: true }));
   }
 
-  atualizarIrrigador(irrigador: Irrigador, mudancas: Partial<Pick<Irrigador, 'nome' | 'setorId' | 'regaAutomatica'>>) {
-    const { nome, setorId, regaAutomatica } = { ...irrigador, ...mudancas };
-    return this.pegar(this.http.put<Irrigador>(`/api/irrigadores/${id(irrigador.id)}`, { nome, setorId, regaAutomatica }));
+  atualizarIrrigador(irrigador: Irrigador, mudancas: Partial<Pick<Irrigador, 'nome' | 'soloId' | 'regaAutomatica'>>) {
+    const { nome, soloId, regaAutomatica } = { ...irrigador, ...mudancas };
+    return this.pegar(this.http.put<Irrigador>(`/api/irrigadores/${id(irrigador.id)}`, { nome, soloId, regaAutomatica }));
   }
 
   removerIrrigador(irrigador: string) {
     return this.pegar(this.http.delete<void>(`/api/irrigadores/${id(irrigador)}`));
   }
 
-  cadastrarSensor(pedido: { id: string; nome: string; mede: Grandeza; setorId: number | null; irrigadorId: string | null }) {
+  cadastrarSensor(pedido: { id: string; nome: string; mede: Grandeza; soloId: number | null }) {
     return this.pegar(this.http.post<Sensor>('/api/sensores', pedido));
   }
 
-  atualizarSensor(sensor: Sensor, mudancas: Partial<Pick<Sensor, 'nome' | 'setorId' | 'irrigadorId'>>) {
-    const { nome, setorId, irrigadorId } = { ...sensor, ...mudancas };
-    return this.pegar(this.http.put<Sensor>(`/api/sensores/${id(sensor.id)}`, { nome, setorId, irrigadorId }));
+  atualizarSensor(sensor: Sensor, mudancas: Partial<Pick<Sensor, 'nome' | 'soloId'>>) {
+    const { nome, soloId } = { ...sensor, ...mudancas };
+    return this.pegar(this.http.put<Sensor>(`/api/sensores/${id(sensor.id)}`, { nome, soloId }));
   }
 
   removerSensor(sensor: string) {

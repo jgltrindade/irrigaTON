@@ -38,9 +38,9 @@ public class Agendamento
     /// </summary>
     public bool PularSeNaoPrecisar { get; set; } = true;
 
-    // Os alvos: irrigadores escolhidos um a um e setores inteiros.
-    // O setor vale pelo que ele tem na hora de regar, então um irrigador novo no setor já entra.
-    public List<Irrigador> Irrigadores { get; set; } = [];
+    // Os alvos: solos escolhidos um a um e setores inteiros, regados pelo irrigador que cada solo tiver na hora.
+    // O setor vale pelo que ele tem na hora de regar, então um solo novo no setor já entra.
+    public List<Solo> Solos { get; set; } = [];
     public List<Setor> Setores { get; set; } = [];
 
     public DateTime CriadoEm { get; init; }

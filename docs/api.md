@@ -15,7 +15,7 @@ Os erros seguem o formato *Problem Details* (RFC 9457):
 | --- | --- |
 | `400` | Pedido inválido. Vem com `errors`, um campo por chave: `{"errors": {"nome": ["Dê um nome de 1 a 80 caracteres."]}}` |
 | `404` | O recurso não existe ou foi removido |
-| `409` | Conflito com o estado atual: nome de setor repetido, id já cadastrado, irrigador offline, agendamento desativado |
+| `409` | Conflito com o estado atual: nome de setor repetido, id já cadastrado, solo que já tem irrigador, irrigador offline, agendamento desativado |
 | `503` | Previsão indisponível |
 
 `DELETE` de algo que já não existe responde `204`, como se tivesse apagado. Repetir uma remoção é seguro.
@@ -29,21 +29,22 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
 ```json
 {
   "setores": [{ "id": 1, "nome": "Talhão Norte", "criadoEm": "2026-12-19T12:27:38Z" }],
+  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "criadoEm": "2026-12-19T12:27:38Z" }],
   "irrigadores": [{
-    "id": "irrigador-01", "tipo": "Irrigador", "nome": "Linha 1", "setorId": 1, "online": true,
+    "id": "irrigador-01", "tipo": "Irrigador", "nome": "Irrigador 1", "soloId": 1, "online": true,
     "ligado": false, "desligaEm": null, "estadoInformadoEm": "2026-12-19T16:33:13Z",
     "regaAutomatica": true, "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
   }],
   "sensores": [{
-    "id": "sensor-01", "tipo": "Sensor", "mede": "Umidade", "nome": "Sensor 1", "setorId": 1, "online": true,
-    "irrigadorId": "irrigador-01", "ultimaLeituraEm": "2026-12-19T16:36:56Z",
+    "id": "sensor-01", "tipo": "Sensor", "mede": "Umidade", "nome": "Sensor 1", "soloId": 1, "online": true,
+    "ultimaLeituraEm": "2026-12-19T16:36:56Z",
     "ultimaUmidade": 19.9, "ultimoPh": null, "ultimaTemperatura": 18.3,
     "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
   }]
 }
 ```
 
-`GET /api/setores`, `GET /api/irrigadores` e `GET /api/sensores` devolvem cada lista separada.
+`GET /api/setores`, `GET /api/solos`, `GET /api/irrigadores` e `GET /api/sensores` devolvem cada lista separada.
 
 ### Setores
 
@@ -51,33 +52,41 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
 | --- | --- | --- |
 | `POST /api/setores` | `{"nome": "Pivô 3"}` | `201` com o setor. `409` se o nome já existe |
 | `PUT /api/setores/{id}` | `{"nome": "Pivô Leste"}` | `200` com o setor |
-| `DELETE /api/setores/{id}` | | `204`. Os aparelhos ficam sem setor, e o setor sai dos agendamentos |
+| `DELETE /api/setores/{id}` | | `204`. Os solos ficam sem setor, e o setor sai dos agendamentos |
+
+### Solos
+
+| Rota | Corpo | Resposta |
+| --- | --- | --- |
+| `POST /api/solos` | `{"nome": "Viveiro", "setorId": 1, "irrigadorId": null, "sensorIds": ["sensor-09", "ph-06"]}` | `201` com o solo |
+| `PUT /api/solos/{id}` | O mesmo corpo | `200` com o solo |
+| `DELETE /api/solos/{id}` | | `204`. Os aparelhos ficam sem solo, com o histórico, e o solo sai dos agendamentos |
+
+O pedido diz quem fica no solo: um aparelho que estava em outro muda para este, e um que estava neste e não veio no pedido fica sem solo. Um solo aceita no máximo um irrigador e quantos sensores tiver, de umidade, de pH ou dos dois. Pode não ter nenhum aparelho.
 
 ### Irrigadores
 
 | Rota | Corpo | Resposta |
 | --- | --- | --- |
-| `POST /api/irrigadores` | `{"id": "irrigador-05", "nome": "Linha 5", "setorId": 1, "regaAutomatica": true}` | `201`. Um id removido do mesmo tipo volta à ativa, com o histórico. `409` se o id está em uso |
-| `PUT /api/irrigadores/{id}` | `{"nome": "Linha 5", "setorId": 2, "regaAutomatica": false}` | `200` |
-| `DELETE /api/irrigadores/{id}` | | `204`. Os sensores dele ficam desassociados, e ele sai dos agendamentos |
+| `POST /api/irrigadores` | `{"id": "irrigador-05", "nome": "Irrigador 5", "soloId": 5, "regaAutomatica": true}` | `201`. Um id removido do mesmo tipo volta à ativa, com o histórico. `409` se o id está em uso ou se o solo já tem irrigador |
+| `PUT /api/irrigadores/{id}` | `{"nome": "Irrigador 5", "soloId": 5, "regaAutomatica": false}` | `200`, ou `409` se o solo já tem outro irrigador |
+| `DELETE /api/irrigadores/{id}` | | `204`. O solo dele continua, sem irrigador |
+| `PUT /api/irrigadores/{id}/solo` | `{"soloId": 5}` | `200`. Só troca o solo; `null` desassocia |
 
-> **O `PUT` substitui o cadastro inteiro.** Um campo omitido volta ao padrão: nome vazio, sem setor e regra ligada. Mande sempre os três campos.
+> **O `PUT` substitui o cadastro inteiro.** Um campo omitido volta ao padrão: nome vazio, sem solo e regra ligada. Mande sempre os três campos.
 
-Mudar o setor de um irrigador leva os sensores dele junto.
+Para trocar o irrigador de um solo por outro de uma vez, use o `PUT /api/solos/{id}`.
 
 ### Sensores
 
 | Rota | Corpo | Resposta |
 | --- | --- | --- |
-| `POST /api/sensores` | `{"id": "sensor-09", "nome": "Sensor 9", "mede": "Umidade", "irrigadorId": "irrigador-05", "setorId": null}` | `201` |
-| `PUT /api/sensores/{id}` | `{"nome": "Sensor 9", "irrigadorId": null, "setorId": 2}` | `200`. Também substitui o cadastro inteiro |
+| `POST /api/sensores` | `{"id": "sensor-09", "nome": "Sensor 9", "mede": "Umidade", "soloId": 5}` | `201` |
+| `PUT /api/sensores/{id}` | `{"nome": "Sensor 9", "soloId": null}` | `200`. Também substitui o cadastro inteiro |
 | `DELETE /api/sensores/{id}` | | `204` |
-| `PUT /api/sensores/{id}/irrigador` | `{"irrigadorId": "irrigador-05"}` | `200`. Só troca a associação |
-| `DELETE /api/sensores/{id}/irrigador` | | `200`. Desassocia |
+| `PUT /api/sensores/{id}/solo` | `{"soloId": 5}` | `200`. Só troca o solo; `null` desassocia |
 
-`mede` é `Umidade` (o padrão) ou `Ph`, e vale para sempre: um `PUT` com outro valor recebe `400`. A última leitura aparece em `ultimaUmidade` ou em `ultimoPh`, conforme o sensor, e o outro campo fica nulo. Um irrigador aceita qualquer combinação: só umidade, só pH ou os dois.
-
-Um sensor associado fica no setor do irrigador, e o `setorId` do pedido é ignorado. O `setorId` só vale para um sensor sem irrigador.
+`mede` é `Umidade` (o padrão) ou `Ph`, e vale para sempre: um `PUT` com outro valor recebe `400`. A última leitura aparece em `ultimaUmidade` ou em `ultimoPh`, conforme o sensor, e o outro campo fica nulo.
 
 Os ids seguem a mesma regra dos tópicos MQTT: de 1 a 64 letras, números, hífen ou sublinhado. Nomes vão até 80 caracteres; um nome vazio faz o painel mostrar o id.
 
@@ -86,8 +95,8 @@ Os ids seguem a mesma regra dos tópicos MQTT: de 1 a 64 letras, números, hífe
 | Rota | Parâmetros | O que devolve |
 | --- | --- | --- |
 | `GET /api/sensores/{id}/leituras` | `limite` (padrão 100), `incluirInvalidas` (padrão `false`) | Leituras, da mais recente para a mais antiga |
-| `GET /api/irrigadores/{id}/umidade` | `minutos` (padrão 30) | A média dos sensores de umidade associados hoje, ponto a ponto: `[{"em": "...", "umidade": 22.6, "sensores": 2}]` |
-| `GET /api/irrigadores/{id}/ph` | `minutos` (padrão 30) | O mesmo, com os sensores de pH: `[{"em": "...", "ph": 6.12, "sensores": 1}]`. Vazio se o irrigador não tem nenhum |
+| `GET /api/solos/{id}/umidade` | `minutos` (padrão 30) | A média dos sensores de umidade associados hoje, ponto a ponto: `[{"em": "...", "umidade": 22.6, "sensores": 2}]` |
+| `GET /api/solos/{id}/ph` | `minutos` (padrão 30) | O mesmo, com os sensores de pH: `[{"em": "...", "ph": 6.12, "sensores": 1}]`. Vazio se o solo não tem nenhum |
 | `GET /api/decisoes` e `GET /api/irrigadores/{id}/decisoes` | `limite` (padrão 50) | Decisões da regra e dos agendamentos |
 | `GET /api/comandos` e `GET /api/irrigadores/{id}/comandos` | `limite` (padrão 50) | Comandos, com estado e tentativas |
 | `GET /api/comandos/{comandoId}` | | Um comando, para acompanhar até a confirmação |
@@ -143,13 +152,13 @@ Responde `409` se o irrigador estiver offline e `400` se a duração estiver for
 
 ### `POST /api/setores/{id}/comandos`
 
-O mesmo corpo, para cada irrigador **online** do setor. Responde `202` com os comandos criados e os ids que ficaram de fora:
+O mesmo corpo, para o irrigador **online** de cada solo do setor. Responde `202` com os comandos criados e os ids que ficaram de fora:
 
 ```json
 { "comandos": [ { "id": "...", "irrigadorId": "irrigador-01", "estado": "Pendente" } ], "offline": ["irrigador-02"] }
 ```
 
-Responde `409` se o setor não tiver irrigadores ou se todos estiverem offline.
+Responde `409` se nenhum solo do setor tiver irrigador ou se todos estiverem offline.
 
 Exemplo, para regar o setor 1 por 15 s:
 
@@ -173,7 +182,7 @@ Em horários fixos:
 {
   "nome": "Manhã e fim de tarde", "tipo": "Horarios", "horarios": ["06:00", "18:00"],
   "dias": [1, 2, 3, 4, 5], "duracaoSegundos": 20,
-  "irrigadorIds": [], "setorIds": [2], "ativo": true, "pularSeNaoPrecisar": true
+  "soloIds": [], "setorIds": [2], "ativo": true, "pularSeNaoPrecisar": true
 }
 ```
 
@@ -183,7 +192,7 @@ A cada tanto tempo, dentro de uma janela:
 {
   "nome": "Ciclo curto da Linha 2", "tipo": "Intervalo", "intervaloMinutos": 30,
   "janelaInicio": "06:00", "janelaFim": "20:00", "dias": [0, 1, 2, 3, 4, 5, 6],
-  "duracaoSegundos": 8, "irrigadorIds": ["irrigador-02"], "setorIds": []
+  "duracaoSegundos": 8, "soloIds": [2], "setorIds": []
 }
 ```
 
@@ -196,7 +205,7 @@ A cada tanto tempo, dentro de uma janela:
 | `janelaInicio`, `janelaFim` | `HH:mm`, opcionais. Sem os dois, vale o dia todo. O fim precisa ser depois do início |
 | `dias` | Pelo menos um, de `0` (domingo) a `6` (sábado) |
 | `duracaoSegundos` | De 1 a 300 |
-| `irrigadorIds`, `setorIds` | Pelo menos um alvo, somando os dois |
+| `soloIds`, `setorIds` | Pelo menos um alvo, somando os dois. Um solo sem irrigador é pulado |
 | `ativo`, `pularSeNaoPrecisar` | Padrão `true` |
 
 A resposta traz também `ultimaExecucaoEm` e `proximaExecucaoEm` (em UTC). `proximaExecucaoEm` é nula quando o agendamento está desativado.
@@ -236,7 +245,7 @@ Um fluxo de [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-s
 | `comando` | Um comando | Foi criado ou mudou de estado |
 | `previsao` | A previsão | O Open-Meteo trouxe uma nova |
 | `agendamento` | Um agendamento | Rodou, e a próxima execução mudou |
-| `cadastro` | `{"setor": 1}`, `{"irrigador": "..."}`, `{"sensor": "..."}`, `{"agendamento": 2}` ou `{"aparelhoNovo": "..."}` | Algo foi criado, mudado ou removido. Quem ouve recarrega o cadastro |
+| `cadastro` | `{"setor": 1}`, `{"solo": 1}`, `{"irrigador": "..."}`, `{"sensor": "..."}`, `{"agendamento": 2}` ou `{"aparelhoNovo": "..."}` | Algo foi criado, mudado ou removido. Quem ouve recarrega o cadastro |
 
 ```
 event: comando

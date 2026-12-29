@@ -1,0 +1,357 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { FazendaStore } from '../dados/fazenda.store';
+import { formatarNumero } from '../dados/formatos';
+import { MediaDosSensores, irrigadorLigado, phMedio, umidadeMedia } from '../dados/mesclagem';
+import { FaixaDePh, Irrigador, Sensor, Solo } from '../dados/modelos';
+import { BolhasDaAgua } from './bolhas-da-agua';
+import { BotoesDeRega } from './botoes-de-rega';
+import { CuboDeTerra } from './cubo-de-terra';
+import { IconeDeEstado } from './icone-de-estado';
+import { SuperficieDaAgua } from './superficie-da-agua';
+import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando, situacaoDaUmidade, situacaoDoPh } from './situacao';
+
+/**
+ * Um solo na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
+ * umidade; embaixo, o nome, as medidas e os botões de rega do irrigador dele, se tiver um. Enquanto rega, o irrigador desce sobre o cubo
+ * e o palco dele vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
+ * desliga. A água fica só no palco; os dados e os botões não mudam de cor.
+ *
+ * Um solo pode ter sensores de umidade, de pH ou dos dois, e as medidas têm o mesmo peso: lado a lado, cada
+ * uma com a sua situação. Com uma só, uma nota ocupa a outra metade. Sem umidade, o cubo fica sem o nível de água.
+ */
+@Component({
+  selector: 'app-cartao-de-solo',
+  imports: [BolhasDaAgua, BotoesDeRega, CuboDeTerra, IconeDeEstado, RouterLink, SuperficieDaAgua],
+  template: `
+    <article [class]="classes()" [style.--cheio]="cheio()">
+      <a class="topo" [routerLink]="['/solos', solo().id]">
+        <!-- O cubo é enfeite: o número ao lado do nome diz a mesma coisa -->
+        <span class="palco">
+          <span class="agua" aria-hidden="true">
+            <app-bolhas-da-agua [ativa]="regando()" />
+            <app-superficie-da-agua class="onda" [ativa]="regando()" />
+          </span>
+          <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()" />
+        </span>
+        <span class="cabeca">
+          <span class="nome">{{ solo().nome }}</span>
+          @if (estado(); as e) {
+            <span [class]="'ficha ficha-' + e.tom">
+              @if (e.tom === 'andamento') { <span class="sr-only">Regando. </span> }{{ e.texto }}
+            </span>
+          }
+        </span>
+        <span class="medidas">
+          @for (m of medidas(); track m.rotulo) {
+            <span class="medida">
+              <span class="rotulo">{{ m.rotulo }}</span>
+              <span class="valor">{{ m.valor }}</span>
+              <span [class]="'situacao tom-' + m.situacao.tom">
+                <app-icone-de-estado [tom]="m.situacao.tom" />
+                {{ m.situacao.curto }}
+              </span>
+              @if (m.falta) { <span class="falta">{{ m.falta }}</span> }
+            </span>
+          }
+          @if (nota(); as n) { <span class="nota">{{ n }}</span> }
+        </span>
+      </a>
+
+      <div class="acao">
+        @if (irrigador(); as i) {
+          <app-botoes-de-rega [irrigadorId]="i.id" [nome]="solo().nome" [online]="i.online" [comEstado]="false" />
+          <!-- A linha fica reservada, para o bloco não crescer quando o retorno aparece -->
+          <p [class]="'retorno tom-' + (retorno()?.tom ?? 'neutro')" role="status">{{ retorno()?.texto }}</p>
+        } @else {
+          <p class="sem-irrigador">
+            Sem irrigador.
+            <a routerLink="/cadastro" [queryParams]="{ solo: solo().id }" [attr.aria-label]="'Associar um irrigador a ' + solo().nome">Associar</a>
+          </p>
+        }
+      </div>
+    </article>
+  `,
+  styles: `
+    :host { display: block; height: 100%; }
+
+    article {
+      position: relative;
+      isolation: isolate;
+      /* Recorta o palco nos cantos redondos. clip, e não hidden: um bloco "hidden" ainda rola
+         quando um botão dentro dele recebe o foco */
+      overflow: clip;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      height: 100%;
+      min-height: 15rem;
+      border-radius: var(--raio-bloco);
+      background: var(--painel);
+      box-shadow: var(--sombra);
+    }
+
+    /* Quem precisa de alguém ganha um contorno inteiro, nunca uma barra de um lado só.
+       Ele fica por cima de tudo, para a água do palco não cobrir a parte de cima. */
+    article::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      transition: box-shadow 220ms var(--curva);
+    }
+    .pede-atencao::after { box-shadow: inset 0 0 0 2px var(--contorno-atencao); }
+    .pede-critico::after { box-shadow: inset 0 0 0 2px var(--contorno-critico); }
+
+    .agua {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: -1;
+      height: 0;
+      background: linear-gradient(var(--enchendo-agua), var(--enchendo-agua-funda));
+      /* Quando a rega acaba, o irrigador sai de dentro da água e só então ela escoa, com as ondas ainda correndo */
+      transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1) 0.4s;
+    }
+    /* Um pouco de água desde o primeiro segundo, para a caixa já parecer enchendo.
+       O relógio anda de segundo em segundo; a transição linear de 1 s liga um passo ao outro. */
+    .regando .agua {
+      height: calc(5% + var(--cheio, 0) * 0.95%);
+      transition: height 1s linear;
+    }
+    /* A superfície (app-superficie-da-agua) aparece com a rega e some depois que a água escoa */
+    .onda {
+      opacity: 0;
+      transition: opacity 400ms var(--curva) 1.6s;
+    }
+    .regando .onda {
+      opacity: 1;
+      transition: opacity 220ms var(--curva);
+    }
+
+    .topo {
+      display: grid;
+      align-content: start;
+      padding: 0 1.2rem 0.5rem;
+      color: inherit;
+      text-decoration: none;
+      border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
+    }
+    .topo:focus-visible { outline-offset: -3px; }
+
+    /* O palco do cubo, na largura do bloco: a ponta de baixo do cubo some na linha que separa os dados.
+       Ele isola o empilhamento: a água (-1) cobre o irrigador que desce (-2) e fica atrás do cubo.
+       Entre o palco e o cubo, nada pode criar outro contexto. */
+    .palco {
+      position: relative;
+      isolation: isolate;
+      grid-column: 1 / -1;
+      display: block;
+      height: 13.5rem;
+      margin: 0 -1.2rem 0.85rem;
+      padding-top: 3rem;
+      overflow: clip;
+      border-bottom: 1px solid var(--linha);
+      background: var(--painel);
+      /* Quando a rega acaba, o fundo azul espera o irrigador subir e a água escoar antes de voltar ao do bloco */
+      transition: background-color 600ms var(--curva) 1.4s;
+    }
+    .palco app-cubo-de-terra { width: 12rem; margin: 0 auto; }
+    .regando .palco {
+      background: var(--enchendo-fundo);
+      transition-delay: 0s;
+    }
+
+    /* O nome e, à direita, só o que está fora do normal: regando, offline ou sem a regra */
+    .cabeca {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      min-height: 1.6rem;
+    }
+    .nome {
+      min-width: 0;
+      font-size: 1.125rem;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+    }
+    .topo:hover .nome { text-decoration: underline; text-underline-offset: 0.2em; }
+
+    .ficha {
+      flex: none;
+      padding: 0.15rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .ficha-atencao { background: var(--atencao-fundo); color: var(--atencao); }
+    .ficha-critico { background: var(--critico-fundo); color: var(--critico); }
+    .ficha-andamento { background: var(--agua-clara); color: var(--agua); }
+
+    /* Umidade e pH com o mesmo peso, cada um na sua metade. Com um só, a outra metade explica o que falta. */
+    .medidas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin: 0.4rem 0 0.35rem;
+    }
+    .medidas > * { min-width: 0; padding-right: 0.5rem; }
+    .medidas > * + * {
+      padding: 0 0 0 1rem;
+      border-left: 1px solid var(--linha);
+    }
+    .medida {
+      display: grid;
+      justify-items: start;
+      align-content: start;
+      gap: 0.1rem;
+    }
+    .rotulo {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--tinta-suave);
+    }
+    .valor {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+    .situacao {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-weight: 650;
+      color: var(--tinta-suave);
+    }
+    .falta {
+      font-size: 0.8125rem;
+      line-height: 1.3;
+      color: var(--tinta-suave);
+    }
+    .nota {
+      display: grid;
+      align-content: center;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      color: var(--tinta-suave);
+    }
+    /* Sem sensor nenhum, a nota é tudo o que há */
+    .nota:only-child { grid-column: 1 / -1; padding: 0.35rem 0; }
+
+    .offline .medidas, .offline .palco, .offline .nome { opacity: 0.55; }
+
+    .acao { padding: 0.25rem 1.2rem 0.9rem; }
+    .sem-irrigador {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 2.25rem;
+      font-size: 0.875rem;
+      color: var(--tinta-suave);
+    }
+    .sem-irrigador a { font-weight: 700; }
+    .retorno { margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
+    .tom-bom { color: var(--bom); }
+    .tom-critico { color: var(--critico); }
+    .tom-atencao { color: var(--atencao); }
+    .tom-andamento { color: var(--agua); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .agua, .regando .agua { transition: none; }
+    }
+
+    /* Em uma coluna só, o bloco não precisa reservar altura */
+    @media (max-width: 600px) {
+      article { min-height: 0; }
+    }
+  `,
+})
+export class CartaoDeSolo {
+  private readonly store = inject(FazendaStore);
+
+  readonly solo = input.required<Solo>();
+  /** Nulo num solo que só mede. */
+  readonly irrigador = input<Irrigador | null>(null);
+  readonly sensoresDoSolo = input.required<readonly Sensor[]>();
+  readonly agora = input.required<number>();
+  readonly validadeMs = input(120_000);
+  readonly minima = input(30);
+  readonly critica = input(15);
+  readonly faixaDePh = input<FaixaDePh>({ minimo: 5.5, maximo: 6.5 });
+  /** A pendência mais grave deste solo, se houver. */
+  readonly pendencia = input<'critico' | 'atencao' | null>(null);
+
+  protected readonly umidade = computed(() => umidadeMedia(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
+  protected readonly ph = computed(() => phMedio(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
+
+  /** O que o solo tem de sensor, na ordem: umidade e pH. */
+  protected readonly medidas = computed(() => {
+    const [umidade, ph] = [this.umidade(), this.ph()];
+    const juntas = umidade.total > 0 && ph.total > 0;
+    // Com uma medida só, quantos sensores leram vai na nota ao lado
+    const falta = (m: MediaDosSensores) => (juntas && m.usados > 0 && m.usados < m.total ? descreverSensores(m) : null);
+    return [
+      ...(umidade.total ? [{
+        rotulo: 'Umidade',
+        valor: umidade.valor === null ? '—' : `${formatarNumero(umidade.valor)}%`,
+        situacao: situacaoDaUmidade(umidade.valor, this.minima(), this.critica()),
+        falta: falta(umidade),
+      }] : []),
+      ...(ph.total ? [{
+        rotulo: 'pH do solo',
+        valor: ph.valor === null ? '—' : formatarNumero(ph.valor),
+        situacao: situacaoDoPh(ph.valor, this.faixaDePh()),
+        falta: falta(ph),
+      }] : []),
+    ];
+  });
+
+  /** O que ocupa a outra metade quando o solo não tem as duas medidas. */
+  protected readonly nota = computed(() => {
+    const [umidade, ph] = [this.umidade(), this.ph()];
+    if (umidade.total && ph.total) return null;
+    if (umidade.total) return descreverSensores(umidade);
+    if (!this.irrigador()) return ph.total ? 'Sem sensor de umidade.' : 'Nenhum sensor associado.';
+    return ph.total
+      ? 'Sem sensor de umidade: a regra não rega.'
+      : 'Nenhum sensor associado: só rega por agendamento ou por você.';
+  });
+
+  protected readonly regando = computed(() => {
+    const i = this.irrigador();
+    return i !== null && irrigadorLigado(i, this.agora());
+  });
+  protected readonly estado = computed(() => {
+    const i = this.irrigador();
+    return i && estadoDoIrrigador(i, this.umidade().total > 0, this.agora());
+  });
+  private readonly ultimoComando = computed(() => {
+    const i = this.irrigador();
+    return i ? this.store.ultimoComando().get(i.id) : undefined;
+  });
+  protected readonly retorno = computed(() => retornoDoComando(this.ultimoComando(), this.agora()));
+
+  protected readonly classes = computed(() => [
+    this.regando() ? 'regando' : '',
+    this.irrigador()?.online === false ? 'offline' : '',
+    this.pendencia() ? `pede-${this.pendencia()}` : '',
+  ].join(' '));
+
+  /** Quanto da rega já passou, de 0 a 1; nulo quando não se sabe a duração. */
+  protected readonly progresso = computed(() => {
+    const i = this.irrigador();
+    return i && progressoDaRega(i, this.ultimoComando(), this.agora());
+  });
+
+  /**
+   * Quanto a caixa está cheia, de 0 a 100: a parte da rega que já passou.
+   * Sem saber a duração (uma rega sem pedido conhecido), a água fica na umidade do solo.
+   */
+  protected readonly cheio = computed(() => {
+    const progresso = this.progresso();
+    const valor = progresso === null ? this.umidade().valor ?? 0 : progresso * 100;
+    return Math.max(0, Math.min(100, valor));
+  });
+}

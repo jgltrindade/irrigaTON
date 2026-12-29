@@ -5,16 +5,23 @@ namespace IrrigaTon.Api.Cadastro;
 
 public record PedidoDeSetor(string? Nome);
 
-/// <param name="Id">Só no cadastro: o Id que o aparelho usa nos tópicos MQTT.</param>
-public record PedidoDeIrrigador(string? Id, string? Nome, int? SetorId, bool? RegaAutomatica);
+/// <summary>
+/// O solo inteiro, com o que está associado a ele: quem ficar de fora deste pedido fica sem solo.
+/// Um aparelho que estava em outro solo muda para este.
+/// </summary>
+public record PedidoDeSolo(string? Nome, int? SetorId, string? IrrigadorId = null, List<string>? SensorIds = null);
 
-/// <param name="IrrigadorId">Nulo deixa o sensor desassociado. Associado, o sensor fica no setor do irrigador.</param>
+/// <param name="Id">Só no cadastro: o Id que o aparelho usa nos tópicos MQTT.</param>
+/// <param name="SoloId">O solo que ele molha. Nulo deixa o irrigador sem solo.</param>
+public record PedidoDeIrrigador(string? Id, string? Nome, int? SoloId, bool? RegaAutomatica);
+
+/// <param name="SoloId">O solo que ele mede. Nulo deixa o sensor sem solo.</param>
 /// <param name="Mede">
 /// Só no cadastro: umidade, se não vier. Depois não muda, porque é o que o aparelho é.
 /// </param>
-public record PedidoDeSensor(string? Id, string? Nome, int? SetorId, string? IrrigadorId, Grandeza? Mede = null);
+public record PedidoDeSensor(string? Id, string? Nome, int? SoloId, Grandeza? Mede = null);
 
-public record PedidoDeAssociacao(string? IrrigadorId);
+public record PedidoDeAssociacao(int? SoloId);
 
 public static partial class Validacao
 {

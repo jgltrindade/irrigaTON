@@ -10,7 +10,7 @@ public record PontoDeUmidade(DateTime Em, double Umidade, int Sensores);
 public record PontoDePh(DateTime Em, double Ph, int Sensores);
 
 /// <summary>
-/// A umidade ou o pH de um irrigador ao longo do tempo, com a mesma conta da regra:
+/// A umidade ou o pH de um solo ao longo do tempo, com a mesma conta da regra:
 /// a cada leitura, a média da última leitura de cada sensor, se ainda estiver dentro da validade.
 /// Cada série só olha as leituras da sua grandeza.
 /// </summary>

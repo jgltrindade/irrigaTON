@@ -1,26 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { Contexto, calcularPendencias } from './pendencias';
-import { Comando, Irrigador, Sensor } from './modelos';
+import { Comando, Irrigador, Sensor, Solo } from './modelos';
 
 const agora = Date.parse('2026-12-18T12:00:00Z');
 const iso = (segundosAtras: number) => new Date(agora - segundosAtras * 1000).toISOString();
 
+/** O solo "a" é o 1, o "b" é o 2... */
+const numero = (letra: string) => letra.charCodeAt(0) - 96;
+
+function solos(...letras: string[]): Solo[] {
+  return letras.map((l) => ({ id: numero(l), nome: `Solo ${l}`, setorId: 1, criadoEm: iso(9999) }));
+}
+
+/** O irrigador "a" fica no solo "a". */
 function irrigador(id: string, extra: Partial<Irrigador> = {}): Irrigador {
   return {
-    id, tipo: 'Irrigador', nome: id, setorId: 1, online: true, criadoEm: iso(9999), removidoEm: null,
+    id, tipo: 'Irrigador', nome: id, soloId: numero(id), online: true, criadoEm: iso(9999), removidoEm: null,
     ligado: false, desligaEm: null, estadoInformadoEm: iso(60), regaAutomatica: true, ...extra,
   };
 }
 
-function sensor(id: string, irrigadorId: string | null, umidade: number, segundosAtras = 5): Sensor {
+function sensor(id: string, solo: string | null, umidade: number, segundosAtras = 5): Sensor {
   return {
-    id, tipo: 'Sensor', mede: 'Umidade', nome: id, setorId: 1, online: true, criadoEm: iso(9999), removidoEm: null,
-    irrigadorId, ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimoPh: null, ultimaTemperatura: 25,
+    id, tipo: 'Sensor', mede: 'Umidade', nome: id, soloId: solo === null ? null : numero(solo), online: true, criadoEm: iso(9999), removidoEm: null,
+    ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimoPh: null, ultimaTemperatura: 25,
   };
 }
 
-function sensorDePh(id: string, irrigadorId: string | null, ph: number, segundosAtras = 5): Sensor {
-  return { ...sensor(id, irrigadorId, 0, segundosAtras), mede: 'Ph', ultimaUmidade: null, ultimoPh: ph };
+function sensorDePh(id: string, solo: string | null, ph: number, segundosAtras = 5): Sensor {
+  return { ...sensor(id, solo, 0, segundosAtras), mede: 'Ph', ultimaUmidade: null, ultimoPh: ph };
 }
 
 function comando(irrigadorId: string, segundosAtras: number, estado: Comando['estado']): Comando {
@@ -31,7 +39,8 @@ function comando(irrigadorId: string, segundosAtras: number, estado: Comando['es
 }
 
 function contexto(extra: Partial<Contexto>): Contexto {
-  return { irrigadores: [], sensores: [], comandos: [], agora, validadeMs: 120_000, minima: 30, critica: 15, faixaDePh: { minimo: 5.5, maximo: 6.5 }, ...extra };
+  // Sem dizer quais solos existem, são os dos irrigadores
+  return { solos: solos(...(extra.irrigadores ?? []).map((i) => i.id)), irrigadores: [], sensores: [], comandos: [], agora, validadeMs: 120_000, minima: 30, critica: 15, faixaDePh: { minimo: 5.5, maximo: 6.5 }, ...extra };
 }
 
 const chaves = (c: Contexto) => calcularPendencias(c).map((p) => p.chave);
@@ -50,8 +59,8 @@ describe('calcularPendencias', () => {
       sensores: [sensor('s1', 'a', 25), sensor('s2', 'b', 10)],
     }));
     expect(pendencias.map((p) => [p.chave, p.tom, p.acao.tipo])).toEqual([
-      ['seco-b', 'critico', 'regar'],
-      ['seco-a', 'atencao', 'regar'],
+      ['seco-2', 'critico', 'regar'],
+      ['seco-1', 'atencao', 'regar'],
     ]);
   });
 
@@ -63,7 +72,7 @@ describe('calcularPendencias', () => {
     expect(chaves(contexto({
       irrigadores: [irrigador('a'), irrigador('b'), irrigador('c')],
       sensores: [sensor('s1', 'b', 40, 400), sensor('s2', 'c', 40), sensor('s3', 'c', 40, 400), sensor('s4', 'c', 40, 60)],
-    }))).toEqual(['sem-sensores-a', 'sem-leitura-b', 'sensor-parado-s3']);
+    }))).toEqual(['sem-sensores-1', 'sem-leitura-2', 'sensor-parado-s3']);
   });
 
   it('só o último comando de cada irrigador conta, e só se falhou há pouco', () => {
@@ -90,7 +99,7 @@ describe('calcularPendencias', () => {
       irrigadores: [irrigador('a'), irrigador('b'), irrigador('c'), irrigador('d')],
       sensores: [sensorDePh('p1', 'a', 5.1), sensorDePh('p2', 'b', 7.2), sensorDePh('p3', 'c', 5.5), sensorDePh('p4', 'd', 6.5)],
     }));
-    expect(pendencias.map((p) => [p.chave, p.texto])).toEqual([['ph-a', 'a com pH baixo'], ['ph-b', 'b com pH alto']]);
+    expect(pendencias.map((p) => [p.chave, p.texto])).toEqual([['ph-1', 'Solo a com pH baixo'], ['ph-2', 'Solo b com pH alto']]);
     expect(pendencias[0].detalhe).toContain('pH 5,1, abaixo da faixa de 5,5 a 6,5');
   });
 
@@ -101,11 +110,34 @@ describe('calcularPendencias', () => {
         sensor('s1', 'a', 40), sensorDePh('p1', 'a', 6, 400), // só o pH parou
         sensor('s2', 'b', 40, 400), sensorDePh('p2', 'b', 6), // só a umidade parou
       ],
-    }))).toEqual(['sensor-parado-p1', 'sem-leitura-b']);
+    }))).toEqual(['sensor-parado-p1', 'sem-leitura-2']);
   });
 
-  it('sensores sem irrigador viram um aviso só', () => {
-    const [p] = calcularPendencias(contexto({ sensores: [sensor('s1', null, 40), sensor('s2', null, 40)] }));
-    expect(p.texto).toBe('2 sensores não medem para nenhum irrigador');
+  it('um solo sem irrigador só mede, e isso não é um problema', () => {
+    expect(chaves(contexto({ solos: solos('a'), sensores: [sensor('s1', 'a', 40), sensorDePh('p1', 'a', 6)] }))).toEqual([]);
+  });
+
+  it('seco e sem irrigador pede alguém, mas não oferece o botão de regar', () => {
+    const [p] = calcularPendencias(contexto({ solos: solos('a'), sensores: [sensor('s1', 'a', 20)] }));
+    expect([p.chave, p.acao.tipo]).toEqual(['seco-1', 'abrir']);
+    expect(p.detalhe).toContain('não tem irrigador');
+  });
+
+  it('sem irrigador, os avisos dos sensores não falam da regra', () => {
+    const [p] = calcularPendencias(contexto({ solos: solos('a'), sensores: [sensor('s1', 'a', 40, 400)] }));
+    expect(p.chave).toBe('sem-leitura-1');
+    expect(p.detalhe).not.toContain('regra');
+  });
+
+  it('um solo recém-criado, sem nada, pede os aparelhos', () => {
+    const [p] = calcularPendencias(contexto({ solos: solos('a') }));
+    expect([p.texto, p.acao.tipo]).toEqual(['Solo a não tem nenhum aparelho', 'cadastro']);
+  });
+
+  it('aparelhos sem solo viram um aviso só', () => {
+    const livre = { ...irrigador('z'), soloId: null };
+    const [p, ...resto] = calcularPendencias(contexto({ solos: [], irrigadores: [livre], sensores: [sensor('s1', null, 40), sensor('s2', null, 40)] }));
+    expect(p.texto).toBe('3 aparelhos não estão em nenhum solo');
+    expect(resto).toEqual([]);
   });
 });

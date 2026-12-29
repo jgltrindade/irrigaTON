@@ -21,11 +21,15 @@ public class CadastroTestes : IDisposable
     public CadastroTestes()
     {
         db.Setores.AddRange(new Setor { Id = 1, Nome = "Norte" }, new Setor { Id = 2, Nome = "Sul" });
+        db.Solos.AddRange(
+            new Solo { Id = 1, Nome = "Linha 1", SetorId = 1, CriadoEm = Agora },
+            new Solo { Id = 2, Nome = "Linha 2", SetorId = 2, CriadoEm = Agora });
         db.Irrigadores.AddRange(
-            new Irrigador { Id = "irrigador-01", SetorId = 1, CriadoEm = Agora },
-            new Irrigador { Id = "irrigador-02", SetorId = 2, CriadoEm = Agora });
+            new Irrigador { Id = "irrigador-01", SoloId = 1, CriadoEm = Agora },
+            new Irrigador { Id = "irrigador-02", SoloId = 2, CriadoEm = Agora },
+            new Irrigador { Id = "irrigador-livre", CriadoEm = Agora });
         db.Sensores.AddRange(
-            new Sensor { Id = "sensor-01", SetorId = 1, IrrigadorId = "irrigador-01", CriadoEm = Agora },
+            new Sensor { Id = "sensor-01", SoloId = 1, CriadoEm = Agora },
             new Sensor { Id = "sensor-02", CriadoEm = Agora });
         db.SaveChanges();
         db.ChangeTracker.Clear();
@@ -35,63 +39,131 @@ public class CadastroTestes : IDisposable
 
     private Sensor Sensor(string id) => db.Sensores.AsNoTracking().Single(s => s.Id == id);
 
-    private Task<IResult> Associar(string sensor, string? irrigador, int? setor = null) =>
-        EndpointsDeCadastro.AtualizarSensor(sensor, new PedidoDeSensor(null, "", setor, irrigador), db, eventos, ct);
+    private Irrigador Irrigador(string id) => db.Irrigadores.AsNoTracking().Single(i => i.Id == id);
+
+    private Task<IResult> Salvar(int id, string nome, int? setor, string? irrigador, params List<string> sensores) =>
+        EndpointsDeCadastro.AtualizarSolo(id, new PedidoDeSolo(nome, setor, irrigador, sensores), db, eventos, ct);
+
+    // ---- Solos
 
     [Fact]
-    public async Task Associar_sensor_leva_ele_para_o_setor_do_irrigador()
+    public async Task Solo_pode_ser_cadastrado_sem_nenhum_aparelho()
     {
-        var resultado = await Associar("sensor-02", "irrigador-02", setor: 1); // o setor pedido não vale
+        var resultado = await EndpointsDeCadastro.CriarSolo(new PedidoDeSolo(" Viveiro ", null), db, eventos, relogio, ct);
 
-        Assert.Equal(200, Ajudantes.Status(resultado));
-        var sensor = Sensor("sensor-02");
-        Assert.Equal("irrigador-02", sensor.IrrigadorId);
-        Assert.Equal(2, sensor.SetorId);
+        Assert.Equal(201, Ajudantes.Status(resultado));
+        var solo = db.Solos.AsNoTracking().Single(s => s.Nome == "Viveiro");
+        Assert.Null(solo.SetorId);
+        Assert.DoesNotContain(db.Irrigadores.AsNoTracking(), i => i.SoloId == solo.Id);
     }
 
     [Fact]
-    public async Task Desassociar_sensor_mantem_o_setor_escolhido()
+    public async Task Solo_novo_ja_nasce_com_os_aparelhos_escolhidos()
     {
-        await Associar("sensor-01", null, setor: 1);
+        await EndpointsDeCadastro.CriarSolo(
+            new PedidoDeSolo("Estufa", 1, "irrigador-livre", ["sensor-01", "sensor-02"]), db, eventos, relogio, ct);
 
-        var sensor = Sensor("sensor-01");
-        Assert.Null(sensor.IrrigadorId);
-        Assert.Equal(1, sensor.SetorId);
+        var solo = db.Solos.AsNoTracking().Single(s => s.Nome == "Estufa");
+        Assert.Equal(solo.Id, Irrigador("irrigador-livre").SoloId);
+        Assert.Equal(solo.Id, Sensor("sensor-01").SoloId); // veio da Linha 1
+        Assert.Equal(solo.Id, Sensor("sensor-02").SoloId);
+        Assert.Equal(1, Irrigador("irrigador-01").SoloId); // a Linha 1 segue com o irrigador dela
     }
 
     [Fact]
-    public async Task Associar_a_irrigador_que_nao_existe_e_recusado()
+    public async Task Salvar_o_solo_troca_as_associacoes_inteiras()
     {
-        Assert.Equal(400, Ajudantes.Status(await Associar("sensor-02", "irrigador-99")));
-        Assert.Null(Sensor("sensor-02").IrrigadorId);
+        Assert.Equal(200, Ajudantes.Status(await Salvar(1, "Linha 1", 1, "irrigador-02", "sensor-02")));
+
+        Assert.Equal(1, Irrigador("irrigador-02").SoloId); // mudou da Linha 2 para cá
+        Assert.Null(Irrigador("irrigador-01").SoloId);     // e o que estava aqui ficou livre
+        Assert.Equal(1, Sensor("sensor-02").SoloId);
+        Assert.Null(Sensor("sensor-01").SoloId);           // não veio no pedido
     }
 
     [Fact]
-    public async Task Irrigador_que_muda_de_setor_leva_os_sensores_junto()
+    public async Task Solo_pode_ficar_sem_irrigador_e_seguir_com_os_sensores()
     {
-        await EndpointsDeCadastro.AtualizarIrrigador(
-            "irrigador-01", new PedidoDeIrrigador(null, "Linha 1", 2, true), db, eventos, ct);
+        await Salvar(1, "Linha 1", 1, null, "sensor-01");
 
-        Assert.Equal(2, Sensor("sensor-01").SetorId);
+        Assert.Null(Irrigador("irrigador-01").SoloId);
+        Assert.Equal(1, Sensor("sensor-01").SoloId);
+    }
+
+    [Theory]
+    [InlineData("", 1, "irrigador-01", "sensor-01")]
+    [InlineData("Linha 1", 99, "irrigador-01", "sensor-01")]
+    [InlineData("Linha 1", 1, "sensor-01", "sensor-01")]       // não é um irrigador
+    [InlineData("Linha 1", 1, "irrigador-01", "irrigador-02")] // não é um sensor
+    public async Task Solo_com_algo_que_nao_existe_e_recusado_sem_mudar_nada(string nome, int setor, string irrigador, string sensor)
+    {
+        Assert.Equal(400, Ajudantes.Status(await Salvar(1, nome, setor, irrigador, sensor)));
+        db.SaveChanges();
+
+        Assert.Equal("Linha 1", db.Solos.AsNoTracking().Single(s => s.Id == 1).Nome);
+        Assert.Equal(1, Sensor("sensor-01").SoloId);
     }
 
     [Fact]
-    public async Task Remover_irrigador_desassocia_os_sensores_e_tira_dos_agendamentos()
+    public async Task Excluir_solo_libera_os_aparelhos_e_tira_dos_agendamentos()
     {
         db.Agendamentos.Add(new Agendamento
         {
-            Nome = "Manhã", DuracaoSegundos = 10, CriadoEm = Agora,
-            Irrigadores = [db.Irrigadores.Single(i => i.Id == "irrigador-01")]
+            Nome = "Manhã", DuracaoSegundos = 10, CriadoEm = Agora, Solos = [db.Solos.Single(s => s.Id == 1)]
         });
         db.SaveChanges();
         db.ChangeTracker.Clear();
 
+        await EndpointsDeCadastro.ExcluirSolo(1, db, eventos, ct);
+
+        Assert.DoesNotContain(db.Solos.AsNoTracking(), s => s.Id == 1);
+        Assert.Null(Irrigador("irrigador-01").RemovidoEm); // o aparelho continua cadastrado
+        Assert.Null(Irrigador("irrigador-01").SoloId);
+        Assert.Null(Sensor("sensor-01").SoloId);
+        Assert.Empty(db.Agendamentos.AsNoTracking().Include(a => a.Solos).Single().Solos);
+    }
+
+    // ---- Associação pelo lado do aparelho
+
+    [Fact]
+    public async Task Sensor_e_associado_a_um_solo_que_existe()
+    {
+        Assert.Equal(400, Ajudantes.Status(await EndpointsDeCadastro.AtualizarSensor(
+            "sensor-02", new PedidoDeSensor(null, "", 99), db, eventos, ct)));
+        Assert.Null(Sensor("sensor-02").SoloId);
+
+        Assert.Equal(200, Ajudantes.Status(await EndpointsDeCadastro.AtualizarSensor(
+            "sensor-02", new PedidoDeSensor(null, "", 1), db, eventos, ct)));
+        Assert.Equal(1, Sensor("sensor-02").SoloId); // junto com o sensor-01: um solo tem quantos sensores quiser
+        Assert.Equal(1, Sensor("sensor-01").SoloId);
+    }
+
+    [Fact]
+    public async Task Solo_que_ja_tem_irrigador_nao_recebe_outro()
+    {
+        var resultado = await EndpointsDeCadastro.AtualizarIrrigador(
+            "irrigador-livre", new PedidoDeIrrigador(null, "", 1, true), db, eventos, ct);
+
+        Assert.Equal(409, Ajudantes.Status(resultado));
+        Assert.Null(Irrigador("irrigador-livre").SoloId);
+
+        // Salvar de novo no solo em que ele já está não é conflito
+        Assert.Equal(200, Ajudantes.Status(await EndpointsDeCadastro.AtualizarIrrigador(
+            "irrigador-01", new PedidoDeIrrigador(null, "Bomba", 1, true), db, eventos, ct)));
+    }
+
+    [Fact]
+    public async Task Remover_irrigador_deixa_o_solo_com_os_sensores()
+    {
         await EndpointsDeCadastro.RemoverIrrigador("irrigador-01", db, eventos, relogio, ct);
 
-        Assert.NotNull(db.Irrigadores.AsNoTracking().Single(i => i.Id == "irrigador-01").RemovidoEm);
-        Assert.Null(Sensor("sensor-01").IrrigadorId);
-        Assert.Empty(db.Agendamentos.AsNoTracking().Include(a => a.Irrigadores).Single().Irrigadores);
+        Assert.NotNull(Irrigador("irrigador-01").RemovidoEm);
+        Assert.Null(Irrigador("irrigador-01").SoloId);
+        Assert.Contains(db.Solos.AsNoTracking(), s => s.Id == 1);
+        Assert.Equal(1, Sensor("sensor-01").SoloId);
     }
+
+    // ---- Aparelhos
 
     [Fact]
     public async Task Cadastrar_de_novo_um_aparelho_removido_traz_ele_de_volta()
@@ -99,7 +171,7 @@ public class CadastroTestes : IDisposable
         await EndpointsDeCadastro.RemoverSensor("sensor-02", db, eventos, relogio, ct);
 
         var resultado = await EndpointsDeCadastro.CadastrarSensor(
-            new PedidoDeSensor("sensor-02", "De volta", 1, null), db, eventos, relogio, ct);
+            new PedidoDeSensor("sensor-02", "De volta", 1), db, eventos, relogio, ct);
 
         Assert.Equal(201, Ajudantes.Status(resultado));
         var sensor = Sensor("sensor-02");
@@ -113,7 +185,7 @@ public class CadastroTestes : IDisposable
     public async Task Id_em_uso_e_conflito(string id)
     {
         var resultado = await EndpointsDeCadastro.CadastrarSensor(
-            new PedidoDeSensor(id, null, null, null), db, eventos, relogio, ct);
+            new PedidoDeSensor(id, null, null), db, eventos, relogio, ct);
 
         Assert.Equal(409, Ajudantes.Status(resultado));
     }
@@ -131,13 +203,13 @@ public class CadastroTestes : IDisposable
     }
 
     [Fact]
-    public async Task Excluir_setor_deixa_os_aparelhos_sem_setor()
+    public async Task Excluir_setor_deixa_os_solos_sem_setor_e_com_os_aparelhos()
     {
         await EndpointsDeCadastro.ExcluirSetor(1, db, eventos, ct);
 
-        Assert.Null(db.Irrigadores.AsNoTracking().Single(i => i.Id == "irrigador-01").SetorId);
-        Assert.Null(Sensor("sensor-01").SetorId);
-        Assert.Equal("irrigador-01", Sensor("sensor-01").IrrigadorId); // a associação continua
+        Assert.Null(db.Solos.AsNoTracking().Single(s => s.Id == 1).SetorId);
+        Assert.Equal(1, Irrigador("irrigador-01").SoloId);
+        Assert.Equal(1, Sensor("sensor-01").SoloId);
     }
 
     [Fact]
@@ -154,19 +226,19 @@ public class CadastroTestes : IDisposable
     public async Task Sensor_de_ph_e_cadastrado_e_associado_como_qualquer_outro()
     {
         var resultado = await EndpointsDeCadastro.CadastrarSensor(
-            new PedidoDeSensor("ph-01", "pH 1", null, "irrigador-01", Grandeza.Ph), db, eventos, relogio, ct);
+            new PedidoDeSensor("ph-01", "pH 1", 1, Grandeza.Ph), db, eventos, relogio, ct);
 
         Assert.Equal(201, Ajudantes.Status(resultado));
         Assert.Equal(Grandeza.Ph, Sensor("ph-01").Mede);
-        Assert.Equal("irrigador-01", Sensor("ph-01").IrrigadorId);
-        Assert.Equal(Grandeza.Umidade, Sensor("sensor-01").Mede); // o de umidade segue no mesmo irrigador
+        Assert.Equal(1, Sensor("ph-01").SoloId);
+        Assert.Equal(1, Sensor("sensor-01").SoloId); // o de umidade segue no mesmo solo
     }
 
     [Fact]
     public async Task O_que_um_sensor_mede_nao_muda_depois_do_cadastro()
     {
         var resultado = await EndpointsDeCadastro.AtualizarSensor(
-            "sensor-01", new PedidoDeSensor(null, "", 1, "irrigador-01", Grandeza.Ph), db, eventos, ct);
+            "sensor-01", new PedidoDeSensor(null, "", 1, Grandeza.Ph), db, eventos, ct);
 
         Assert.Equal(400, Ajudantes.Status(resultado));
         Assert.Equal(Grandeza.Umidade, Sensor("sensor-01").Mede);
@@ -183,7 +255,7 @@ public class CadastroTestes : IDisposable
         db.ChangeTracker.Clear();
 
         await EndpointsDeCadastro.CadastrarSensor(
-            new PedidoDeSensor("sensor-02", "", null, null, Grandeza.Ph), db, eventos, relogio, ct);
+            new PedidoDeSensor("sensor-02", "", null, Grandeza.Ph), db, eventos, relogio, ct);
 
         var sensor = Sensor("sensor-02");
         Assert.Equal(Grandeza.Ph, sensor.Mede);
@@ -197,23 +269,24 @@ public class CadastroTestes : IDisposable
         var sensor = db.Sensores.Single(s => s.Id == "sensor-01");
         (sensor.UltimaUmidade, sensor.UltimaLeituraEm, sensor.Online) = (40, Agora, true);
         db.Sensores.AddRange(
-            new Sensor { Id = "ph-01", Mede = Grandeza.Ph, IrrigadorId = "irrigador-01", UltimoPh = 5, UltimaLeituraEm = Agora, Online = true },
-            new Sensor { Id = "ph-02", Mede = Grandeza.Ph, IrrigadorId = "irrigador-02", UltimoPh = 7, UltimaLeituraEm = Agora, Online = true });
+            new Sensor { Id = "ph-01", Mede = Grandeza.Ph, SoloId = 1, UltimoPh = 5, UltimaLeituraEm = Agora, Online = true },
+            new Sensor { Id = "ph-02", Mede = Grandeza.Ph, SoloId = 2, UltimoPh = 7, UltimaLeituraEm = Agora, Online = true });
         db.SaveChanges();
 
         var estados = await EstadoDosIrrigadores.CarregarAsync(db, db.Irrigadores.ToList(), Agora, ct);
 
         Assert.Equal(40, Assert.Single(estados["irrigador-01"].Sensores)!.Umidade);
         Assert.Empty(estados["irrigador-02"].Sensores); // só com pH: a regra não rega
+        Assert.Empty(estados["irrigador-livre"].Sensores); // sem solo: também não
     }
 
     // ---- Validação de agendamentos
 
     private static PedidoDeAgendamento Pedido(
         TipoDeAgendamento tipo = TipoDeAgendamento.Horarios, List<string>? horarios = null, int? intervalo = null,
-        string? inicio = null, string? fim = null, List<string>? irrigadores = null, List<int>? setores = null) =>
+        string? inicio = null, string? fim = null, List<int>? solos = null, List<int>? setores = null) =>
         new("Rega", tipo, horarios ?? ["06:00"], intervalo, inicio, fim, [1, 2, 3, 4, 5], 30,
-            irrigadores ?? ["irrigador-01"], setores);
+            solos ?? [1], setores);
 
     [Fact]
     public void Agendamento_valido_nao_tem_erros()
@@ -247,10 +320,10 @@ public class CadastroTestes : IDisposable
     [Fact]
     public void Agendamento_sem_alvo_e_recusado()
     {
-        Assert.Contains("alvos", Pedido(irrigadores: []).Validar().Keys);
+        Assert.Contains("alvos", Pedido(solos: []).Validar().Keys);
     }
 
-    // ---- Série de umidade do irrigador
+    // ---- Série de umidade do solo
 
     [Fact]
     public void Serie_usa_a_ultima_leitura_de_cada_sensor_enquanto_valida()

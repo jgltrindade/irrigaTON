@@ -8,7 +8,7 @@ import {
 } from './mesclagem';
 import {
   Acao, Agendamento, Comando, Configuracao, Decisao, FaixaDePh, Grandeza, Irrigador, Leitura, PontoDaSerie, Previsao,
-  Sensor, Setor,
+  Sensor, Setor, Solo,
 } from './modelos';
 
 export type EstadoDaConexao = 'conectando' | 'ao-vivo' | 'reconectando';
@@ -43,13 +43,14 @@ export class FazendaStore {
   readonly configuracao = signal<Configuracao | null>(null);
   readonly previsao = signal<Previsao | null>(null);
   readonly setores = signal<Setor[]>([]);
+  readonly solos = signal<Solo[]>([]);
   readonly irrigadores = signal<Irrigador[]>([]);
   readonly sensores = signal<Sensor[]>([]);
   readonly agendamentos = signal<Agendamento[]>([]);
   readonly comandosDaFazenda = signal<Comando[]>([]);
 
-  // O irrigador aberto na página de detalhe
-  readonly aberto = signal<string | null>(null);
+  // O solo aberto na página de detalhe, com o histórico do irrigador dele, se tiver um
+  readonly aberto = signal<number | null>(null);
   readonly series = { Umidade: signal<PontoDaSerie[]>([]), Ph: signal<PontoDaSerie[]>([]) };
   readonly decisoes = signal<Decisao[]>([]);
   readonly comandos = signal<Comando[]>([]);
@@ -59,19 +60,35 @@ export class FazendaStore {
 
   readonly faixaDePh = computed(() => this.configuracao()?.ph ?? FAIXA_DE_PH);
 
-  /** Os sensores de cada irrigador: primeiro os de umidade, depois os de pH. */
-  readonly sensoresPorIrrigador = computed(() => {
-    const mapa = new Map<string, Sensor[]>();
+  /** Os sensores de cada solo: primeiro os de umidade, depois os de pH. */
+  readonly sensoresPorSolo = computed(() => {
+    const mapa = new Map<number, Sensor[]>();
     const emOrdem = [...this.sensores()].sort((a, b) => Number(a.mede === 'Ph') - Number(b.mede === 'Ph'));
     for (const s of emOrdem) {
-      if (!s.irrigadorId) continue;
-      mapa.set(s.irrigadorId, [...(mapa.get(s.irrigadorId) ?? []), s]);
+      if (s.soloId === null) continue;
+      mapa.set(s.soloId, [...(mapa.get(s.soloId) ?? []), s]);
     }
     return mapa;
   });
 
+  /** O irrigador de cada solo. Um solo que só mede não aparece aqui. */
+  readonly irrigadorPorSolo = computed(() =>
+    new Map(this.irrigadores().filter((i) => i.soloId !== null).map((i) => [i.soloId!, i])));
+
   readonly nomeDoSetor = computed(() => new Map(this.setores().map((s) => [s.id, s.nome])));
-  readonly nomeDoIrrigador = computed(() => new Map(this.irrigadores().map((i) => [i.id, i.nome || i.id])));
+  readonly nomeDoSolo = computed(() => new Map(this.solos().map((s) => [s.id, s.nome])));
+  /** Na operação, um irrigador atende pelo nome do solo que ele rega; sem solo, pelo nome dele. */
+  readonly nomeDoIrrigador = computed(() => new Map(this.irrigadores().map((i) => [i.id, this.chamar(i)])));
+
+  private chamar(i: Irrigador) {
+    return (i.soloId !== null && this.nomeDoSolo().get(i.soloId)) || i.nome || i.id;
+  }
+
+  /** O setor de cada irrigador, pelo solo em que ele está. */
+  readonly setorDoIrrigador = computed(() => {
+    const setores = new Map(this.solos().map((s) => [s.id, s.setorId]));
+    return new Map(this.irrigadores().map((i) => [i.id, i.soloId === null ? null : setores.get(i.soloId) ?? null]));
+  });
 
   // ---- Operação rápida
 
@@ -93,6 +110,7 @@ export class FazendaStore {
   });
 
   readonly pendencias = computed(() => calcularPendencias({
+    solos: this.solos(),
     irrigadores: this.irrigadores(),
     sensores: this.sensores(),
     comandos: this.comandosDaFazenda(),
@@ -190,7 +208,7 @@ export class FazendaStore {
       if (!i.removidoEm) this.irrigadores.update((lista) => substituir(lista, i));
     }));
     ouvir<Decisao>('decisao', (d) => {
-      if (d.irrigadorId === this.aberto()) this.decisoes.update((lista) => mesclarDecisao(lista, d, LIMITE_DA_LISTA));
+      if (this.eDoAberto(d.irrigadorId)) this.decisoes.update((lista) => mesclarDecisao(lista, d, LIMITE_DA_LISTA));
     });
     ouvir<Comando>('comando', (c) => this.aoVivo(() => this.registrarComando(c)));
     ouvir<Previsao>('previsao', (p) => this.previsao.set(p));
@@ -198,9 +216,15 @@ export class FazendaStore {
     ouvir<unknown>('cadastro', () => this.recarregarCadastro());
   }
 
+  /** O irrigador é o do solo aberto na página de detalhe? */
+  private eDoAberto(irrigadorId: string) {
+    const solo = this.aberto();
+    return solo !== null && this.irrigadorPorSolo().get(solo)?.id === irrigadorId;
+  }
+
   registrarComando(c: Comando) {
     this.comandosDaFazenda.update((lista) => mesclarComando(lista, c, COMANDOS_DA_FAZENDA));
-    if (c.irrigadorId === this.aberto()) this.comandos.update((lista) => mesclarComando(lista, c, LIMITE_DA_LISTA));
+    if (this.eDoAberto(c.irrigadorId)) this.comandos.update((lista) => mesclarComando(lista, c, LIMITE_DA_LISTA));
   }
 
   /** Quem acabou de salvar algo não precisa esperar o evento para ver a mudança. */
@@ -210,17 +234,18 @@ export class FazendaStore {
     else this.agendamentos.update((l) => substituir(l, item as Agendamento));
   }
 
-  abrirIrrigador(id: string) {
+  abrirSolo(id: number) {
     if (id === this.aberto()) return;
     this.aberto.set(id);
     this.series.Umidade.set([]);
     this.series.Ph.set([]);
     this.decisoes.set([]);
     this.comandos.set([]);
-    void this.carregarIrrigador(id);
+    // Antes do cadastro não se sabe qual é o irrigador do solo: a carga inicial busca o histórico depois dele
+    if (this.cadastroCarregado) void this.carregarSolo(id);
   }
 
-  fecharIrrigador() {
+  fecharSolo() {
     this.aberto.set(null);
   }
 
@@ -229,7 +254,12 @@ export class FazendaStore {
     if (this.recarga) clearTimeout(this.recarga);
     this.recarga = setTimeout(() => {
       this.recarga = null;
-      void this.carregando(() => this.carregarCadastro());
+      void this.carregando(async () => {
+        await this.carregarCadastro();
+        // Trocar os sensores ou o irrigador do solo muda o histórico dele
+        const aberto = this.aberto();
+        if (aberto !== null) await this.carregarSolo(aberto);
+      });
     }, 250);
   }
 
@@ -262,9 +292,9 @@ export class FazendaStore {
 
   private aplicarLeitura(l: Leitura) {
     const aberto = this.aberto();
-    if (!aberto) return;
+    if (aberto === null) return;
     const sensor = this.sensores().find((s) => s.id === l.sensorId);
-    if (sensor?.irrigadorId !== aberto) return;
+    if (sensor?.soloId !== aberto) return;
 
     const { mede } = sensor;
     const { serie, ultimas } = avancarSerie(
@@ -288,7 +318,7 @@ export class FazendaStore {
       this.erroAoCarregar.set(null);
 
       const aberto = this.aberto();
-      if (aberto) await this.carregarIrrigador(aberto);
+      if (aberto !== null) await this.carregarSolo(aberto);
     } catch {
       this.erroAoCarregar.set('Não foi possível carregar os dados da API.');
     } finally {
@@ -299,24 +329,27 @@ export class FazendaStore {
   private async carregarCadastro() {
     const [fazenda, agendamentos] = await Promise.all([this.api.fazenda(), this.api.agendamentos()]);
     this.setores.set(fazenda.setores);
+    this.solos.set(fazenda.solos);
     this.irrigadores.set(fazenda.irrigadores);
     this.sensores.set(fazenda.sensores);
     this.agendamentos.set(agendamentos);
     this.cadastroCarregado = true;
   }
 
-  private async carregarIrrigador(id: string) {
+  private async carregarSolo(id: number) {
+    if (!this.nomeDoSolo().has(id)) return; // foi excluído, ou o endereço é de um que nunca existiu
+    const irrigador = this.irrigadorPorSolo().get(id)?.id;
     const [umidade, ph, decisoes, comandos] = await Promise.all([
       this.api.serie(id, 'Umidade', 30),
       this.api.serie(id, 'Ph', 30),
-      this.api.decisoes(id, LIMITE_DA_LISTA),
-      this.api.comandos(id, LIMITE_DA_LISTA),
+      irrigador ? this.api.decisoes(irrigador, LIMITE_DA_LISTA) : [],
+      irrigador ? this.api.comandos(irrigador, LIMITE_DA_LISTA) : [],
     ]);
-    if (id !== this.aberto()) return; // trocou de irrigador no meio
+    if (id !== this.aberto()) return; // trocou de solo no meio
 
     // As séries ao vivo continuam da última leitura conhecida de cada sensor
     const conhecidas = (mede: Grandeza): UltimasLeituras => Object.fromEntries(
-      (this.sensoresPorIrrigador().get(id) ?? [])
+      (this.sensoresPorSolo().get(id) ?? [])
         .filter((s) => s.mede === mede && s.ultimaLeituraEm && ultimoValor(s) !== null)
         .map((s) => [s.id, { em: Date.parse(s.ultimaLeituraEm!), valor: ultimoValor(s)! }]),
     );

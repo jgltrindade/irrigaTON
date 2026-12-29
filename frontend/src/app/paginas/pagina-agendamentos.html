@@ -86,7 +86,7 @@
 
       <fieldset class="campo">
         <legend>O que regar</legend>
-        <span class="ajuda">Um setor inteiro inclui os irrigadores que entrarem nele depois.</span>
+        <span class="ajuda">Cada solo é regado pelo irrigador dele. Um setor inteiro inclui os solos que entrarem nele depois.</span>
         <div class="alvos">
           @for (g of grupos(); track g.setor?.id ?? 'sem') {
             <div class="grupo">
@@ -98,16 +98,19 @@
               } @else {
                 <span class="setor-alvo suave">Sem setor</span>
               }
-              <div class="irrigadores-alvo">
-                @for (i of g.irrigadores; track i.id) {
+              <div class="solos-alvo">
+                @for (s of g.solos; track s.id) {
+                  @let marcado = r.soloIds.includes(s.id);
+                  <!-- Um solo que só mede não tem o que regar; se já estava marcado, dá para desmarcar -->
+                  @let semIrrigador = !store.irrigadorPorSolo().has(s.id);
                   @let peloSetor = g.setor !== null && r.setorIds.includes(g.setor.id);
-                  <label [class.suave]="peloSetor">
-                    <input type="checkbox" [checked]="peloSetor || r.irrigadorIds.includes(i.id)" [disabled]="peloSetor"
-                           (change)="alternarIrrigador(i.id)" />
-                    {{ i.nome || i.id }}
+                  <label [class.suave]="peloSetor || semIrrigador">
+                    <input type="checkbox" [checked]="marcado || (peloSetor && !semIrrigador)"
+                           [disabled]="peloSetor || (semIrrigador && !marcado)" (change)="alternarSolo(s.id)" />
+                    {{ s.nome }}{{ semIrrigador ? ', sem irrigador' : '' }}
                   </label>
                 } @empty {
-                  <span class="suave">Nenhum irrigador.</span>
+                  <span class="suave">Nenhum solo.</span>
                 }
               </div>
             </div>
@@ -122,7 +125,7 @@
           Pular se chover ou se o solo já estiver úmido
         </label>
         <span class="ajuda">
-          Na hora marcada, fica sem regar o irrigador com {{ store.regras()?.umidadeMinima ?? 30 }}% de umidade ou mais,
+          Na hora marcada, fica sem regar o solo com {{ store.regras()?.umidadeMinima ?? 30 }}% de umidade ou mais,
           ou acima de {{ store.regras()?.umidadeCritica ?? 15 }}% com chuva prevista. A decisão explica o porquê. Desmarcado, rega sempre.
         </span>
       </div>
@@ -179,7 +182,7 @@
     } @empty {
       @if (store.carregado()) {
         <li class="sem-nada">
-          <p>Nenhum agendamento ainda. Crie um para regar um setor todo dia no mesmo horário, ou um irrigador a cada tanto tempo.</p>
+          <p>Nenhum agendamento ainda. Crie um para regar um setor todo dia no mesmo horário, ou um solo a cada tanto tempo.</p>
         </li>
       }
     }

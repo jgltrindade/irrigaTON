@@ -1,0 +1,365 @@
+<main>
+  <header class="cabeca">
+    <div class="titulo">
+      <h1>Cadastro</h1>
+      <p class="suave">
+        Um solo é um pedaço da fazenda: uma linha, um canteiro, um viveiro. Associe a ele um irrigador, sensores de
+        umidade e sensores de pH, só os que tiver. Aparelhos novos que se conectam ao broker entram sozinhos, sem solo.
+      </p>
+    </div>
+    <div class="acoes-topo">
+      <button type="button" class="botao" [class.aberto]="cadastro() === 'setor'" [attr.aria-expanded]="cadastro() === 'setor'"
+              (click)="abrirCadastro('setor')">Novo setor</button>
+      <button type="button" class="botao" [class.aberto]="cadastrandoAparelho()" [attr.aria-expanded]="cadastrandoAparelho()"
+              (click)="cadastro.set(cadastrandoAparelho() ? null : 'irrigador')">Novo aparelho</button>
+      <button type="button" class="botao botao-agua" [attr.aria-expanded]="cadastro() === 'solo'"
+              (click)="abrirCadastro('solo')">Novo solo</button>
+    </div>
+  </header>
+
+  <p class="aviso" [class.erro]="aviso()?.erro" aria-live="polite">{{ aviso()?.texto }}</p>
+
+  <!-- Cadastro: abre aqui em cima, e some quando a pessoa fecha -->
+  @if (cadastro(); as qual) {
+    <section class="cartao cadastro" aria-labelledby="titulo-cadastro">
+      @if (qual === 'setor') {
+        <h2 id="titulo-cadastro">Novo setor</h2>
+        <form class="campos" (ngSubmit)="criarSetor()">
+          <label class="campo">
+            <span>Nome</span>
+            <input name="novo-setor" [(ngModel)]="novoSetor" maxlength="80" placeholder="Ex.: Pivô 3" />
+          </label>
+          <button type="submit" class="botao botao-agua" [disabled]="!novoSetor.trim()">Criar setor</button>
+          <button type="button" class="botao" (click)="cadastro.set(null)">Fechar</button>
+        </form>
+      } @else if (qual === 'solo') {
+        <h2 id="titulo-cadastro">Novo solo</h2>
+        <ng-container [ngTemplateOutlet]="formularioDeSolo" [ngTemplateOutletContext]="{ $implicit: null }" />
+      } @else {
+        <div class="cadastro-cabeca">
+          <h2 id="titulo-cadastro">Novo aparelho</h2>
+          <div class="tipo" role="radiogroup" aria-label="Tipo de aparelho">
+            <button type="button" role="radio" [attr.aria-checked]="qual === 'irrigador'" [class.ativo]="qual === 'irrigador'"
+                    (click)="cadastro.set('irrigador')">Irrigador</button>
+            <button type="button" role="radio" [attr.aria-checked]="qual === 'Umidade'" [class.ativo]="qual === 'Umidade'"
+                    (click)="cadastro.set('Umidade')">Sensor de umidade</button>
+            <button type="button" role="radio" [attr.aria-checked]="qual === 'Ph'" [class.ativo]="qual === 'Ph'"
+                    (click)="cadastro.set('Ph')">Sensor de pH</button>
+          </div>
+        </div>
+
+        @if (qual === 'irrigador') {
+          <form class="campos" (ngSubmit)="cadastrarIrrigador()">
+            <label class="campo">
+              <span>Id</span>
+              <input name="irrigador-id" [(ngModel)]="novoIrrigador.id" maxlength="64" placeholder="irrigador-06" />
+              <span class="ajuda">O mesmo do tópico MQTT do aparelho.</span>
+            </label>
+            <label class="campo">
+              <span>Nome</span>
+              <input name="irrigador-nome" [(ngModel)]="novoIrrigador.nome" maxlength="80" placeholder="Irrigador 6" />
+            </label>
+            <label class="campo">
+              <span>Solo</span>
+              <select name="irrigador-solo" [(ngModel)]="novoIrrigador.soloId">
+                <option [ngValue]="null">Nenhum por enquanto</option>
+                @for (s of solos(); track s.id) {
+                  <option [ngValue]="s.id" [disabled]="ocupado(s.id)">{{ s.nome }}{{ ocupado(s.id) ? ' (já tem irrigador)' : '' }}</option>
+                }
+              </select>
+            </label>
+            <button type="submit" class="botao botao-agua" [disabled]="!novoIrrigador.id.trim()">Cadastrar irrigador</button>
+            <button type="button" class="botao" (click)="cadastro.set(null)">Fechar</button>
+          </form>
+        } @else {
+          <form class="campos" (ngSubmit)="cadastrarSensor(qual)">
+            <label class="campo">
+              <span>Id</span>
+              <input name="sensor-id" [(ngModel)]="novoSensor.id" maxlength="64" [placeholder]="qual === 'Ph' ? 'ph-01' : 'sensor-11'" />
+              <span class="ajuda">O mesmo do tópico MQTT do aparelho.</span>
+            </label>
+            <label class="campo">
+              <span>Nome</span>
+              <input name="sensor-nome" [(ngModel)]="novoSensor.nome" maxlength="80" [placeholder]="qual === 'Ph' ? 'Sensor pH 1' : 'Sensor 11'" />
+            </label>
+            <label class="campo">
+              <span>Solo</span>
+              <select name="sensor-solo" [(ngModel)]="novoSensor.soloId">
+                <option [ngValue]="null">Nenhum por enquanto</option>
+                @for (s of solos(); track s.id) { <option [ngValue]="s.id">{{ s.nome }}</option> }
+              </select>
+            </label>
+            <button type="submit" class="botao botao-agua" [disabled]="!novoSensor.id.trim()">Cadastrar sensor</button>
+            <button type="button" class="botao" (click)="cadastro.set(null)">Fechar</button>
+          </form>
+        }
+      }
+    </section>
+  }
+
+  <!-- Aparelhos fora de qualquer solo: não regam sozinhos nem entram em média até alguém escolher onde ficam -->
+  @if (soltos().length) {
+    <section class="cartao soltos" aria-labelledby="titulo-soltos">
+      <div class="soltos-cabeca">
+        <span class="bola atencao" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19Z" /></svg></span>
+        <div>
+          <h2 id="titulo-soltos">
+            @if (soltos().length === 1) { {{ nome(soltos()[0]) }} não está em nenhum solo }
+            @else { {{ soltos().length }} aparelhos não estão em nenhum solo }
+          </h2>
+          <p class="suave">Escolha o solo {{ soltos().length === 1 ? 'dele' : 'de cada um' }}. Fora de um solo, a leitura não entra em média e o irrigador não rega sozinho.</p>
+        </div>
+      </div>
+      <ul class="lista-soltos">
+        @for (a of soltos(); track a.id) {
+          <li>
+            @if (editando() === chave(a)) {
+              <ng-container [ngTemplateOutlet]="edicaoDeAparelho" [ngTemplateOutletContext]="{ $implicit: a }" />
+            } @else {
+              <span class="quem">
+                <strong>{{ nome(a) }}</strong>
+                <span class="id">{{ a.id }}, {{ oQueE(a) }}</span>
+              </span>
+              @if (a.tipo === 'Sensor') {
+                <span class="leitura" [class.velho]="!leituraRecente(a)">
+                  @if (valor(a) !== null) {
+                    <strong [class.de-ph]="a.mede === 'Ph'">{{ medida(a.mede, valor(a)!) }}</strong> {{ haQuanto(a.ultimaLeituraEm, agora()) }}
+                  } @else { nunca leu }
+                </span>
+              }
+              <ng-container [ngTemplateOutlet]="situacao" [ngTemplateOutletContext]="{ $implicit: a }" />
+              <span class="associar">
+                <select #alvo [attr.aria-label]="'Solo para ' + nome(a)">
+                  <option value="">Escolher solo</option>
+                  @for (s of solos(); track s.id) {
+                    @let cheio = a.tipo === 'Irrigador' && ocupado(s.id);
+                    <option [value]="s.id" [disabled]="cheio">{{ s.nome }}{{ cheio ? ' (já tem irrigador)' : '' }}</option>
+                  }
+                </select>
+                <button type="button" class="botao botao-agua" (click)="alvo.value && associar(a, +alvo.value)">Associar</button>
+              </span>
+              <button type="button" class="editar" (click)="editarAparelho(a)" [attr.aria-label]="'Editar ' + nome(a)">
+                <ng-container [ngTemplateOutlet]="lapis" /> Editar
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @for (g of grupos(); track g.id) {
+    <section class="cartao setor" [attr.aria-labelledby]="'grupo-' + g.id">
+      @if (g.setor && editando() === 'setor:' + g.setor.id) {
+        <form class="edicao" (ngSubmit)="salvarSetor(g.setor)">
+          <label class="campo">
+            <span>Nome do setor</span>
+            <input name="nome-setor" [(ngModel)]="rascunho.nome" maxlength="80" />
+          </label>
+          <button type="submit" class="botao botao-agua" [disabled]="!rascunho.nome.trim()">Salvar</button>
+          <button type="button" class="botao" (click)="fecharEdicao()">Cancelar</button>
+          <button type="button" class="botao botao-perigo empurra" (click)="excluirSetor(g.setor)">Excluir setor</button>
+        </form>
+      } @else {
+        <div class="setor-cabeca">
+          <h2 [id]="'grupo-' + g.id">{{ g.nome }}</h2>
+          <span class="conta">{{ contar(g) }}</span>
+          @if (g.setor) {
+            <button type="button" class="editar empurra" (click)="editarSetor(g.setor)" [attr.aria-label]="'Editar o setor ' + g.nome">
+              <ng-container [ngTemplateOutlet]="lapis" /> Editar
+            </button>
+          }
+        </div>
+      }
+
+      @for (s of g.solos; track s.id) {
+        @let irrigador = irrigadorDo(s.id);
+        <div class="solo" [id]="'solo-' + s.id">
+          <!-- Camadas de terra, como o cubo da Fazenda visto de lado -->
+          <span class="icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3.5 9 4.7-9 4.7-9-4.7Z" /><path d="m3 12.4 9 4.7 9-4.7M3 16.4l9 4.7 9-4.7" /></svg></span>
+          <a class="quem" [routerLink]="['/solos', s.id]">
+            <strong>{{ s.nome }}</strong>
+            <span class="id">Ver medidas</span>
+          </a>
+          @if (irrigador) {
+            <label class="chave">
+              <input type="checkbox" role="switch" [checked]="irrigador.regaAutomatica"
+                     (change)="mudarRegra(irrigador, $any($event.target).checked)" />
+              <span class="trilho" aria-hidden="true"></span>
+              Regra automática<span class="sr-only"> para {{ s.nome }}</span>
+            </label>
+          }
+          <button type="button" class="editar" (click)="editarSolo(s)" [attr.aria-expanded]="editando() === 'solo:' + s.id"
+                  [attr.aria-label]="'Editar ' + s.nome">
+            <ng-container [ngTemplateOutlet]="lapis" /> Editar
+          </button>
+
+          @if (editando() === 'solo:' + s.id) {
+            <div class="edicao">
+              <ng-container [ngTemplateOutlet]="formularioDeSolo" [ngTemplateOutletContext]="{ $implicit: s }" />
+            </div>
+          } @else {
+            <div class="aparelhos">
+              @if (irrigador; as i) {
+                <button type="button" class="aparelho" [class.aberto]="editando() === chave(i)"
+                        [attr.aria-expanded]="editando() === chave(i)" (click)="editarAparelho(i)" [title]="'Editar ' + nome(i)">
+                  <ng-container [ngTemplateOutlet]="ponto" [ngTemplateOutletContext]="{ $implicit: i }" />
+                  <svg class="gota" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg>
+                  {{ nome(i) }}
+                  @if (!i.online) { <span class="quando">offline</span> }
+                </button>
+              }
+              @for (x of sensoresDo(s.id); track x.id) {
+                <button type="button" class="aparelho" [class.velho]="!leituraRecente(x)" [class.aberto]="editando() === chave(x)"
+                        [attr.aria-expanded]="editando() === chave(x)" (click)="editarAparelho(x)" [title]="'Editar ' + nome(x)">
+                  <ng-container [ngTemplateOutlet]="ponto" [ngTemplateOutletContext]="{ $implicit: x }" />
+                  {{ nome(x) }}
+                  @if (valor(x) !== null) {
+                    <strong [class.de-ph]="x.mede === 'Ph'">{{ medida(x.mede, valor(x)!) }}</strong>
+                    <span class="quando">{{ x.online ? haQuanto(x.ultimaLeituraEm, agora()) : 'offline' }}</span>
+                  } @else {
+                    <span class="quando">{{ x.mede === 'Ph' ? 'pH, ' : '' }}nunca leu</span>
+                  }
+                </button>
+              }
+              @if (paraAssociar(s.id).length) {
+                <select class="mais" [attr.aria-label]="'Associar um aparelho a ' + s.nome" (change)="associarAqui(s, $event)">
+                  <option value="">+ Associar aparelho</option>
+                  @for (tipo of paraAssociar(s.id); track tipo.nome) {
+                    <optgroup [label]="tipo.nome">
+                      @for (a of tipo.itens; track a.id) {
+                        <option [value]="a.id">{{ nome(a) }}{{ a.soloId !== null ? ' (hoje em ' + nomeDoSolo(a.soloId) + ')' : '' }}</option>
+                      }
+                    </optgroup>
+                  }
+                </select>
+              }
+            </div>
+
+            <!-- A edição de um aparelho abre abaixo das fichas, sem tirar nenhuma do lugar -->
+            @if (aparelhoEditado(); as a) {
+              @if (a.soloId === s.id) {
+                <ng-container [ngTemplateOutlet]="edicaoDeAparelho" [ngTemplateOutletContext]="{ $implicit: a }" />
+              }
+            }
+          }
+        </div>
+      } @empty {
+        <p class="suave vazio">Nenhum solo neste setor. Crie um em Novo solo, ou mude um para cá em Editar.</p>
+      }
+    </section>
+  } @empty {
+    @if (store.carregado()) {
+      <section class="cartao">
+        <p class="suave">Nenhum solo ainda. Crie o primeiro em Novo solo.</p>
+      </section>
+    }
+  }
+</main>
+
+<!-- O formulário de um solo, novo ou em edição: quem é e quem está nele -->
+<ng-template #formularioDeSolo let-s>
+  <form class="form-solo" (ngSubmit)="salvarSolo(s)">
+    <div class="campos">
+      <label class="campo">
+        <span>Nome do solo</span>
+        <input name="solo-nome" [(ngModel)]="rascunhoDeSolo.nome" maxlength="80" placeholder="Ex.: Linha 6" />
+      </label>
+      <label class="campo">
+        <span>Setor</span>
+        <select name="solo-setor" [(ngModel)]="rascunhoDeSolo.setorId">
+          <option [ngValue]="null">Sem setor</option>
+          @for (x of store.setores(); track x.id) { <option [ngValue]="x.id">{{ x.nome }}</option> }
+        </select>
+      </label>
+      <label class="campo">
+        <span>Irrigador</span>
+        <select name="solo-irrigador" [(ngModel)]="rascunhoDeSolo.irrigadorId">
+          <option [ngValue]="null">Sem irrigador, só medir</option>
+          @for (i of irrigadoresParaEscolher(); track i.id) {
+            <option [ngValue]="i.id">{{ nome(i) }}{{ i.soloId !== null && i.soloId !== s?.id ? ' (hoje em ' + nomeDoSolo(i.soloId) + ')' : '' }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @for (t of tiposDeSensor; track t.mede) {
+      @let opcoes = sensoresParaEscolher(t.mede, s);
+      <fieldset class="escolha">
+        <legend>{{ t.titulo }}</legend>
+        <div class="fichas">
+          @for (x of opcoes.aMao; track x.id) {
+            <ng-container [ngTemplateOutlet]="fichaDeSensor" [ngTemplateOutletContext]="{ $implicit: x }" />
+          } @empty {
+            <span class="suave">Nenhum livre.</span>
+          }
+        </div>
+        @if (opcoes.emOutros.length) {
+          <details>
+            <summary>Trazer de outro solo ({{ opcoes.emOutros.length }})</summary>
+            <div class="fichas">
+              @for (x of opcoes.emOutros; track x.id) {
+                <ng-container [ngTemplateOutlet]="fichaDeSensor" [ngTemplateOutletContext]="{ $implicit: x, onde: nomeDoSolo(x.soloId) }" />
+              }
+            </div>
+          </details>
+        }
+      </fieldset>
+    }
+
+    <div class="campos">
+      <button type="submit" class="botao botao-agua" [disabled]="!rascunhoDeSolo.nome.trim()">{{ s ? 'Salvar solo' : 'Criar solo' }}</button>
+      <button type="button" class="botao" (click)="s ? fecharEdicao() : cadastro.set(null)">Cancelar</button>
+      @if (s) { <button type="button" class="botao botao-perigo empurra" (click)="excluirSolo(s)">Excluir solo</button> }
+    </div>
+  </form>
+</ng-template>
+
+<!-- Um sensor para marcar no formulário do solo -->
+<ng-template #fichaDeSensor let-x let-onde="onde">
+  <label class="ficha">
+    <input type="checkbox" [checked]="rascunhoDeSolo.sensorIds.includes(x.id)" (change)="alternarSensor(x.id)" />
+    {{ nome(x) }}@if (onde) { <span class="onde">em {{ onde }}</span> }
+  </label>
+</ng-template>
+
+<!-- A edição de um irrigador ou de um sensor: o nome e o solo -->
+<ng-template #edicaoDeAparelho let-a>
+  <form class="edicao" (ngSubmit)="salvarEdicao(a)">
+    <label class="campo">
+      <span>Nome do {{ a.tipo === 'Sensor' ? 'sensor' : 'irrigador' }}</span>
+      <input name="nome-aparelho" [(ngModel)]="rascunho.nome" maxlength="80" [placeholder]="a.id" />
+      <span class="ajuda">{{ a.id }}, {{ oQueE(a) }}</span>
+    </label>
+    <label class="campo">
+      <span>Solo</span>
+      <select name="solo-aparelho" [(ngModel)]="rascunho.soloId">
+        <option [ngValue]="null">Nenhum solo</option>
+        @for (s of solos(); track s.id) {
+          @let cheio = a.tipo === 'Irrigador' && ocupado(s.id, a);
+          <option [ngValue]="s.id" [disabled]="cheio">{{ s.nome }}{{ cheio ? ' (já tem irrigador)' : '' }}</option>
+        }
+      </select>
+    </label>
+    <button type="submit" class="botao botao-agua">Salvar</button>
+    <button type="button" class="botao" (click)="fecharEdicao()">Cancelar</button>
+    <button type="button" class="botao botao-perigo empurra" (click)="remover(a)">Remover {{ a.tipo === 'Sensor' ? 'sensor' : 'irrigador' }}</button>
+  </form>
+</ng-template>
+
+<ng-template #situacao let-a>
+  @if (a.online) {
+    <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Online</span>
+  } @else {
+    <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
+  }
+</ng-template>
+
+<ng-template #ponto let-a>
+  <span class="ponto" [class.desligado]="!a.online" aria-hidden="true"></span>
+  <span class="sr-only">{{ a.online ? 'Online' : 'Offline' }}:</span>
+</ng-template>
+
+<ng-template #lapis>
+  <svg class="lapis" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" /><path d="m13.5 6.5 4 4" /></svg>
+</ng-template>

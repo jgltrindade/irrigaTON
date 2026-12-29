@@ -5,7 +5,7 @@ import { ApiService, errosPorCampo, mensagemDeErro } from '../dados/api.service'
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarQuando, haQuantoTempo } from '../dados/formatos';
 import { descreverAlvos, descreverQuando } from '../dados/mesclagem';
-import { Agendamento, Irrigador, PedidoDeAgendamento } from '../dados/modelos';
+import { Agendamento, PedidoDeAgendamento, Solo } from '../dados/modelos';
 import { Relogio } from '../dados/relogio';
 
 const DIAS = [
@@ -22,18 +22,18 @@ function vazio(duracao: number): PedidoDeAgendamento {
   return {
     nome: '', ativo: true, tipo: 'Horarios', horarios: ['06:00'], intervaloMinutos: 60,
     janelaInicio: null, janelaFim: null, dias: [0, 1, 2, 3, 4, 5, 6], duracaoSegundos: duracao,
-    pularSeNaoPrecisar: true, irrigadorIds: [], setorIds: [],
+    pularSeNaoPrecisar: true, soloIds: [], setorIds: [],
   };
 }
 
 function pedidoDe(a: Agendamento): PedidoDeAgendamento {
   const { nome, ativo, tipo, horarios, intervaloMinutos, janelaInicio, janelaFim, dias, duracaoSegundos,
-    pularSeNaoPrecisar, irrigadorIds, setorIds } = a;
+    pularSeNaoPrecisar, soloIds, setorIds } = a;
   return { nome, ativo, tipo, horarios: [...horarios], intervaloMinutos, janelaInicio, janelaFim, dias: [...dias],
-    duracaoSegundos, pularSeNaoPrecisar, irrigadorIds: [...irrigadorIds], setorIds: [...setorIds] };
+    duracaoSegundos, pularSeNaoPrecisar, soloIds: [...soloIds], setorIds: [...setorIds] };
 }
 
-/** Regas de rotina: em horários fixos ou a cada tanto tempo, para irrigadores ou setores inteiros. */
+/** Regas de rotina: em horários fixos ou a cada tanto tempo, para solos ou setores inteiros. */
 @Component({
   selector: 'app-pagina-agendamentos',
   imports: [FormsModule, IconeDeEstado],
@@ -62,18 +62,18 @@ export class PaginaAgendamentos {
       Number(b.ativo) - Number(a.ativo) ||
       Date.parse(a.proximaExecucaoEm ?? '9999-12-31') - Date.parse(b.proximaExecucaoEm ?? '9999-12-31')));
 
-  /** Os irrigadores agrupados por setor, para escolher o que regar. */
+  /** Os solos agrupados por setor, para escolher o que regar. */
   protected readonly grupos = computed(() => {
-    const irrigadores = this.store.irrigadores();
-    const grupos: { setor: { id: number; nome: string } | null; irrigadores: Irrigador[] }[] = this.store.setores()
-      .map((s) => ({ setor: s, irrigadores: irrigadores.filter((i) => i.setorId === s.id) }));
-    const soltos = irrigadores.filter((i) => i.setorId === null);
-    if (soltos.length) grupos.push({ setor: null, irrigadores: soltos });
+    const solos = this.store.solos();
+    const grupos: { setor: { id: number; nome: string } | null; solos: Solo[] }[] = this.store.setores()
+      .map((s) => ({ setor: s, solos: solos.filter((x) => x.setorId === s.id) }));
+    const soltos = solos.filter((x) => x.setorId === null);
+    if (soltos.length) grupos.push({ setor: null, solos: soltos });
     return grupos;
   });
 
   protected alvos(a: Agendamento) {
-    return descreverAlvos(a, this.store.nomeDoSetor(), this.store.nomeDoIrrigador());
+    return descreverAlvos(a, this.store.nomeDoSetor(), this.store.nomeDoSolo());
   }
 
   protected proxima(a: Agendamento) {
@@ -131,15 +131,15 @@ export class PaginaAgendamentos {
     this.r.setorIds = marcado ? this.r.setorIds.filter((s) => s !== id) : [...this.r.setorIds, id];
     // Quem já vem pelo setor não precisa estar marcado à parte
     if (!marcado) {
-      const doSetor = new Set(this.store.irrigadores().filter((i) => i.setorId === id).map((i) => i.id));
-      this.r.irrigadorIds = this.r.irrigadorIds.filter((i) => !doSetor.has(i));
+      const doSetor = new Set(this.store.solos().filter((s) => s.setorId === id).map((s) => s.id));
+      this.r.soloIds = this.r.soloIds.filter((s) => !doSetor.has(s));
     }
   }
 
-  protected alternarIrrigador(id: string) {
-    this.r.irrigadorIds = this.r.irrigadorIds.includes(id)
-      ? this.r.irrigadorIds.filter((i) => i !== id)
-      : [...this.r.irrigadorIds, id];
+  protected alternarSolo(id: number) {
+    this.r.soloIds = this.r.soloIds.includes(id)
+      ? this.r.soloIds.filter((s) => s !== id)
+      : [...this.r.soloIds, id];
   }
 
   // ---- Ações
@@ -186,7 +186,7 @@ export class PaginaAgendamentos {
   protected async executar(a: Agendamento) {
     try {
       await this.api.executarAgendamento(a.id);
-      this.aviso.set(`${a.nome} vai rodar nos próximos segundos. As decisões aparecem na página de cada irrigador.`);
+      this.aviso.set(`${a.nome} vai rodar nos próximos segundos. As decisões aparecem na página de cada solo.`);
     } catch (e) {
       this.aviso.set(mensagemDeErro(e));
     }

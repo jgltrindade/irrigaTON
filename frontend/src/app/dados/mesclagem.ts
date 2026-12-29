@@ -26,7 +26,7 @@ export function irrigadorLigado(irrigador: Irrigador, agora: number): boolean {
   return irrigador.ligado && (irrigador.desligaEm === null || Date.parse(irrigador.desligaEm) > agora);
 }
 
-/** A média dos sensores de um irrigador que medem a mesma coisa. */
+/** A média dos sensores de um solo que medem a mesma coisa. */
 export interface MediaDosSensores {
   /** Média dos sensores válidos; nula quando nenhum tem leitura recente. */
   valor: number | null;
@@ -65,7 +65,7 @@ export const phMedio = (sensores: readonly Sensor[], agora: number, validadeMs: 
 export type UltimasLeituras = Record<string, { em: number; valor: number }>;
 
 /**
- * Junta uma leitura ao vivo na série de umidade ou de pH do irrigador, como a API calcula:
+ * Junta uma leitura ao vivo na série de umidade ou de pH do solo, como a API calcula:
  * em cada leitura, a média da última leitura de cada sensor que ainda vale.
  * Leituras da outra grandeza não entram. Leituras atrasadas não mexem na série (entram quando a página recarregar).
  */
@@ -140,13 +140,13 @@ export function descreverQuando(a: Pick<Agendamento, 'tipo' | 'horarios' | 'inte
   return `${dias}, a cada ${intervalo}${janela}`;
 }
 
-/** "Talhão Sul e Linha 2": os setores e irrigadores que um agendamento rega, pelo nome. */
+/** "Talhão Sul e Linha 2": os setores e solos que um agendamento rega, pelo nome. */
 export function descreverAlvos(
-  a: Pick<Agendamento, 'setorIds' | 'irrigadorIds'>, setores: Map<number, string>, irrigadores: Map<string, string>,
+  a: Pick<Agendamento, 'setorIds' | 'soloIds'>, setores: Map<number, string>, solos: Map<number, string>,
 ): string {
   const nomes = [
     ...a.setorIds.map((id) => setores.get(id) ?? `setor ${id}`),
-    ...a.irrigadorIds.map((id) => irrigadores.get(id) ?? id),
+    ...a.soloIds.map((id) => solos.get(id) ?? `solo ${id}`),
   ];
-  return nomes.length ? juntar(nomes) : 'nenhum irrigador';
+  return nomes.length ? juntar(nomes) : 'nenhum solo';
 }

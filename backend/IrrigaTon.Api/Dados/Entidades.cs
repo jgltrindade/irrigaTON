@@ -1,12 +1,26 @@
+using System.Text.Json.Serialization;
 using IrrigaTon.Api.Irrigacao;
 
 namespace IrrigaTon.Api.Dados;
 
-/// <summary>Um setor da fazenda (talhão, estufa...). Cada aparelho fica em no máximo um setor.</summary>
+/// <summary>Um setor da fazenda (talhão, estufa...). Cada solo fica em no máximo um setor.</summary>
 public class Setor
 {
     public int Id { get; init; }
     public required string Nome { get; set; }
+    public DateTime CriadoEm { get; init; }
+}
+
+/// <summary>
+/// Um pedaço de terra que a fazenda acompanha: uma linha, um canteiro, um viveiro. Existe sem aparelho nenhum.
+/// Pode ter um irrigador, sensores de umidade e sensores de pH, em qualquer combinação: a ligação fica
+/// no aparelho (<see cref="Irrigador.SoloId"/> e <see cref="Sensor.SoloId"/>).
+/// </summary>
+public class Solo
+{
+    public int Id { get; init; }
+    public required string Nome { get; set; }
+    public int? SetorId { get; set; }
     public DateTime CriadoEm { get; init; }
 }
 
@@ -26,7 +40,6 @@ public abstract class Aparelho
     /// <summary>Um nome amigável. Vazio quando ninguém deu nome: o painel mostra o Id.</summary>
     public string Nome { get; set; } = "";
 
-    public int? SetorId { get; set; }
     public bool Online { get; set; }
     public DateTime CriadoEm { get; init; }
     public DateTime? RemovidoEm { get; set; }
@@ -40,8 +53,11 @@ public class Sensor : Aparelho
     /// <summary>Só os de umidade entram na regra de irrigação. Os de pH informam, e não decidem.</summary>
     public Grandeza Mede { get; set; }
 
-    /// <summary>O irrigador que molha a área deste sensor. Nulo quando está desassociado.</summary>
-    public string? IrrigadorId { get; set; }
+    /// <summary>O solo que este sensor mede. Nulo quando não está associado a nenhum.</summary>
+    public int? SoloId { get; set; }
+
+    [JsonIgnore]
+    public Solo? Solo { get; set; }
 
     // A última leitura válida, guardada aqui para a regra e o painel não consultarem as leituras toda hora
     public DateTime? UltimaLeituraEm { get; set; }
@@ -66,6 +82,12 @@ public class Sensor : Aparelho
 
 public class Irrigador : Aparelho
 {
+    /// <summary>O solo que este irrigador molha: no máximo um, e cada solo tem no máximo um irrigador.</summary>
+    public int? SoloId { get; set; }
+
+    [JsonIgnore]
+    public Solo? Solo { get; set; }
+
     /// <summary>Como o próprio irrigador informou pelo tópico estado.</summary>
     public bool Ligado { get; set; }
 

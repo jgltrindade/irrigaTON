@@ -125,7 +125,10 @@ export class BotoesDeRega {
     return id !== null && this.store.regando().some((i) => i.id === id);
   });
 
-  protected readonly algumRegando = computed(() => this.store.regando().some((i) => i.setorId === this.setorId()));
+  protected readonly algumRegando = computed(() => {
+    const setores = this.store.setorDoIrrigador();
+    return this.store.regando().some((i) => setores.get(i.id) === this.setorId());
+  });
 
   protected readonly desligaEm = computed(() => {
     const fim = this.irrigador()?.desligaEm;

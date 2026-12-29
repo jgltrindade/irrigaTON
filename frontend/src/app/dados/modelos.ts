@@ -6,10 +6,30 @@ export interface Setor {
   criadoEm: string;
 }
 
+/**
+ * Um pedaço de terra da fazenda: uma linha, um canteiro, um viveiro. Existe sem aparelho nenhum;
+ * o irrigador e os sensores dele são os que têm este `soloId`.
+ */
+export interface Solo {
+  id: number;
+  nome: string;
+  setorId: number | null;
+  criadoEm: string;
+}
+
+/** O solo inteiro, com quem está nele: quem fica de fora do pedido fica sem solo. */
+export interface PedidoDeSolo {
+  nome: string;
+  setorId: number | null;
+  irrigadorId: string | null;
+  sensorIds: string[];
+}
+
 interface Aparelho {
   id: string;
   nome: string;
-  setorId: number | null;
+  /** Nulo quando não está em nenhum solo. Um solo tem no máximo um irrigador, e quantos sensores quiser. */
+  soloId: number | null;
   online: boolean;
   criadoEm: string;
   removidoEm: string | null;
@@ -21,7 +41,6 @@ export type Grandeza = 'Umidade' | 'Ph';
 export interface Sensor extends Aparelho {
   tipo: 'Sensor';
   mede: Grandeza;
-  irrigadorId: string | null;
   ultimaLeituraEm: string | null;
   /** Em %, só nos sensores de umidade. */
   ultimaUmidade: number | null;
@@ -40,6 +59,7 @@ export interface Irrigador extends Aparelho {
 
 export interface Fazenda {
   setores: Setor[];
+  solos: Solo[];
   irrigadores: Irrigador[];
   sensores: Sensor[];
 }
@@ -55,7 +75,6 @@ export interface Leitura {
   motivoInvalida: string | null;
 }
 
-/** Um ponto da umidade média de um irrigador. */
 /** A média dos sensores de uma grandeza num momento: a umidade em %, ou o pH. */
 export interface PontoDaSerie {
   em: string;
@@ -129,7 +148,7 @@ export interface Agendamento {
   dias: number[];
   duracaoSegundos: number;
   pularSeNaoPrecisar: boolean;
-  irrigadorIds: string[];
+  soloIds: number[];
   setorIds: number[];
   criadoEm: string;
   ultimaExecucaoEm: string | null;
@@ -139,7 +158,7 @@ export interface Agendamento {
 export type PedidoDeAgendamento = Pick<
   Agendamento,
   | 'nome' | 'ativo' | 'tipo' | 'horarios' | 'intervaloMinutos' | 'janelaInicio' | 'janelaFim'
-  | 'dias' | 'duracaoSegundos' | 'pularSeNaoPrecisar' | 'irrigadorIds' | 'setorIds'
+  | 'dias' | 'duracaoSegundos' | 'pularSeNaoPrecisar' | 'soloIds' | 'setorIds'
 >;
 
 export interface Previsao {

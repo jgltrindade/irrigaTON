@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Comando, Irrigador } from '../dados/modelos';
-import { MediaDosSensores } from '../dados/mesclagem';
-import { descreverSensoresDoSolo, progressoDaRega, situacaoDoIrrigador } from './situacao';
+import { estadoDoIrrigador, progressoDaRega, situacaoDaUmidade, situacaoDoPh } from './situacao';
 
 const agora = Date.parse('2026-12-19T12:00:00Z');
 const daqui = (segundos: number) => new Date(agora + segundos * 1000).toISOString();
 
 function irrigador(extra: Partial<Irrigador> = {}): Irrigador {
   return {
-    id: 'irrigador-01', tipo: 'Irrigador', nome: 'Linha 1', setorId: 1, online: true, criadoEm: daqui(-9999),
+    id: 'irrigador-01', tipo: 'Irrigador', nome: 'Linha 1', soloId: 1, online: true, criadoEm: daqui(-9999),
     removidoEm: null, ligado: true, desligaEm: daqui(15), estadoInformadoEm: daqui(-15), regaAutomatica: true, ...extra,
   };
 }
@@ -20,37 +19,33 @@ function ligar(duracaoSegundos: number | null, acao: Comando['acao'] = 'Ligar'):
   };
 }
 
-const media = (valor: number | null, total: number, usados = valor === null ? 0 : total): MediaDosSensores => ({ valor, usados, total });
-const nenhum = media(null, 0);
-
-describe('situacaoDoIrrigador', () => {
-  const parado = irrigador({ ligado: false, desligaEm: null });
-  const situacao = (umidade: MediaDosSensores, ph: MediaDosSensores) =>
-    situacaoDoIrrigador(parado, umidade, ph, agora, 30, 15, { minimo: 5.5, maximo: 6.5 }).texto;
-
-  it('com umidade, fala da umidade, tenha pH ou não', () => {
-    expect(situacao(media(40, 2), nenhum)).toBe('Umidade adequada');
-    expect(situacao(media(20, 2), media(5, 1))).toBe('Solo seco');
+describe('situação das medidas', () => {
+  it('umidade: os limites da regra ainda contam para o lado bom', () => {
+    const curto = (v: number | null) => situacaoDaUmidade(v, 30, 15).curto;
+    expect([40, 30, 29.9, 15, 14.9, null].map(curto)).toEqual(['Adequada', 'Adequada', 'Baixa', 'Baixa', 'Crítica', 'Sem leitura']);
   });
 
-  it('só com pH, fala do pH', () => {
-    expect(situacao(nenhum, media(6, 1))).toBe('pH adequado');
-    expect(situacao(nenhum, media(5, 1))).toBe('pH baixo');
-    expect(situacao(nenhum, media(8, 1))).toBe('pH alto');
-    expect(situacao(nenhum, media(null, 1))).toBe('Sem leitura recente');
-  });
-
-  it('sem nenhum dos dois, avisa', () => {
-    expect(situacao(nenhum, nenhum)).toBe('Sem sensores');
+  it('pH: as pontas da faixa ainda são boas', () => {
+    const curto = (v: number | null) => situacaoDoPh(v, { minimo: 5.5, maximo: 6.5 }).curto;
+    expect([5.4, 5.5, 6.5, 6.6, null].map(curto)).toEqual(['Baixo', 'Adequado', 'Adequado', 'Alto', 'Sem leitura']);
   });
 });
 
-describe('descreverSensoresDoSolo', () => {
-  it('diz o que o solo tem', () => {
-    expect(descreverSensoresDoSolo(media(40, 2), nenhum)).toBe('Média de 2 sensores');
-    expect(descreverSensoresDoSolo(nenhum, media(6, 1))).toBe('1 sensor de pH');
-    expect(descreverSensoresDoSolo(media(40, 2, 1), media(6, 1))).toBe('1 de 2 sensores de umidade e 1 de pH');
-    expect(descreverSensoresDoSolo(nenhum, nenhum)).toBe('Nenhum sensor associado');
+describe('estadoDoIrrigador', () => {
+  const parado = irrigador({ ligado: false, desligaEm: null });
+
+  it('normal não diz nada', () => {
+    expect(estadoDoIrrigador(parado, true, agora)).toBeNull();
+  });
+
+  it('offline vem antes de regando, e regando antes da regra desligada', () => {
+    expect(estadoDoIrrigador(irrigador({ online: false, regaAutomatica: false }), true, agora)?.texto).toBe('Offline');
+    expect(estadoDoIrrigador(irrigador({ regaAutomatica: false }), true, agora)?.texto).toBe('Desliga em 15 s');
+    expect(estadoDoIrrigador({ ...parado, regaAutomatica: false }, true, agora)?.texto).toBe('Regra desligada');
+  });
+
+  it('sem sensor de umidade, a regra desligada não importa', () => {
+    expect(estadoDoIrrigador({ ...parado, regaAutomatica: false }, false, agora)).toBeNull();
   });
 });
 

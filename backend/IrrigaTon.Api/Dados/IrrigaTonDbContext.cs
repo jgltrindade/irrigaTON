@@ -8,6 +8,7 @@ namespace IrrigaTon.Api.Dados;
 public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : DbContext(options)
 {
     public DbSet<Setor> Setores => Set<Setor>();
+    public DbSet<Solo> Solos => Set<Solo>();
     public DbSet<Aparelho> Aparelhos => Set<Aparelho>();
     public DbSet<Sensor> Sensores => Set<Sensor>();
     public DbSet<Irrigador> Irrigadores => Set<Irrigador>();
@@ -31,6 +32,14 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             e.HasIndex(s => s.Nome).IsUnique();
         });
 
+        model.Entity<Solo>(e =>
+        {
+            e.ToTable("solos");
+            e.Property(s => s.Nome).HasMaxLength(80);
+            // Excluir um setor deixa os solos dele sem setor
+            e.HasOne<Setor>().WithMany().HasForeignKey(s => s.SetorId).OnDelete(DeleteBehavior.SetNull);
+        });
+
         // Sensores e irrigadores na mesma tabela, separados pela coluna Tipo
         model.Entity<Aparelho>(e =>
         {
@@ -41,14 +50,22 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             e.HasDiscriminator(a => a.Tipo)
                 .HasValue<Sensor>(TipoDeAparelho.Sensor)
                 .HasValue<Irrigador>(TipoDeAparelho.Irrigador);
-            // Excluir um setor deixa os aparelhos dele sem setor
-            e.HasOne<Setor>().WithMany().HasForeignKey(a => a.SetorId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<Sensor>(e =>
         {
             e.Property(s => s.Mede).HasConversion<string>().HasMaxLength(20);
-            e.HasOne<Irrigador>().WithMany().HasForeignKey(s => s.IrrigadorId).OnDelete(DeleteBehavior.Restrict);
+            // Excluir um solo só solta os aparelhos dele
+            e.Property(s => s.SoloId).HasColumnName("SoloId");
+            e.HasOne(s => s.Solo).WithMany().HasForeignKey(s => s.SoloId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<Irrigador>(e =>
+        {
+            // Uma coluna separada da dos sensores, para o índice único valer só entre os irrigadores
+            e.Property(i => i.SoloId).HasColumnName("IrrigadorSoloId");
+            e.HasIndex(i => i.SoloId).IsUnique();
+            e.HasOne(i => i.Solo).WithOne().HasForeignKey<Irrigador>(i => i.SoloId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<Leitura>(e =>
@@ -118,7 +135,7 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             e.Property(a => a.JanelaFim).HasMaxLength(5).HasConversion(HoraComoTexto);
             e.HasIndex(a => new { a.Ativo, a.ProximaExecucaoEm });
 
-            e.HasMany(a => a.Irrigadores).WithMany().UsingEntity("agendamento_irrigadores");
+            e.HasMany(a => a.Solos).WithMany().UsingEntity("agendamento_solos");
             e.HasMany(a => a.Setores).WithMany().UsingEntity("agendamento_setores");
         });
     }
