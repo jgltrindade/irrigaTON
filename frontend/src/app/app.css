@@ -63,6 +63,15 @@
 }
 
 /* O seletor das seções: um trilho cinza com a página atual em relevo */
+/* No computador, só o seletor conta no header; a chuva já está no resumo da fazenda */
+.pe {
+  display: contents;
+}
+
+app-chuva-flutuante {
+  display: none;
+}
+
 nav {
   display: flex;
   gap: 2px;
@@ -218,6 +227,10 @@ nav a.ativo {
   white-space: nowrap;
 }
 
+.curta {
+  display: none;
+}
+
 /* Telas médias: as seções sem ícone e a conexão mais curta, para tudo caber numa linha */
 @media (max-width: 1024px) {
   .topo {
@@ -231,6 +244,21 @@ nav a.ativo {
 
   nav a {
     padding: 0.5rem 0.875rem;
+  }
+}
+
+/* A Fazenda numa coluna só não tem a chuva no resumo: ela vem para um botão flutuante */
+@media (max-width: 840px) {
+  app-chuva-flutuante {
+    display: block;
+    position: fixed;
+    left: var(--margem-da-pagina);
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    z-index: 10;
+  }
+
+  .conteudo {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -274,13 +302,24 @@ nav a.ativo {
 
   /* As seções numa cápsula flutuante, irmã do header: o mesmo trilho, com uma borda de painel em volta.
      A seção atual abre com o nome; as outras ficam no ícone, com o nome ainda lido pelo leitor de tela */
-  nav {
+  .pe {
     position: fixed;
     left: 50%;
     bottom: calc(1rem + env(safe-area-inset-bottom));
     z-index: 10;
-    margin: 0;
+    display: flex;
+    align-items: center;
+    /* As bordas de 5px de cada um contam: sobram 10px de vão, e a chuva se lê como outra coisa */
+    gap: 1.25rem;
     transform: translateX(-50%);
+  }
+
+  app-chuva-flutuante {
+    position: static;
+  }
+
+  nav {
+    margin: 0;
     box-shadow: 0 0 0 5px var(--painel), 0 1px 2px 5px rgb(21 23 28 / 0.06), 0 10px 30px 5px rgb(21 23 28 / 0.12);
   }
 
@@ -331,8 +370,44 @@ nav a.ativo {
     pointer-events: none;
   }
 
+  /* O aviso da demonstração vira uma linha de texto, para a fazenda começar logo */
+  .faixa-demo {
+    margin-bottom: 0.875rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+
+  .inteira {
+    display: none;
+  }
+
+  .curta {
+    display: inline;
+  }
+
   .conteudo {
+    padding-top: 1rem;
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* A cápsula com "Agendamentos" aberto e o botão da chuva só cabem lado a lado um pouco mais justos */
+@media (max-width: 400px) {
+  .pe {
+    gap: 1.125rem;
+  }
+
+  nav a {
+    padding: 0 0.75rem;
+  }
+
+  nav a.ativo {
+    gap: 0.4rem;
+    padding: 0 0.9rem 0 0.8rem;
+    font-size: 0.875rem;
   }
 }
 

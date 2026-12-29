@@ -17,9 +17,9 @@
     <div class="cabeca">
       <h1>Fazenda</h1>
       <div class="abas" role="group" aria-label="Setor">
-        <button type="button" [class.ativo]="aba() === 'todos'" [attr.aria-pressed]="aba() === 'todos'" (click)="aba.set('todos')">Todos</button>
+        <button type="button" [class.ativo]="aba() === 'todos'" [attr.aria-pressed]="aba() === 'todos'" (click)="abrirAba('todos', $event.currentTarget)">Todos</button>
         @for (a of abas(); track a.id) {
-          <button type="button" [class.ativo]="aba() === a.id" [attr.aria-pressed]="aba() === a.id" (click)="aba.set(a.id)">{{ a.nome }}</button>
+          <button type="button" [class.ativo]="aba() === a.id" [attr.aria-pressed]="aba() === a.id" (click)="abrirAba(a.id, $event.currentTarget)">{{ a.nome }}</button>
         }
       </div>
     </div>
@@ -27,7 +27,34 @@
     <!-- O resumo numa barra só, sempre com as mesmas quatro partes, para a página não pular.
          Cada parte com número filtra os blocos; Parar todos fica na ponta, apagado quando ninguém rega. -->
     <div class="resumo" role="group" aria-label="Resumo da fazenda">
-      <button type="button" class="parte" [class.ativo]="filtro() === 'regando'" [attr.aria-pressed]="filtro() === 'regando'"
+      <!-- Numa coluna só, os avisos cabem nesta linha e abrem num painel; a lista ao lado dos setores some -->
+      <app-avisos-no-celular class="avisos" [solos]="contagem().pendentes" [offline]="contagem().offline"
+                             (filtrar)="filtro.set($event)" />
+
+      <!-- Quem rega, com o mesmo desenho da linha dos avisos. Os offline já estão nos avisos -->
+      <div class="rega" [class.ativo]="filtro() === 'regando'">
+        <button type="button" class="quem" [attr.aria-pressed]="filtro() === 'regando'"
+                (click)="alternar('regando')" [disabled]="!contagem().regando && filtro() !== 'regando'">
+          <span class="bola" [class.agua]="contagem().regando" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg>
+          </span>
+          <span class="texto">
+            @if (contagem().regando; as n) {
+              <strong>Regando agora <span class="conta azul">{{ n }}</span></strong>
+            } @else {
+              <strong>Nada regando agora</strong>
+            }
+            <span [class]="'tom-' + rega().tom" role="status">{{ rega().texto }}</span>
+          </span>
+        </button>
+        @if (contagem().regando; as n) {
+          <button type="button" class="parar" (click)="store.pararTodos()" [disabled]="ocupadoParandoTodos()">
+            {{ n === 1 ? 'Parar' : 'Parar todos' }}
+          </button>
+        }
+      </div>
+
+      <button type="button" class="parte regando" [class.ativo]="filtro() === 'regando'" [attr.aria-pressed]="filtro() === 'regando'"
               (click)="alternar('regando')" [disabled]="!contagem().regando && filtro() !== 'regando'">
         <span class="bola agua" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg></span>
         <span class="texto" [class.zero]="!contagem().regando">
@@ -73,6 +100,15 @@
       </button>
     </div>
 
+    <!-- No celular, o filtro que veio do painel de avisos, para tirar com um toque -->
+    @if (filtro() === 'pendentes' || filtro() === 'offline') {
+      <button type="button" class="filtrado" (click)="filtro.set('todos')">
+        <span>Mostrando só {{ filtro() === 'offline' ? 'solos offline' : 'solos com aviso' }}</span>
+        <strong>Mostrar todos</strong>
+      </button>
+    }
+
+    <!-- No celular, a régua fica no painel da chuva -->
     <section class="cartao dia" aria-label="Próximas horas">
       <app-regua-do-dia [agora]="agora()" [previsao]="store.previsao()" [agendadas]="naRegua()" />
     </section>

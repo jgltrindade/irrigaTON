@@ -42,9 +42,9 @@ export interface MarcaDaRegua {
         <span class="agora">agora</span>
       </div>
 
-      <ol class="regas" [class.duas-linhas]="duasLinhas()">
+      <ol class="regas" [style.--linhas]="linhas().larga" [style.--linhas-estreita]="linhas().estreita">
         @for (m of marcas(); track m.id) {
-          <li [style.left.%]="m.x" [style.--x]="m.x" [class.baixo]="m.linha === 1" [class.fim]="m.x > 50" tabindex="0"
+          <li [style.left.%]="m.x" [style.--x]="m.x" [style.--linha]="m.linha" [style.--linha-estreita]="m.linhaEstreita" [class.fim]="m.x > 50" tabindex="0"
               [attr.aria-label]="m.hora + ', ' + m.nome + ': ' + m.detalhe">
             <time [attr.datetime]="m.em">{{ m.hora }}</time>
             <span class="dica" role="tooltip">{{ m.nome }}<br />{{ m.detalhe }}</span>
@@ -101,19 +101,17 @@ export interface MarcaDaRegua {
     .hora:not(.par), .hora.perto { color: transparent; }
 
     /* As regas agendadas, abaixo da régua, cada uma no seu horário */
-    .regas { list-style: none; margin: 1.6rem 0 0; padding: 0; position: relative; height: 1.5rem; container-type: inline-size; }
-    .regas.duas-linhas { height: 3.1rem; }
+    .regas { list-style: none; margin: 1.6rem 0 0; padding: 0; position: relative; height: calc(var(--linhas) * 1.6rem - 0.1rem); container-type: inline-size; }
     /* A marca da rega atravessa a régua no horário dela, por cima da chuva */
     .rega { position: absolute; bottom: -2px; width: 2px; height: calc(100% + 2px); margin-left: -1px; background: var(--agua); }
     .rega::after { content: ''; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--agua); }
     .regas li {
-      position: absolute; top: 0; transform: translateX(-1px);
+      position: absolute; top: calc(var(--linha) * 1.6rem); transform: translateX(-1px);
       padding-left: 0.35rem; border-left: 2px solid var(--agua);
       line-height: 1.3;
       font-weight: 650; font-size: 0.875rem; cursor: default;
       border-radius: 3px;
     }
-    .regas li.baixo { top: 1.6rem; }
     .dica {
       position: absolute; top: calc(100% + 0.35rem); left: 0; z-index: 2;
       /* Nunca passa da borda da régua: escondida, ela ainda conta na largura da página */
@@ -136,6 +134,8 @@ export interface MarcaDaRegua {
       .chuva span { top: -1.5rem; left: 0; right: auto; padding: 0; background: none; }
       .sem-previsao { top: -1.5rem; left: 0; }
       .hora.perto-estreito { color: transparent; }
+      .regas { height: calc(var(--linhas-estreita) * 1.6rem - 0.1rem); }
+      .regas li { top: calc(var(--linha-estreita) * 1.6rem); }
       .depois { margin-top: 0.5rem; text-align: left; }
     }
   `,
@@ -175,21 +175,35 @@ export class ReguaDoDia {
     return { fim: Math.min(100, (p.horas / this.horas()) * 100), texto };
   });
 
-  /** As regas dentro da janela; quando duas ficariam coladas, a segunda desce uma linha. */
+  /**
+   * As regas dentro da janela, cada uma na primeira linha em que o horário cabe sem encostar no anterior.
+   * O mesmo horário ocupa uma parte maior da régua no celular, então a tela estreita tem as linhas dela.
+   */
   protected readonly marcas = computed(() => {
     const fim = this.agora() + this.largura();
-    const ultimaPorLinha = [-Infinity, -Infinity];
+    const encaixar = (folga: number) => {
+      const ultimas: number[] = [];
+      return (x: number) => {
+        const livre = ultimas.findIndex((ultima) => x - ultima >= folga);
+        const linha = livre < 0 ? ultimas.length : livre;
+        ultimas[linha] = x;
+        return linha;
+      };
+    };
+    const larga = encaixar(10);
+    const estreita = encaixar(19);
     return this.agendadas()
       .filter((a) => Date.parse(a.em) <= fim)
       .map((a) => {
         const x = this.x(Date.parse(a.em));
-        const linha = x - ultimaPorLinha[0] >= 14 ? 0 : 1;
-        ultimaPorLinha[linha] = x;
-        return { ...a, x, linha, hora: formatarHoraCurta(a.em) };
+        return { ...a, x, linha: larga(x), linhaEstreita: estreita(x), hora: formatarHoraCurta(a.em) };
       });
   });
 
-  protected readonly duasLinhas = computed(() => this.marcas().some((m) => m.linha === 1));
+  protected readonly linhas = computed(() => ({
+    larga: Math.max(1, ...this.marcas().map((m) => m.linha + 1)),
+    estreita: Math.max(1, ...this.marcas().map((m) => m.linhaEstreita + 1)),
+  }));
 
   /**
    * O texto do "Depois" ocupa a direita da última linha das regas. Uma rega dessa linha
@@ -197,7 +211,7 @@ export class ReguaDoDia {
    * No celular, o texto toma quase a linha toda e fica sempre na linha dele (veja o CSS).
    */
   protected readonly depoisNaLinhaPropria = computed(() => {
-    const ultimaLinha = this.duasLinhas() ? 1 : 0;
+    const ultimaLinha = this.linhas().larga - 1;
     return this.marcas().some((m) => m.linha === ultimaLinha && m.x > 40);
   });
 

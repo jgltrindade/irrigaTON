@@ -1,15 +1,18 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AguaDosSetores } from '../componentes/agua-dos-setores';
+import { AvisosNoCelular } from '../componentes/avisos-no-celular';
 import { BotoesDeRega, formatarDuracao } from '../componentes/botoes-de-rega';
 import { CartaoDeSolo } from '../componentes/cartao-de-solo';
 import { IconeDeEstado, Tom } from '../componentes/icone-de-estado';
-import { MarcaDaRegua, ReguaDoDia } from '../componentes/regua-do-dia';
+import { ReguaDoDia } from '../componentes/regua-do-dia';
+import { resumirChuva } from '../dados/chuva';
 import { deHoje, descreverAgua, somar } from '../dados/consumo';
 import { FazendaStore } from '../dados/fazenda.store';
 import { daquiAQuanto, formatarHora, formatarHoraCurta, formatarNumero, formatarQuando, plural } from '../dados/formatos';
 import { descreverAlvos } from '../dados/mesclagem';
 import { Comando, EstadoDoComando, Irrigador, Solo } from '../dados/modelos';
+import { agendamentosAtivos, regasDaRegua } from '../dados/proximas-regas';
 import { Relogio } from '../dados/relogio';
 
 const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
@@ -36,7 +39,7 @@ interface Grupo {
 /** A fazenda para operar: o que precisa de alguém primeiro, e a rega a um toque em cada solo. */
 @Component({
   selector: 'app-pagina-fazenda',
-  imports: [AguaDosSetores, BotoesDeRega, CartaoDeSolo, IconeDeEstado, ReguaDoDia, RouterLink],
+  imports: [AguaDosSetores, AvisosNoCelular, BotoesDeRega, CartaoDeSolo, IconeDeEstado, ReguaDoDia, RouterLink],
   templateUrl: './pagina-fazenda.html',
   styleUrl: './pagina-fazenda.css',
 })
@@ -54,6 +57,12 @@ export class PaginaFazenda {
   /** A aba de setor aberta: todos, um setor, ou os solos sem setor. */
   protected readonly aba = signal<number | 'soltos' | 'todos'>('todos');
 
+  /** Abre a aba e, no celular, onde as abas rolam de lado, traz a escolhida para o meio. */
+  protected abrirAba(aba: number | 'soltos' | 'todos', botao: EventTarget | null) {
+    this.aba.set(aba);
+    (botao as HTMLElement | null)?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+
   /** Uma pílula de resumo liga o filtro dela; tocar de novo volta para todos. */
   protected alternar(f: Filtro) {
     this.filtro.update((atual) => (atual === f ? 'todos' : f));
@@ -65,13 +74,7 @@ export class PaginaFazenda {
     return abas;
   });
 
-  protected readonly chuva = computed(() => {
-    const p = this.store.previsao();
-    if (!p) return { titulo: 'Previsão indisponível', detalhe: 'O serviço do tempo ainda não respondeu', chove: false };
-    if (p.chuvaMm <= 0) return { titulo: `Sem chuva nas próximas ${p.horas} h`, detalhe: 'A regra rega normalmente', chove: false };
-    const chance = p.probabilidadeMaxima === null ? '' : `, até ${p.probabilidadeMaxima}% de chance`;
-    return { titulo: `Chuva nas próximas ${p.horas} h`, detalhe: `${formatarNumero(p.chuvaMm)} mm${chance}`, chove: true };
-  });
+  protected readonly chuva = computed(() => resumirChuva(this.store.previsao()));
 
   /** A pendência mais grave de cada solo, para marcar o cartão. */
   protected readonly pendenciaPorSolo = computed(() => {
@@ -111,6 +114,20 @@ export class PaginaFazenda {
     };
   });
 
+  /** No celular, a linha de quem rega: sem ninguém regando, diz quando vem a próxima rega. Uma falha ao parar vai para os avisos. */
+  protected readonly rega = computed(() => {
+    const [primeiro, ...outros] = this.store.regando();
+    const parando = this.store.regando().filter((i) => {
+      const c = this.store.ultimoComando().get(i.id);
+      return c?.acao === 'Desligar' && (c.estado === 'Pendente' || c.estado === 'Enviado');
+    }).length;
+    if (parando) return { texto: `Parando ${plural(parando, 'irrigador', 'irrigadores')}`, tom: 'neutro' };
+    // Com vários, o número ao lado do título completa a frase: "7 de 12 irrigadores"
+    if (primeiro) return { texto: outros.length ? `de ${this.contagem().irrigadores} irrigadores` : this.nome(primeiro.id), tom: 'neutro' };
+    const a = this.proximas()[0];
+    return { texto: a ? `Próxima rega ${a.quando}, ${a.falta}` : 'Nenhuma rega agendada', tom: 'neutro' };
+  });
+
   private passa(s: Solo): boolean {
     switch (this.filtro()) {
       case 'pendentes': return this.pendenciaPorSolo().has(s.id);
@@ -139,10 +156,7 @@ export class PaginaFazenda {
     return this.filtro() === 'todos' ? daAba : daAba.filter((g) => g.solos.length);
   });
 
-  private readonly ativas = computed(() =>
-    this.store.agendamentos()
-      .filter((a) => a.ativo && a.proximaExecucaoEm)
-      .sort((a, b) => Date.parse(a.proximaExecucaoEm!) - Date.parse(b.proximaExecucaoEm!)));
+  private readonly ativas = computed(() => agendamentosAtivos(this.store.agendamentos()));
 
   protected readonly proximas = computed(() =>
     this.ativas()
@@ -154,15 +168,8 @@ export class PaginaFazenda {
         alvos: descreverAlvos(a, this.store.nomeDoSetor(), this.store.nomeDoSolo()),
       })));
 
-  /** Todas as regas ativas: a régua mostra as que cabem nas próximas horas e cita a primeira além. */
-  protected readonly naRegua = computed((): MarcaDaRegua[] =>
-    this.ativas().map((a) => ({
-      id: a.id,
-      em: a.proximaExecucaoEm!,
-      nome: a.nome,
-      detalhe: `${descreverAlvos(a, this.store.nomeDoSetor(), this.store.nomeDoSolo())}, ${a.duracaoSegundos} s`,
-      quando: formatarQuando(a.proximaExecucaoEm!, this.agora()),
-    })));
+  protected readonly naRegua = computed(() =>
+    regasDaRegua(this.store.agendamentos(), this.store.nomeDoSetor(), this.store.nomeDoSolo(), this.agora()));
 
   protected readonly recentes = computed(() => this.store.comandosDaFazenda().slice(0, 8));
 

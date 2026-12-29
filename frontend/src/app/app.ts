@@ -1,6 +1,7 @@
 import { Component, effect, inject, untracked } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ambiente } from './ambiente';
+import { ChuvaFlutuante } from './componentes/chuva-flutuante';
 import { TelaDeEntrada } from './componentes/tela-de-entrada';
 import { AcessoService } from './dados/acesso';
 import { FazendaStore } from './dados/fazenda.store';
@@ -8,7 +9,7 @@ import { TemaService } from './dados/tema';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TelaDeEntrada],
+  imports: [ChuvaFlutuante, RouterLink, RouterLinkActive, RouterOutlet, TelaDeEntrada],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

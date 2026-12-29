@@ -51,6 +51,9 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `tela-de-entrada` | Usuário e senha, no lugar da página enquanto não há sessão |
 | `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega |
 | `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do solo |
+| `avisos-no-celular` | **Precisa de você** nas telas de uma coluna (até 840 px): uma linha com o total e o aviso mais grave, que abre a lista num painel vindo do pé da tela. No computador, a lista fica ao lado dos setores, na própria página |
+| `chuva-flutuante` | A chuva nas telas de uma coluna: um botão à esquerda da cápsula das seções, que abre a previsão, o que ela muda na rega e a régua |
+| `folha-do-pe` | O painel que sobe do pé da tela, usado pelos avisos e pela chuva |
 | `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
 | `cubo-de-terra` | O cubo em si, usado no bloco e na tela do solo, com a planta da cultura, a mangueira, os sensores e a água. Os desenhos das plantas ficam em `plantas.ts`: uma cultura nova sem desenho aparece como uma muda |
 | `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas dos limites do solo. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
