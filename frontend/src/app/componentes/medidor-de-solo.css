@@ -8,8 +8,8 @@
 }
 
 /* O palco do cubo vai até as bordas do cartão. Enquanto rega, ele vira uma caixa azul-clara
-   que enche de água por trás do cubo, como o bloco da Fazenda. Quando a rega acaba, o irrigador
-   sobe, a água escoa com as ondas ainda correndo, e só depois o fundo volta ao do cartão */
+   que enche de água por trás do cubo, como o bloco da Fazenda. Quando a rega acaba, os
+   jatos secam, a água escoa com as ondas ainda correndo, e só depois o fundo volta ao do cartão */
 .palco {
   position: relative;
   isolation: isolate;
@@ -31,7 +31,7 @@
   z-index: -1;
   height: 0;
   background: linear-gradient(var(--enchendo-agua), var(--enchendo-agua-funda));
-  /* Espera o irrigador sair de dentro da água antes de escoar */
+  /* Espera os jatos secarem antes de escoar */
   transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1) 0.4s;
 }
 

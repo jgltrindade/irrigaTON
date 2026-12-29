@@ -39,6 +39,7 @@
   --sensor: #3a3f4a;
   --sensor-luz: #5fd28a;
   --gota: #2f8bff;
+  --jato: #d6ebff;            /* os fios e os respingos dos jatos, claros sobre a grama */
   --bolha: #ffffff;
 
   /* Estados: sempre com ícone e texto ao lado, nunca só a cor */
@@ -229,7 +230,7 @@ select {
 }
 
 /* Na troca de tema (TemaService), as cores mudam na hora. Só o movimento continua com transição, para uma
-   rega em andamento não pular: a água, o irrigador e os jatos seguem de onde estavam. */
+   rega em andamento não pular: a água segue de onde estava. */
 [data-trocando-tema] *,
 [data-trocando-tema] *::before,
 [data-trocando-tema] *::after {
