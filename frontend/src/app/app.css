@@ -394,6 +394,15 @@ nav a.ativo {
   }
 }
 
+/* O fundo que acompanha os setores presos (pagina-fazenda.css) passa por trás dos avisos do alto da página */
+@media (max-width: 600px) {
+  .faixa-demo,
+  .faixa-erro {
+    position: relative;
+    z-index: 6;
+  }
+}
+
 /* A cápsula com "Agendamentos" aberto e o botão da chuva só cabem lado a lado um pouco mais justos */
 @media (max-width: 400px) {
   .pe {

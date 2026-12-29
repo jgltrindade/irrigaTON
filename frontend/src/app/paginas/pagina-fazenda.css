@@ -592,6 +592,23 @@ aside ol {
     clip-path: inset(50%);
   }
 
+  /* Ao descer a página, os setores ficam presos logo abaixo do header, para trocar de setor de qualquer ponto */
+  .cabeca {
+    position: sticky;
+    top: 4rem;
+    z-index: 5;
+  }
+
+  /* O fundo da página atrás deles, desde o alto da tela: os solos somem por baixo, sem aparecer entre as cápsulas */
+  .cabeca::before {
+    content: '';
+    position: absolute;
+    inset: -4rem calc(-1 * var(--margem-da-pagina)) -0.875rem;
+    z-index: -1;
+    background: linear-gradient(to top, transparent, var(--pedra) 0.875rem);
+    pointer-events: none;
+  }
+
   /* Uma fileira só, que rola de lado até a borda da tela */
   .abas {
     flex-wrap: nowrap;

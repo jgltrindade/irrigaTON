@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AguaDosSetores } from '../componentes/agua-dos-setores';
 import { AvisosNoCelular } from '../componentes/avisos-no-celular';
@@ -57,10 +57,31 @@ export class PaginaFazenda {
   /** A aba de setor aberta: todos, um setor, ou os solos sem setor. */
   protected readonly aba = signal<number | 'soltos' | 'todos'>('todos');
 
-  /** Abre a aba e, no celular, onde as abas rolam de lado, traz a escolhida para o meio. */
-  protected abrirAba(aba: number | 'soltos' | 'todos', botao: EventTarget | null) {
+  private readonly injector = inject(Injector);
+  private readonly cabeca = viewChild<ElementRef<HTMLElement>>('cabeca');
+  private readonly setores = viewChild<ElementRef<HTMLElement>>('setores');
+
+  /** Abre a aba. No celular, traz a escolhida para o meio da fileira e, se a página já desceu, volta ao começo da lista. */
+  protected abrirAba(aba: number | 'soltos' | 'todos', alvo: EventTarget | null) {
+    const inicio = this.inicioDaLista();
     this.aba.set(aba);
-    (botao as HTMLElement | null)?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+
+    const botao = alvo as HTMLElement | null;
+    const fileira = botao?.parentElement;
+    if (botao && fileira) {
+      const meio = botao.offsetLeft - fileira.offsetLeft - (fileira.clientWidth - botao.offsetWidth) / 2;
+      fileira.scrollTo?.({ left: meio, behavior: 'smooth' });
+    }
+    // Só depois de a lista trocar: antes, a página ainda tem a altura da aba anterior
+    if (inicio !== null) afterNextRender(() => scrollTo({ top: inicio }), { injector: this.injector });
+  }
+
+  /** Até onde rolar para a lista começar logo abaixo das abas presas. Nulo se o começo dela já está à vista. */
+  private inicioDaLista(): number | null {
+    const abas = this.cabeca()?.nativeElement.getBoundingClientRect();
+    const lista = this.setores()?.nativeElement.getBoundingClientRect();
+    if (!abas || !lista || lista.top >= abas.bottom || abas.bottom <= 0) return null;
+    return lista.top + scrollY - abas.bottom - 16;
   }
 
   /** Uma pílula de resumo liga o filtro dela; tocar de novo volta para todos. */
