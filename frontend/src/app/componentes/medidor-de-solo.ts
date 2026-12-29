@@ -44,7 +44,7 @@ export interface LeituraDoSensor {
       </span>
       <div class="desenho">
         <app-cubo-de-terra [umidade]="umidade()" [regando]="bombaLigada()" [progresso]="progresso()" [detalhado]="true"
-                           [limites]="limites().umidade" [comLimites]="!soPh()" [comIrrigador]="comIrrigador()"
+                           [caixa]="caixa" [limites]="limites().umidade" [comLimites]="!soPh()" [comIrrigador]="comIrrigador()"
                            [sensores]="grandezas()" [rotulo]="descricao()" />
       </div>
       </div>
@@ -124,6 +124,9 @@ export class MedidorDeSolo {
   /** A média dos sensores de pH; nula sem leitura recente. Só aparece se houver algum. */
   readonly ph = input<number | null>(null);
   readonly legendaDoPh = input('');
+
+  /** O palco daqui, em unidades do cubo: a altura do desenho, sem os 10cqi da ponta de baixo, mais o respiro do alto. */
+  protected readonly caixa = { altura: 270, abaixo: 37 };
 
   protected readonly numero = formatarNumero;
   protected readonly medida = formatarMedida;

@@ -6,6 +6,9 @@
  * a mesma cor, e a frente termina um pouco abaixo da linha: quando se encontram, não sobra emenda. A linha
  * ainda se ergue de leve onde a frente está chegando. Quando a rega acaba, a parte de cima seca descendo,
  * até a água sumir dentro da linha.
+ *
+ * A água que enche o bloco atrás do cubo também sobe dentro da terra, na mesma altura, e para na linha:
+ * o solo só guarda água até a umidade dele. Quando a rega acaba, as duas escoam juntas.
  */
 
 /** As medidas do cubo: o meio e o topo do desenho, a meia largura e a meia altura da grama, a fundura das faces. */
@@ -15,6 +18,15 @@ export interface MedidasDoCubo {
   meiaLargura: number;
   meiaAltura: number;
   profundidade: number;
+}
+
+/**
+ * O bloco que enche de água atrás do cubo, em unidades do desenho: a altura dele, e quanto o fundo dele
+ * fica abaixo das pontas de baixo dos lados do cubo.
+ */
+export interface CaixaDaAgua {
+  altura: number;
+  abaixo: number;
 }
 
 export interface EstadoDoSolo {
@@ -30,6 +42,8 @@ export interface QuadroDaAgua {
   molhada: readonly [string, string];
   /** Uma camada por item de CAMADAS_DA_FRENTE. */
   encharcada: readonly (readonly [string, string])[];
+  /** A água que sobe na terra, nas duas faces: a de trás, mais alta e mais fraca, e a da frente. */
+  subindo: readonly [string, string];
 }
 
 const QUANTAS_CAMADAS = 11;
@@ -66,10 +80,29 @@ const MARGEM_DA_LINHA = 1.7;
 /** Perto da margem, a linha encosta de leve, em vez de bater nela. */
 const MACIEZ = 2;
 
+/** O bloco nunca começa vazio, enche em passos de um segundo e escoa neste tempo: igual ao CSS dele. */
+const CHEIO_NO_COMECO = 0.05;
+const PASSO_DO_BLOCO_S = 1;
+const ESPERA_PARA_ESCOAR_S = 0.4;
+const ESCOAMENTO_S = 1.4;
+/** Quanto a camada de trás da água na terra passa da frente. */
+const CAMADA_DE_TRAS = 5;
+
 const limitar = (x: number) => Math.max(0, Math.min(1, x));
 const suave = (x: number) => x * x * (3 - 2 * x);
 /** Rápida no começo e cada vez mais lenta: é assim que a água entra na terra, e o encontro fica manso. */
 const infiltrar = (x: number) => 1 - (1 - x) ** 1.6;
+/** A curva cubic-bezier(0.5, 0, 0.25, 1), a do escoamento do bloco. */
+const escoar = (x: number) => {
+  if (x >= 1) return 1;
+  let [de, ate] = [0, 1];
+  for (let i = 0; i < 16; i++) {
+    const s = (de + ate) / 2;
+    if (1.5 * (1 - s) ** 2 * s + 0.75 * (1 - s) * s ** 2 + s ** 3 < x) de = s;
+    else ate = s;
+  }
+  return suave(de);
+};
 /** Quanto andar até o alvo em dt segundos; vale para qualquer dt, mesmo num quadro atrasado. */
 const passo = (dt: number, constante: number) => 1 - Math.exp(-dt / constante);
 const n = (x: number) => Math.round(x * 100) / 100;
@@ -105,9 +138,15 @@ export class AguaDoCubo {
   /** O progresso chega de segundo em segundo; entre um e outro, ele segue no ritmo dos dois últimos. */
   private ritmo = 0;
   private desdeOProgresso = 0;
+  /** Quanto o bloco de trás está cheio, de 0 a 1: de onde saiu, para onde vai e há quanto tempo. */
+  private cheio = { de: 0, para: 0, ha: 0 };
 
   /** t em segundos: cada cubo começa num ponto diferente, para dois cubos não ondularem juntos. */
-  constructor(private readonly medidas: MedidasDoCubo, private t = 0) {}
+  constructor(
+    private readonly medidas: MedidasDoCubo,
+    private t = 0,
+    public caixa: CaixaDaAgua = { altura: medidas.profundidade, abaixo: 0 },
+  ) {}
 
   atualizar(novo: EstadoDoSolo) {
     const antes = this.estado;
@@ -125,6 +164,7 @@ export class AguaDoCubo {
       this.desdeOProgresso = 0;
     }
     this.estado = novo;
+    if (this.cheioAlvo !== this.cheio.para) this.cheio = { de: this.cheioAgora, para: this.cheioAlvo, ha: 0 };
     if (novo.umidade === null) this.nivel = null;
     // A primeira leitura já aparece no lugar, sem subir do fundo
     else if (this.nivel === null) this.saltar();
@@ -134,6 +174,7 @@ export class AguaDoCubo {
   avancar(dt: number): boolean {
     const { regando } = this.estado;
     this.t += dt;
+    this.cheio.ha += dt;
     this.andarONivel(dt);
     this.agitacao += ((regando ? 1 : 0) - this.agitacao) * passo(dt, regando ? 0.7 : 1);
     if (regando) this.descer(dt);
@@ -150,6 +191,7 @@ export class AguaDoCubo {
   assentar() {
     const { regando, progresso } = this.estado;
     this.saltar();
+    this.cheio = { de: this.cheioAlvo, para: this.cheioAlvo, ha: 0 };
     this.agitacao = 0;
     this.molhando = regando;
     this.secagem = 0;
@@ -163,7 +205,7 @@ export class AguaDoCubo {
     const encharcada = CAMADAS_DA_FRENTE.map(({ folga }) => this.molhando
       ? [this.faixa(faces[0], folga, folga ? 0 : SOBRA_NA_QUINA), this.faixa(faces[1], folga, 0)] as const
       : vazio);
-    if (this.nivel === null) return { linha: '', molhada: vazio, encharcada };
+    if (this.nivel === null) return { linha: '', molhada: vazio, encharcada, subindo: vazio };
     const [esq, dir] = faces.map((f) => curva(f.map((q): Ponto => [q.x, q.nivel])));
     const { cx, meiaLargura } = this.medidas;
     const fundo = this.base(cx) + this.medidas.profundidade + 10;
@@ -174,12 +216,35 @@ export class AguaDoCubo {
         `M${dir}V${fundo}H${cx}Z`,
       ],
       encharcada,
+      subindo: this.cheioAgora > 0 ? [this.subindo(CAMADA_DE_TRAS, 2.4), this.subindo(0, 0)] : vazio,
     };
+  }
+
+  /** A altura da água na terra em x, em unidades acima da base: a do bloco de trás, sem passar da linha. */
+  aguaEm(x: number): number {
+    return this.medidas.profundidade - this.superficieEm(x, 0, 0);
+  }
+
+  /** A altura da linha em x, em unidades acima da base. */
+  nivelEm(x: number): number {
+    return this.medidas.profundidade - this.linhaEm(x);
   }
 
   /** Quanto falta, em x, para a frente tocar a linha: negativo quando já entrou nela. */
   distanciaEm(x: number): number {
     return this.linhaEm(x) - this.frenteEm(x);
+  }
+
+  /** Sem saber a duração da rega, o bloco fica na umidade do solo. */
+  private get cheioAlvo() {
+    const { umidade, regando, progresso } = this.estado;
+    return regando ? CHEIO_NO_COMECO + (1 - CHEIO_NO_COMECO) * limitar(progresso ?? (umidade ?? 0) / 100) : 0;
+  }
+
+  private get cheioAgora() {
+    const { de, para, ha } = this.cheio;
+    const quanto = para > 0 ? limitar(ha / PASSO_DO_BLOCO_S) : escoar(limitar((ha - ESPERA_PARA_ESCOAR_S) / ESCOAMENTO_S));
+    return de + (para - de) * quanto;
   }
 
   private get alvo() {
@@ -293,6 +358,21 @@ export class AguaDoCubo {
     return this.dentroDaFace(parada - 4.5 * Math.max(perto(this.frenteEm(x)), perto(this.secaEm(x))));
   }
 
+  /** A fundura da superfície da água na terra: ondula como a de trás e se encosta na linha quando chega nela. */
+  private superficieEm(x: number, acima: number, fase: number) {
+    const { altura, abaixo } = this.caixa;
+    const { t } = this;
+    const onda = 2.6 * Math.sin(TAU * (x / 96 + t * 0.24) + fase) + 1.6 * Math.sin(TAU * (x / 58 - t * 0.17) + fase * 1.7);
+    const livre = this.medidas.profundidade + abaixo - this.cheioAgora * altura - acima - onda * this.agitacao;
+    return Math.max(this.linhaEm(x), livre);
+  }
+
+  private subindo(acima: number, fase: number) {
+    const { cx, meiaLargura, profundidade } = this.medidas;
+    const faces = ([0, 1] as const).map((lado) => curva(this.xs(lado).map((x): Ponto => [x, this.base(x) + this.superficieEm(x, acima, fase)])));
+    return `M${faces[0]}L${faces[1]}V${this.base(cx) + profundidade + 10}H${cx - meiaLargura}Z`;
+  }
+
   /**
    * Com o solo cheio (ou quase vazio), a crista da onda passaria da borda do cubo. Aqui ela se achata
    * contra a borda, e a linha continua ondulando só para dentro.
@@ -303,11 +383,14 @@ export class AguaDoCubo {
     return fundo - abaixoDe(MARGEM_DA_LINHA, fundo - abaixoDe(MARGEM_DA_LINHA, y));
   }
 
-  private face(lado: 0 | 1) {
+  private xs(lado: 0 | 1) {
     const { cx, meiaLargura } = this.medidas;
     const de = lado === 0 ? cx - meiaLargura : cx;
-    return Array.from({ length: PONTOS_POR_FACE + 1 }, (_, i) => {
-      const x = de + (meiaLargura * i) / PONTOS_POR_FACE;
+    return Array.from({ length: PONTOS_POR_FACE + 1 }, (_, i) => de + (meiaLargura * i) / PONTOS_POR_FACE);
+  }
+
+  private face(lado: 0 | 1) {
+    return this.xs(lado).map((x) => {
       const y = this.base(x);
       return { x, nivel: y + this.linhaEm(x), cima: y + this.secaEm(x), baixo: y + this.frenteEm(x) };
     });
