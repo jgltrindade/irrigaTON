@@ -49,6 +49,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do solo |
 | `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
 | `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas dos limites do solo. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
+| `icone-de-aparelho` | O ícone e a cor de cada tipo de aparelho no Cadastro: aspersor, gota (umidade) e frasco (pH) |
 | `escala-de-ph` | O pH na escala de 4 a 9 (ou mais, se a faixa do solo pedir), com a faixa boa marcada, na tela do solo |
 | `grafico-do-solo` | A umidade média ou o pH dos últimos 30 min, com os trechos de rega e os limites, e a tabela equivalente |
 | `tabela-de-comandos`, `lista-de-decisoes` | O histórico na tela do solo |

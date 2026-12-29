@@ -111,6 +111,10 @@ h2 {
 }
 
 .tipo button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   min-height: 2.25rem;
   padding: 0.3rem 0.95rem;
   border: 0;
@@ -138,7 +142,9 @@ h2 {
 
   .tipo button {
     flex: 1 1 0;
-    padding: 0.35rem 0.4rem;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.45rem 0.4rem;
     border-radius: 1.25rem;
     font-size: 0.875rem;
     line-height: 1.2;
@@ -180,6 +186,21 @@ h2 {
 .bola.atencao {
   background: var(--atencao-fundo);
   color: var(--contorno-atencao);
+}
+
+.tipo-de-aparelho {
+  background: var(--cor-clara, var(--painel-2));
+}
+
+/* A cor de cada tipo de sensor, a mesma do cubo e dos gráficos: azul na umidade, roxo no pH */
+.de-umidade {
+  --cor: var(--agua);
+  --cor-clara: var(--agua-clara);
+}
+
+.de-ph {
+  --cor: var(--ph);
+  --cor-clara: var(--ph-clara);
 }
 
 .lista-soltos {
@@ -417,16 +438,16 @@ a.quem:hover .id {
   padding: 0.25rem 0.8rem;
   border: 0;
   border-radius: 999px;
-  background: var(--painel-2);
+  background: var(--cor-clara, var(--painel-2));
   color: var(--tinta);
   font-size: 0.8125rem;
   font-weight: 650;
   cursor: pointer;
-  transition: background-color 160ms var(--curva);
+  transition: background-color 160ms var(--curva), box-shadow 160ms var(--curva);
 }
 
 .aparelho:hover {
-  background: var(--linha);
+  box-shadow: inset 0 0 0 1px var(--cor, var(--borda-campo));
 }
 
 .aparelho strong {
@@ -437,20 +458,13 @@ strong.de-ph {
   color: var(--ph);
 }
 
-.gota {
-  width: 0.8rem;
-  height: 0.8rem;
-  fill: var(--agua);
-}
-
 .aparelho .quando {
   color: var(--tinta-suave);
   font-weight: 600;
 }
 
 .aparelho.aberto {
-  background: var(--agua-clara);
-  box-shadow: inset 0 0 0 2px var(--agua);
+  box-shadow: inset 0 0 0 2px var(--cor, var(--tinta-suave));
 }
 
 .aparelho.velho strong {
@@ -494,6 +508,9 @@ strong.de-ph {
 }
 
 .escolha legend {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   margin-bottom: 0.4rem;
   padding: 0;
   font-size: 0.875rem;
@@ -525,8 +542,8 @@ strong.de-ph {
 }
 
 .ficha:has(:checked) {
-  background: var(--agua-clara);
-  box-shadow: inset 0 0 0 2px var(--agua);
+  background: var(--cor-clara, var(--agua-clara));
+  box-shadow: inset 0 0 0 2px var(--cor, var(--agua));
 }
 
 .ficha:has(:focus-visible) {
@@ -536,6 +553,7 @@ strong.de-ph {
 
 .ficha input {
   margin: 0;
+  accent-color: var(--cor, var(--agua));
 }
 
 .onde {

@@ -40,11 +40,11 @@
           <h2 id="titulo-cadastro">Novo aparelho</h2>
           <div class="tipo" role="radiogroup" aria-label="Tipo de aparelho">
             <button type="button" role="radio" [attr.aria-checked]="qual === 'irrigador'" [class.ativo]="qual === 'irrigador'"
-                    (click)="cadastro.set('irrigador')">Irrigador</button>
+                    (click)="cadastro.set('irrigador')"><app-icone-de-aparelho tipo="Irrigador" /> Irrigador</button>
             <button type="button" role="radio" [attr.aria-checked]="qual === 'Umidade'" [class.ativo]="qual === 'Umidade'"
-                    (click)="cadastro.set('Umidade')">Sensor de umidade</button>
+                    (click)="cadastro.set('Umidade')"><app-icone-de-aparelho tipo="Umidade" /> Sensor de umidade</button>
             <button type="button" role="radio" [attr.aria-checked]="qual === 'Ph'" [class.ativo]="qual === 'Ph'"
-                    (click)="cadastro.set('Ph')">Sensor de pH</button>
+                    (click)="cadastro.set('Ph')"><app-icone-de-aparelho tipo="Ph" /> Sensor de pH</button>
           </div>
         </div>
 
@@ -116,6 +116,9 @@
             @if (editando() === chave(a)) {
               <ng-container [ngTemplateOutlet]="edicaoDeAparelho" [ngTemplateOutletContext]="{ $implicit: a }" />
             } @else {
+              <span class="bola tipo-de-aparelho" [class.de-umidade]="tipoDe(a) === 'Umidade'" [class.de-ph]="tipoDe(a) === 'Ph'">
+                <app-icone-de-aparelho [tipo]="tipoDe(a)" />
+              </span>
               <span class="quem">
                 <strong>{{ nome(a) }}</strong>
                 <span class="id">{{ a.id }}, {{ oQueE(a) }}</span>
@@ -204,15 +207,18 @@
                 <button type="button" class="aparelho" [class.aberto]="editando() === chave(i)"
                         [attr.aria-expanded]="editando() === chave(i)" (click)="editarAparelho(i)" [title]="'Editar ' + nome(i)">
                   <ng-container [ngTemplateOutlet]="ponto" [ngTemplateOutletContext]="{ $implicit: i }" />
-                  <svg class="gota" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg>
+                  <app-icone-de-aparelho tipo="Irrigador" />
                   {{ nome(i) }}
                   @if (!i.online) { <span class="quando">offline</span> }
                 </button>
               }
               @for (x of sensoresDo(s.id); track x.id) {
-                <button type="button" class="aparelho" [class.velho]="!leituraRecente(x)" [class.aberto]="editando() === chave(x)"
+                <button type="button" class="aparelho" [class.de-umidade]="x.mede === 'Umidade'" [class.de-ph]="x.mede === 'Ph'"
+                        [class.velho]="!leituraRecente(x)" [class.aberto]="editando() === chave(x)"
                         [attr.aria-expanded]="editando() === chave(x)" (click)="editarAparelho(x)" [title]="'Editar ' + nome(x)">
                   <ng-container [ngTemplateOutlet]="ponto" [ngTemplateOutletContext]="{ $implicit: x }" />
+                  <app-icone-de-aparelho [tipo]="x.mede" />
+                  <span class="sr-only">{{ oQueE(x) }}</span>
                   {{ nome(x) }}
                   @if (valor(x) !== null) {
                     <strong [class.de-ph]="x.mede === 'Ph'">{{ medida(x.mede, valor(x)!) }}</strong>
@@ -286,7 +292,7 @@
     @for (t of tiposDeSensor; track t.mede) {
       @let opcoes = sensoresParaEscolher(t.mede, s);
       <fieldset class="escolha">
-        <legend>{{ t.titulo }}</legend>
+        <legend><app-icone-de-aparelho [tipo]="t.mede" /> {{ t.titulo }}</legend>
         <div class="fichas">
           @for (x of opcoes.aMao; track x.id) {
             <ng-container [ngTemplateOutlet]="fichaDeSensor" [ngTemplateOutletContext]="{ $implicit: x }" />
@@ -374,7 +380,7 @@
 
 <!-- Um sensor para marcar no formulário do solo -->
 <ng-template #fichaDeSensor let-x let-onde="onde">
-  <label class="ficha">
+  <label class="ficha" [class.de-ph]="x.mede === 'Ph'">
     <input type="checkbox" [checked]="rascunhoDeSolo.sensorIds.includes(x.id)" (change)="alternarSensor(x.id)" />
     {{ nome(x) }}@if (onde) { <span class="onde">em {{ onde }}</span> }
   </label>

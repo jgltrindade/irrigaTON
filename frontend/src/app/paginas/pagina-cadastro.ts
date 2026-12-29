@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, numberAttribute, signal, un
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { IconeDeAparelho } from '../componentes/icone-de-aparelho';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { FazendaStore } from '../dados/fazenda.store';
@@ -42,7 +43,7 @@ const soloVazio = (): RascunhoDeSolo =>
  */
 @Component({
   selector: 'app-pagina-cadastro',
-  imports: [FormsModule, IconeDeEstado, NgTemplateOutlet, RouterLink],
+  imports: [FormsModule, IconeDeAparelho, IconeDeEstado, NgTemplateOutlet, RouterLink],
   templateUrl: './pagina-cadastro.html',
   styleUrl: './pagina-cadastro.css',
 })
@@ -127,6 +128,10 @@ export class PaginaCadastro {
 
   protected chave(a: Aparelho): Edicao {
     return a.tipo === 'Irrigador' ? `irrigador:${a.id}` : `sensor:${a.id}`;
+  }
+
+  protected tipoDe(a: Aparelho): 'Irrigador' | Grandeza {
+    return a.tipo === 'Irrigador' ? 'Irrigador' : a.mede;
   }
 
   protected oQueE(a: Aparelho) {
