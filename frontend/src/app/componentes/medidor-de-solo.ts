@@ -45,7 +45,7 @@ export interface LeituraDoSensor {
       <div class="desenho">
         <app-cubo-de-terra [umidade]="umidade()" [regando]="bombaLigada()" [progresso]="progresso()" [detalhado]="true"
                            [caixa]="caixa" [limites]="limites().umidade" [comLimites]="!soPh()" [comIrrigador]="comIrrigador()"
-                           [sensores]="grandezas()" [cultura]="cultura()" [rotulo]="descricao()" />
+                           [sensores]="grandezas()" [semSinal]="semSinal()" [cultura]="cultura()" [rotulo]="descricao()" />
       </div>
       </div>
 
@@ -134,6 +134,7 @@ export class MedidorDeSolo {
   protected readonly medida = formatarMedida;
 
   protected readonly grandezas = computed(() => this.sensores().map((s) => s.mede));
+  protected readonly semSinal = computed(() => this.sensores().map((s) => s.fora));
   protected readonly temPh = computed(() => this.grandezas().includes('Ph'));
   /** O solo só tem sensores de pH: nada de umidade a mostrar. */
   protected readonly soPh = computed(() => this.temPh() && !this.grandezas().includes('Umidade'));
