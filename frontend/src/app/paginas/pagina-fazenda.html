@@ -14,7 +14,7 @@
 } @else {
   <main class="fazenda">
     <!-- Título e setores como abas -->
-    <div class="cabeca">
+    <div class="cabeca" #cabeca>
       <h1>Fazenda</h1>
       <div class="abas" role="group" aria-label="Setor">
         <button type="button" [class.ativo]="aba() === 'todos'" [attr.aria-pressed]="aba() === 'todos'" (click)="abrirAba('todos', $event.currentTarget)">Todos</button>
@@ -114,7 +114,7 @@
     </section>
 
     <div class="corpo">
-      <div class="setores">
+      <div class="setores" #setores>
         @for (g of grupos(); track g.id) {
           <section class="setor" [attr.aria-labelledby]="'setor-' + g.id">
             <header>

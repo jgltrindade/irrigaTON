@@ -167,6 +167,13 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
+/* No celular, a Fazenda também tem os setores presos embaixo do header: o foco do teclado para abaixo deles */
+@media (max-width: 600px) {
+  html:has(app-pagina-fazenda) {
+    scroll-padding-top: 7.5rem;
+  }
+}
+
 /* Com um painel aberto, a página atrás não rola */
 html:has(dialog[open]) {
   overflow: hidden;

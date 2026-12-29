@@ -21,7 +21,7 @@ frontend/src/
 
 | Rota | Tela | O que faz |
 | --- | --- | --- |
-| `/` | `PaginaFazenda` | Operação do dia a dia: resumo, régua das próximas horas, blocos por setor, pendências, água por setor |
+| `/` | `PaginaFazenda` | Operação do dia a dia: resumo, régua das próximas horas, blocos por setor, pendências, água por setor. No celular, as abas dos setores ficam presas abaixo do header |
 | `/solos/:id` | `PaginaSolo` | Um solo: medidas, rega (se tiver irrigador), sensores, gráficos de 30 min (umidade e pH), água por dia, agendamentos, comandos e decisões |
 | `/agendamentos` | `PaginaAgendamentos` | Lista e formulário de agendamentos |
 | `/cadastro` | `PaginaCadastro` | Setores, solos, irrigadores, sensores e associações. `?solo=3` já abre a edição do solo. `/aparelhos`, o endereço antigo, leva para cá |
