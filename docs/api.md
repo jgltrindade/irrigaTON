@@ -272,8 +272,13 @@ A resposta traz também `ultimaExecucaoEm` e `proximaExecucaoEm` (em UTC). `prox
 `GET /api/previsao` devolve a previsão que a regra está usando agora, ou `503` se não houver nenhuma confiável:
 
 ```json
-{ "consultadaEm": "2026-12-19T16:12:33Z", "horas": 6, "chuvaMm": 5, "probabilidadeMaxima": 96 }
+{
+  "consultadaEm": "2026-12-19T16:12:33Z", "horas": 6, "chuvaMm": 5, "probabilidadeMaxima": 96,
+  "porHora": [{ "em": "2026-12-19T16:00:00Z", "chuvaMm": 0.9, "probabilidade": 45, "nuvens": 90, "dia": true }]
+}
 ```
+
+`chuvaMm` e `probabilidadeMaxima` são das `horas` que a regra leva em conta. `porHora` traz o tempo de cada uma das próximas 35 horas, para o painel: `em` é o começo da hora (em UTC) e `nuvens`, a parte do céu coberta, em %. Um campo que o Open-Meteo não informou vem nulo.
 
 `GET /api/configuracao` devolve os limites padrão, que valem para os solos sem limites próprios, e o que mais o painel mostra:
 

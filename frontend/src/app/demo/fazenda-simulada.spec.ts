@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Agendamento, Comando, Configuracao, Consumo, Decisao, Fazenda, Irrigador, Solo } from '../dados/modelos';
+import { Agendamento, Comando, Configuracao, Consumo, Decisao, Fazenda, Irrigador, Previsao, Solo } from '../dados/modelos';
 import { limitesPadrao } from '../dados/limites';
 import { calcularPendencias } from '../dados/pendencias';
 import { SETORES, SOLOS } from './fazenda-de-exemplo';
@@ -46,6 +46,16 @@ describe('FazendaSimulada', () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it('dá a previsão hora a hora, com a mesma chuva do total da regra', () => {
+    const p = get<Previsao>('previsao');
+    expect(p.porHora.length).toBe(36);
+    const mm = p.porHora.slice(0, p.horas).reduce((a, h) => a + h.chuvaMm!, 0);
+    expect(mm).toBeCloseTo(p.chuvaMm);
+    // 15:00 em São Paulo: ainda é dia, e às 19:00 já é noite
+    const as = (hora: string) => p.porHora.find((h) => h.em === `2026-12-19T${hora}:00:00.000Z`)!;
+    expect([as('18').dia, as('21').dia, as('22').dia]).toEqual([true, true, false]);
+  });
 
   it('abre com meia hora de histórico: leituras, decisões da regra e regas', () => {
     const { solos, irrigadores, sensores } = get<Fazenda>('fazenda');

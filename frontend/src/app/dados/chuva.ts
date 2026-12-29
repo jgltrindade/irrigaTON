@@ -18,5 +18,5 @@ export function efeitoNaRega(p: Previsao | null, regras: Regras | null): string 
   const minimo = `${formatarNumero(regras.chuvaMinimaMm)} mm e ${regras.probabilidadeMinima}% de chance`;
   return p.chuvaMm >= regras.chuvaMinimaMm && (p.probabilidadeMaxima ?? 100) >= regras.probabilidadeMinima
     ? 'A regra espera a chuva e adia a rega. Só um solo em umidade crítica é regado mesmo assim.'
-    : `A regra rega normalmente. Ela só espera a chuva a partir de ${minimo}.`;
+    : `A regra rega normalmente. Ela só espera a chuva a partir de ${minimo} nas próximas ${p.horas} h.`;
 }

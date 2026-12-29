@@ -176,11 +176,16 @@ export const SOLTOS = {
 export const COMANDO_SEM_RESPOSTA = { irrigador: 'gotejo-alface', haMinutos: 3, segundos: 30 };
 export const REGA_NA_ABERTURA = { irrigador: 'gotejo-limao', haSegundos: 4, segundos: 25 };
 
-/** A chuva que se esperava antes e a de agora: a regra segurou a rega por ela, e depois a previsão mudou. */
-export const PREVISOES = [
-  { haMinutos: 70, chuvaMm: 4.2, probabilidadeMaxima: 70 },
-  { haMinutos: 12, chuvaMm: 1.4, probabilidadeMaxima: 45 },
+/**
+ * A chuva que se esperava antes e a de agora: a regra segurou a rega por ela, e depois a previsão mudou.
+ * Em `chuva`, os mm de cada hora, a partir da hora da consulta.
+ */
+export const PREVISOES: { haMinutos: number; chuva: Record<number, number>; probabilidadeMaxima: number }[] = [
+  { haMinutos: 70, chuva: { 3: 2.4, 4: 1.8 }, probabilidadeMaxima: 70 },
+  { haMinutos: 12, chuva: { 4: 0.9, 5: 0.5 }, probabilidadeMaxima: 45 },
 ];
+/** O céu coberto, em %, em cada hora a partir da consulta. Depois da última, fica quase limpo. */
+export const NUVENS = [10, 15, 20, 55, 90, 95, 85, 40];
 
 type AgendamentoDeExemplo =
   Pick<Agendamento, 'nome' | 'ativo' | 'tipo' | 'dias' | 'duracaoSegundos' | 'pularSeNaoPrecisar'>
