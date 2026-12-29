@@ -1,0 +1,24 @@
+# Quem pode o quê em cada tópico. "write" é publicar; "read" é receber.
+# O que não está aqui é recusado.
+
+# A API ouve todos os aparelhos e só publica comandos
+user api
+topic read irrigacao/sensores/+/telemetria
+topic read irrigacao/sensores/+/status
+topic read irrigacao/irrigadores/+/status
+topic read irrigacao/irrigadores/+/estado
+topic read irrigacao/irrigadores/+/comando/ack
+topic write irrigacao/irrigadores/+/comando
+
+# Para depurar, de dentro do container: ouvir tudo e mandar um comando à mão (veja o entrada.sh)
+user manutencao
+topic read irrigacao/#
+topic write irrigacao/irrigadores/+/comando
+
+# Cada aparelho entra com o próprio id como usuário (%u) e só fala por si
+pattern write irrigacao/sensores/%u/telemetria
+pattern write irrigacao/sensores/%u/status
+pattern write irrigacao/irrigadores/%u/status
+pattern write irrigacao/irrigadores/%u/estado
+pattern write irrigacao/irrigadores/%u/comando/ack
+pattern read irrigacao/irrigadores/%u/comando

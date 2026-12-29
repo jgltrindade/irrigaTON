@@ -8,39 +8,43 @@
         <path class="folha" d="M24 34c-5 0-8.2-3-8.2-7.6 4.8 0 8.2 2.9 8.2 7.6Z" />
         <path class="folha" d="M24 29.6c0-5.2 3.3-8.3 8.3-8.3 0 5-3.3 8.3-8.3 8.3Z" />
       </svg>
-      IrrigaTON
+      <span>IrrigaTON</span>
     </a>
 
-    <!-- No computador, um seletor no meio do header; no celular, uma cápsula igual flutuando no pé da tela -->
-    <nav aria-label="Seções">
-      <a routerLink="/" routerLinkActive="ativo" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
-        <span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5V20h-17Z" /><path d="M9.5 20v-5.5h5V20" /></svg></span>
-        <span class="rotulo">Fazenda</span>
-      </a>
-      <a routerLink="/agendamentos" routerLinkActive="ativo" ariaCurrentWhenActive="page">
-        <span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg></span>
-        <span class="rotulo">Agendamentos</span>
-      </a>
-      <a routerLink="/cadastro" routerLinkActive="ativo" ariaCurrentWhenActive="page">
-        <span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5" /><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" /></svg></span>
-        <span class="rotulo">Cadastro</span>
-      </a>
-    </nav>
+    @if (acesso.estado() === 'dentro') {
+      <!-- No computador, um seletor no meio do header; no celular, uma cápsula igual flutuando no pé da tela -->
+      <nav aria-label="Seções">
+        <a routerLink="/" routerLinkActive="ativo" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+          <span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5V20h-17Z" /><path d="M9.5 20v-5.5h5V20" /></svg></span>
+          <span class="rotulo">Fazenda</span>
+        </a>
+        <a routerLink="/agendamentos" routerLinkActive="ativo" ariaCurrentWhenActive="page">
+          <span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg></span>
+          <span class="rotulo">Agendamentos</span>
+        </a>
+        <a routerLink="/cadastro" routerLinkActive="ativo" ariaCurrentWhenActive="page">
+          <span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5" /><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" /></svg></span>
+          <span class="rotulo">Cadastro</span>
+        </a>
+      </nav>
+    }
 
     <div class="direita">
-      <p class="conexao" role="status">
-        @switch (store.conexao()) {
-          @case ('ao-vivo') {
-            <span class="ponto bom" aria-hidden="true"></span> Ao vivo
+      @if (acesso.estado() === 'dentro') {
+        <p class="conexao" role="status">
+          @switch (store.conexao()) {
+            @case ('ao-vivo') {
+              <span class="ponto bom" aria-hidden="true"></span> Ao vivo
+            }
+            @case ('reconectando') {
+              <span class="ponto atencao" aria-hidden="true"></span> Reconectando<span class="longo">&nbsp;à API</span>
+            }
+            @default {
+              <span class="ponto" aria-hidden="true"></span> Conectando
+            }
           }
-          @case ('reconectando') {
-            <span class="ponto atencao" aria-hidden="true"></span> Reconectando<span class="longo">&nbsp;à API</span>
-          }
-          @default {
-            <span class="ponto" aria-hidden="true"></span> Conectando
-          }
-        }
-      </p>
+        </p>
+      }
 
       <!-- Um toque troca o tema; o ícone mostra para onde vai -->
       <button type="button" class="tema" (click)="tema.alternar()"
@@ -52,6 +56,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
         }
       </button>
+
+      @if (acesso.estado() === 'dentro' && !demo) {
+        <button type="button" class="tema sair" (click)="acesso.sair()" aria-label="Sair do painel" title="Sair do painel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10M15 8l4 4-4 4M19 12H9.5" /></svg>
+        </button>
+      }
     </div>
   </header>
 
@@ -62,10 +72,19 @@
         <a href="https://github.com/jgltrindade/irrigaTON">Ver o código</a>
       </p>
     }
-    @if (store.erroAoCarregar(); as erro) {
-      <p class="faixa-erro" role="alert">{{ erro }} Confira se a API está rodando em http://localhost:5080.</p>
+    @if (acesso.erroAoSair(); as erro) {
+      <p class="faixa-erro" role="alert">{{ erro }}</p>
     }
+    @if (acesso.estado() === 'fora') {
+      @defer (on immediate) {
+        <app-tela-de-entrada />
+      }
+    } @else if (acesso.estado() === 'dentro') {
+      @if (store.erroAoCarregar(); as erro) {
+        <p class="faixa-erro" role="alert">{{ erro }} Confira se a API está rodando em http://localhost:5080.</p>
+      }
 
-    <router-outlet />
+      <router-outlet />
+    }
   </div>
 </div>

@@ -287,6 +287,36 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.ToTable("leituras", (string)null);
                 });
 
+            modelBuilder.Entity("IrrigaTon.Api.Dados.MediaPorHora", b =>
+                {
+                    b.Property<string>("SensorId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Mede")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("Hora")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Leituras")
+                        .HasColumnType("int");
+
+                    b.Property<double>("Maximo")
+                        .HasColumnType("double");
+
+                    b.Property<double>("Media")
+                        .HasColumnType("double");
+
+                    b.Property<double>("Minimo")
+                        .HasColumnType("double");
+
+                    b.HasKey("SensorId", "Mede", "Hora");
+
+                    b.ToTable("medias_por_hora", (string)null);
+                });
+
             modelBuilder.Entity("IrrigaTon.Api.Dados.Setor", b =>
                 {
                     b.Property<int>("Id")
@@ -449,6 +479,15 @@ namespace IrrigaTon.Api.Dados.Migracoes
                 });
 
             modelBuilder.Entity("IrrigaTon.Api.Dados.Leitura", b =>
+                {
+                    b.HasOne("IrrigaTon.Api.Dados.Sensor", null)
+                        .WithMany()
+                        .HasForeignKey("SensorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IrrigaTon.Api.Dados.MediaPorHora", b =>
                 {
                     b.HasOne("IrrigaTon.Api.Dados.Sensor", null)
                         .WithMany()

@@ -3,11 +3,12 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { rotas } from './app.routes';
 import { ambiente } from './ambiente';
+import { interceptadorDoAcesso } from './dados/acesso';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withFetch(), withInterceptors(ambiente.interceptores)),
+    provideHttpClient(withFetch(), withInterceptors([interceptadorDoAcesso, ...ambiente.interceptores])),
     // Uma tela nova abre no topo; voltar devolve a rolagem de antes
     provideRouter(rotas, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
   ],

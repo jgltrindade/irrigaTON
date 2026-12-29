@@ -9,7 +9,8 @@ frontend/src/
 ├── index.html            o tema é aplicado aqui, antes do Angular subir
 ├── styles.css            os tokens de cor, tipografia e raio, no claro e no escuro
 └── app/
-    ├── app.*             a moldura: o header com a logo, as seções, o estado da conexão e o botão de tema
+    ├── app.*             a moldura: o header com a logo, as seções, o estado da conexão e os botões de tema e de sair.
+    │                     Sem sessão, mostra a tela de entrada no lugar da página
     ├── app.routes.ts     as quatro telas, carregadas sob demanda
     ├── dados/            estado, chamadas à API e contas, sem nada de tela
     ├── componentes/      peças reutilizadas pelas telas
@@ -30,6 +31,7 @@ frontend/src/
 | Arquivo | Papel |
 | --- | --- |
 | `fazenda.store.ts` | O estado da fazenda em *signals*. Carrega pelos `GET`, aplica os eventos ao vivo e envia os comandos |
+| `acesso.ts` | Se há uma sessão, entrar e sair. Um interceptador leva à tela de entrada quando a API responde `401` |
 | `api.service.ts` | Uma função por rota da API, e `mensagemDeErro`, que transforma um *Problem Details* numa frase para a tela |
 | `modelos.ts` | Os tipos que a API devolve |
 | `mesclagem.ts` | Funções puras para juntar um evento ao estado: substituir um item, mesclar um comando, andar as séries de umidade e de pH, calcular as médias de umidade e de pH |
@@ -45,6 +47,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 
 | Componente | Onde aparece |
 | --- | --- |
+| `tela-de-entrada` | Usuário e senha, no lugar da página enquanto não há sessão |
 | `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega |
 | `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do solo |
 | `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
@@ -64,6 +67,7 @@ O `FazendaStore` é um serviço único (`providedIn: 'root'`). As telas leem *si
 sequenceDiagram
   participant P as painel
   participant A as api
+  P->>A: GET /api/acesso (sem sessão, 401: tela de entrada)
   P->>A: abre GET /api/eventos (EventSource)
   A-->>P: conexão aberta
   P->>A: GET configuracao, previsao, comandos, fazenda, agendamentos
@@ -81,7 +85,7 @@ sequenceDiagram
 ### Tempo real
 
 - **Ordem:** o painel abre o fluxo **antes** de carregar o estado. Os eventos de cadastro e de comando que chegam durante a carga ficam retidos e são aplicados na ordem quando ela termina. Assim, nada que aconteça durante a carga se perde, e a tela nunca mostra uma fazenda pela metade. Se a primeira carga falha, os retidos são descartados: a próxima carga traz tudo.
-- **Reconexão:** o `EventSource` reconecta sozinho. A cada `onopen`, o store recarrega tudo, para cobrir o que aconteceu enquanto a conexão estava fora. O header mostra "Conectando", "Ao vivo" ou "Reconectando à API".
+- **Reconexão:** numa queda, o `EventSource` reconecta sozinho. Se a resposta é um erro, como o `502` do nginx enquanto a API reinicia, ele desiste; o store tenta de novo a cada 3 s, ou vai para a tela de entrada se a sessão acabou. A cada `onopen`, o store recarrega tudo, para cobrir o que aconteceu enquanto a conexão estava fora. O header mostra "Conectando", "Ao vivo" ou "Reconectando à API".
 - **Cadastro:** o evento `cadastro` não traz o item, só avisa. O store junta avisos seguidos numa recarga só, depois de 250 ms.
 - **Resposta otimista:** quem acabou de salvar algo chama `atualizarLocal` com a resposta da API, sem esperar o evento.
 - **Solo aberto:** as séries de umidade e de pH, as decisões e os comandos detalhados só são mantidos para o solo aberto na tela. Se o cadastro muda, ele é recarregado.
@@ -131,6 +135,8 @@ A [demonstração](https://jgltrindade.github.io/irrigaTON/) é o mesmo painel, 
 - troca o `EventSource` pela `FonteSimulada`, que entrega os eventos ao vivo da fazenda simulada no formato do SSE.
 
 A `FazendaSimulada` segue as regras da API: a regra automática na mesma ordem e com os mesmos textos, o caminho de um comando até a confirmação, os agendamentos no fuso da fazenda e a física do `iot/simulador`. Ela começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já abrirem com histórico. Nada é guardado: recarregar a página começa uma fazenda nova. Fora desse build, nada da pasta `demo/` entra no painel.
+
+Na demonstração não há tela de entrada nem botão de sair.
 
 O workflow `.github/workflows/pages.yml` roda os testes, compila a demonstração com o `--base-href` do repositório e publica no Pages a cada push na `main` que mexe no painel. O Pages não conhece as rotas do Angular, então o workflow copia o `index.html` para o `404.html`: um endereço como `/irrigaTON/agendamentos` cai nele, e o roteador abre a tela certa.
 

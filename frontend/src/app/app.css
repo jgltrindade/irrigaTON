@@ -117,6 +117,11 @@ nav a.ativo {
   box-shadow: none;
 }
 
+/* Na tela de entrada não há seções entre a logo e os botões */
+.marca + .direita {
+  margin-left: auto;
+}
+
 .direita {
   display: flex;
   align-items: center;
@@ -247,9 +252,19 @@ nav a.ativo {
     height: 1.6rem;
   }
 
+  /* Com o botão de sair, "Reconectando" não cabe ao lado do nome: fica só a gota (o leitor de tela ainda lê) */
+  .topo:has(.sair):has(.ponto.atencao) .marca span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
   .conexao {
     padding: 0.4rem 0.75rem;
     font-size: 0.8125rem;
+  }
+
+  .direita {
+    gap: 0.375rem;
   }
 
   .tema {
@@ -318,5 +333,13 @@ nav a.ativo {
 
   .conteudo {
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Nos celulares mais estreitos, nem o "Ao vivo" cabe com o nome e os dois botões */
+@media (max-width: 350px) {
+  .topo:has(.sair) .marca span {
+    position: absolute;
+    clip-path: inset(50%);
   }
 }

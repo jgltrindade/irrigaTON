@@ -4,7 +4,7 @@ Irrigação inteligente para uma fazenda: sensores de umidade e de pH do solo en
 
 **Stack:** C# (.NET 10), Angular, MySQL, Mosquitto (MQTT) e API do Open-Meteo.
 
-**[Ver a demonstração](https://jgltrindade.github.io/irrigaTON/)**: o painel no GitHub Pages, com uma fazenda simulada no navegador no lugar da API. Dá para regar, criar agendamentos e cadastrar solos e aparelhos; recarregar a página começa uma fazenda nova.
+**[Ver a demonstração](https://jgltrindade.github.io/irrigaTON/)**: o painel no GitHub Pages, com uma fazenda simulada no navegador no lugar da API e sem tela de entrada. Dá para regar, criar agendamentos e cadastrar solos e aparelhos; recarregar a página começa uma fazenda nova.
 
 ## Status
 
@@ -15,6 +15,7 @@ Irrigação inteligente para uma fazenda: sensores de umidade e de pH do solo en
 - [x] Comandos da bomba com confirmação do aparelho
 - [x] Painel em tempo real
 - [x] Fazenda: setores, solos com irrigador e sensores associados, e agendamentos
+- [x] Entrada com senha no painel e na API, e uma senha por aparelho no broker
 
 ## Documentação
 
@@ -50,7 +51,11 @@ copy .env.example .env      # depois troque as senhas no .env
 docker compose up -d --build
 ```
 
+Para entrar no painel, use o `PAINEL_USUARIO` e a `PAINEL_SENHA` do `.env`.
+
 Isso sobe as duas stacks. Ao iniciar, a API cria ou atualiza as tabelas do banco e, com o banco vazio, cadastra uma fazenda de exemplo que combina com o simulador: os setores Talhão Norte e Talhão Sul, 5 solos com um irrigador cada (três só com sensores de umidade, um com umidade e pH, e um só com pH) e 2 agendamentos. Para começar sem nada cadastrado, use `DEMONSTRACAO=false` no `.env`: os aparelhos do simulador entram sozinhos, sem solo, quando se conectam.
+
+> **Vindo da versão sem senhas?** Acrescente ao seu `.env` as variáveis novas do `.env.example`: `PAINEL_USUARIO`, `PAINEL_SENHA`, `MQTT_SENHA_API` e `MQTT_SEGREDO_DOS_APARELHOS`. Sem elas, o Compose para e avisa qual falta. Na primeira vez que a API iniciar, as leituras com mais de 7 dias viram médias por hora; para guardar todas, use `LEITURAS_DIAS=0`.
 
 > **Vindo da versão em que o sensor era associado ao irrigador?** A migração `Solos` cria um solo para cada irrigador ativo, com o nome e o setor dele, e leva junto os sensores e os agendamentos. Um sensor que tinha setor mas não tinha irrigador fica sem solo: associe no Cadastro.
 
@@ -62,7 +67,7 @@ Isso sobe as duas stacks. Ao iniciar, a API cria ou atualiza as tabelas do banco
 Para ver as mensagens passando:
 
 ```powershell
-docker compose exec mosquitto mosquitto_sub -v -t "irrigacao/#"
+docker compose exec mosquitto sh /mosquitto/config/entrada.sh ouvir
 ```
 
 Para ver o broker segurando as mensagens, pare a API por um tempo e depois consulte as leituras. As do período em que ela ficou parada chegam com `recebidaEm` depois de `medidaEm`.
@@ -77,7 +82,7 @@ docker compose start api
 Elas também sobem separadas. Neste caso, os containers ficam em outros projetos do Compose, então pare antes as que subiram juntas (`docker compose down`).
 
 ```powershell
-docker compose -f iot/compose.yml up -d --build
+docker compose -f iot/compose.yml --env-file .env up -d --build
 docker compose -f backend/compose.yml --env-file .env up -d --build
 ```
 
@@ -85,11 +90,13 @@ docker compose -f backend/compose.yml --env-file .env up -d --build
 
 Para depurar a API ou o simulador na máquina, pare o container correspondente (`docker compose stop api` ou `docker compose stop simulador`). O broker e o banco continuam acessíveis em `localhost:1883` e `localhost:3307`.
 
-Na primeira vez, guarde a senha do `.env` (a `MYSQL_PASSWORD`) fora do código:
+Na primeira vez, guarde as senhas do `.env` (`MYSQL_PASSWORD`, `MQTT_SENHA_API` e `PAINEL_SENHA`) fora do código:
 
 ```powershell
 cd backend/IrrigaTon.Api
 dotnet user-secrets set "ConnectionStrings:MySql" "Server=127.0.0.1;Port=3307;Database=irrigaton;Uid=irrigaton;Pwd=SUA_SENHA"
+dotnet user-secrets set "Mqtt:Senha" "SUA_MQTT_SENHA_API"
+dotnet user-secrets set "Acesso:Senha" "SUA_PAINEL_SENHA"
 dotnet run
 ```
 
@@ -115,11 +122,19 @@ Os ids dos aparelhos são os mesmos dos tópicos MQTT (`irrigador-01`, `sensor-0
 - **Exclusão de um solo:** os aparelhos ficam sem solo, com o histórico, e o solo sai dos agendamentos.
 - **Remoção:** remover um aparelho guarda o histórico e passa a ignorar as mensagens dele. O solo dele continua, com os outros aparelhos. Cadastrar de novo o mesmo id traz o aparelho de volta.
 
+### Segurança
+
+- **Painel e API:** um usuário e uma senha, os do `.env`. A sessão fica num cookie que o JavaScript não lê e que outros sites não conseguem usar. Todas as rotas da API pedem a sessão, menos entrar e sair. Dez tentativas por minuto, no máximo. Trocar a senha derruba as sessões abertas.
+- **Broker:** ninguém entra sem senha. Cada aparelho usa o próprio id como usuário, tem a própria senha e só publica nos próprios tópicos. Só a API manda comandos.
+- **Aparelho novo:** acrescente o id em `MQTT_APARELHOS` no `.env`, rode `docker compose up -d` e veja a senha para gravar nele com `docker compose exec mosquitto sh /mosquitto/config/entrada.sh senha sensor_a3`. Quando ele se conecta, entra sozinho no Cadastro.
+
+As portas são publicadas só em `127.0.0.1` e sem TLS. Para usar de outra máquina, ponha um proxy com HTTPS na frente do painel e TLS no broker.
+
 ### Painel
 
-O painel é um app Angular servido pelo nginx, que também repassa `/api` para a API. Tem quatro telas:
+O painel é um app Angular servido pelo nginx, que também repassa `/api` para a API. Depois da tela de entrada, tem quatro telas:
 
-- **Fazenda:** feita para operar rápido, com o jeito de um app de casa conectada. A página fica centralizada, com um header em pílula no topo: a logo, as três telas num seletor e, à direita, o estado da conexão e o botão de tema claro ou escuro. No celular, as telas descem para uma cápsula igual, flutuando no pé da tela: a tela atual aparece com o nome, e as outras só com o ícone. No topo, os setores viram abas. Logo abaixo, uma faixa de resumo de altura fixa, que não pula quando algo muda: quantos estão regando e quais, quantos precisam de você, quantos estão offline (as três partes também filtram os solos), a chuva prevista e **Parar todos**, que fica apagado quando nada rega. Depois, uma régua das próximas 12 horas: a janela da chuva prevista, hachurada, e cada rega agendada marcada no seu horário (passe o mouse ou o foco do teclado para ver qual é). Cada solo é um bloco com o que ele tem de sensor, a umidade média, o pH ou os dois lado a lado, cada um com a sua situação; enquanto rega, o bloco enche de água como uma caixa, vazio no começo da rega e cheio no fim, e quem precisa de alguém ganha um contorno laranja. A rega é a um toque: durações prontas (a padrão da configuração, 30 s e 1 min) em cada bloco e no cabeçalho de cada setor, e **Parar a rega** no lugar enquanto ele rega. Um solo sem irrigador mostra só as medidas e o atalho para associar um. Logo abaixo, o caminho do pedido: esperando, confirmado, recusado ou sem resposta. Ao lado dos setores, a lista **Precisa de você** traz o que o sistema não resolve sozinho, já com o botão que resolve: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada (Regar) ou sem irrigador, umidade acima da máxima ou pH fora da faixa do solo, comando recusado ou sem resposta (Pedir de novo) e aparelhos sem solo (Resolver no Cadastro). Abaixo, as próximas regas agendadas e os últimos comandos.
+- **Fazenda:** feita para operar rápido, com o jeito de um app de casa conectada. A página fica centralizada, com um header em pílula no topo: a logo, as três telas num seletor e, à direita, o estado da conexão, o botão de tema claro ou escuro e o de sair. No celular, as telas descem para uma cápsula igual, flutuando no pé da tela: a tela atual aparece com o nome, e as outras só com o ícone. No topo, os setores viram abas. Logo abaixo, uma faixa de resumo de altura fixa, que não pula quando algo muda: quantos estão regando e quais, quantos precisam de você, quantos estão offline (as três partes também filtram os solos), a chuva prevista e **Parar todos**, que fica apagado quando nada rega. Depois, uma régua das próximas 12 horas: a janela da chuva prevista, hachurada, e cada rega agendada marcada no seu horário (passe o mouse ou o foco do teclado para ver qual é). Cada solo é um bloco com o que ele tem de sensor, a umidade média, o pH ou os dois lado a lado, cada um com a sua situação; enquanto rega, o bloco enche de água como uma caixa, vazio no começo da rega e cheio no fim, e quem precisa de alguém ganha um contorno laranja. A rega é a um toque: durações prontas (a padrão da configuração, 30 s e 1 min) em cada bloco e no cabeçalho de cada setor, e **Parar a rega** no lugar enquanto ele rega. Um solo sem irrigador mostra só as medidas e o atalho para associar um. Logo abaixo, o caminho do pedido: esperando, confirmado, recusado ou sem resposta. Ao lado dos setores, a lista **Precisa de você** traz o que o sistema não resolve sozinho, já com o botão que resolve: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada (Regar) ou sem irrigador, umidade acima da máxima ou pH fora da faixa do solo, comando recusado ou sem resposta (Pedir de novo) e aparelhos sem solo (Resolver no Cadastro). Abaixo, as próximas regas agendadas e os últimos comandos.
 - **Solo:** um cubo de terra com a grama, a linha de gotejamento (se tiver irrigador) e os sensores numerados em cima. A terra molhada sobe pelas faces até a umidade média e, enquanto rega, a linha da água corre como uma onda e o fundo atrás do cubo enche de água, como o bloco da Fazenda. Embaixo, o número, a leitura de cada sensor (com o mesmo número do cubo) e as linhas dos limites do solo. Com sensor de pH, aparece também o pH numa escala com a faixa boa marcada; se o solo só tiver pH, ele toma o lugar da umidade. Logo abaixo, a rega com as durações prontas ou outra à escolha. Atalhos para os outros solos do mesmo setor, para passar de um a outro sem voltar à fazenda. Depois o histórico dos últimos 30 minutos, da umidade, do pH ou dos dois, com os trechos de rega e os limites (passe o mouse ou abra a tabela), os agendamentos que o regam, os comandos e o motivo de cada decisão. Sem irrigador, ficam só as medidas.
 - **Agendamentos:** a lista dos agendamentos, que regam solos ou setores inteiros, com a próxima e a última execução, e o formulário para criar ou editar.
 - **Cadastro:** organizada por setor. Cada setor lista os solos, e cada solo mostra a chave da regra automática e o irrigador e os sensores dele, como etiquetas com a última leitura (em % ou em pH). Cada tipo tem o seu ícone e a sua cor: aspersor cinza no irrigador, gota azul na umidade e frasco roxo no pH. Um toque numa etiqueta edita o aparelho; **+ Associar aparelho** traz outro para o solo; **Editar** muda o nome, o setor, quem está no solo e os limites de umidade e pH dele, ou o exclui. Aparelhos sem solo, como os que entraram sozinhos pelo broker, aparecem num aviso no topo, já com o que fazer. **Novo setor**, **Novo aparelho** e **Novo solo** ficam no cabeçalho.
@@ -138,8 +153,12 @@ Ele abre em `http://localhost:4200` e repassa `/api` para a API pelo [proxy.conf
 
 ### API
 
+Todas as rotas pedem a sessão: sem ela, respondem `401`.
+
 | Endpoint | O que faz |
 | --- | --- |
+| `POST /api/entrar` e `POST /api/sair` | Abre e encerra a sessão. O corpo da entrada é `{"usuario": "...", "senha": "..."}` |
+| `GET /api/acesso` | Quem está na sessão |
 | `GET /api/fazenda` | Setores, solos, irrigadores e sensores de uma vez |
 | `GET, POST /api/setores` e `PUT, DELETE /api/setores/{id}` | Setores. Excluir deixa os solos sem setor |
 | `GET, POST /api/solos` e `PUT, DELETE /api/solos/{id}` | Solos: nome, setor, irrigador, sensores e limites. Excluir deixa os aparelhos sem solo |
@@ -163,7 +182,9 @@ Ele abre em `http://localhost:4200` e repassa `/api` para a API pelo [proxy.conf
 Para regar um setor inteiro por 15 s:
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:5080/api/setores/1/comandos -ContentType application/json -Body '{"acao":"ligar","duracaoSegundos":15}'
+$entrada = @{ usuario = "fazenda"; senha = "SUA_PAINEL_SENHA" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:5080/api/entrar -ContentType application/json -Body $entrada -SessionVariable sessao
+Invoke-RestMethod -Method Post -Uri http://localhost:5080/api/setores/1/comandos -WebSession $sessao -ContentType application/json -Body '{"acao":"ligar","duracaoSegundos":15}'
 ```
 
 Como a API trata as falhas:
@@ -172,6 +193,8 @@ Como a API trata as falhas:
 - **Absurda:** gravada com o motivo em `motivoInvalida` e fora das consultas por padrão.
 - **Atrasada:** gravada com o horário em que o sensor mediu, separado do horário em que chegou.
 - **Banco fora do ar:** a API tenta de novo e só confirma a mensagem ao broker depois de gravar.
+
+Cada leitura fica guardada por 7 dias. Depois, viram uma linha por sensor e hora, com a média, o mínimo e o máximo, na tabela `medias_por_hora`. As inválidas saem sem entrar na média.
 
 ### Regra de irrigação
 
@@ -250,6 +273,8 @@ cd backend
 dotnet test
 ```
 
+Rodam em todo pull request, junto com os do painel e com uma conferência do sistema inteiro no Docker ([testes.yml](.github/workflows/testes.yml)).
+
 Cobrem cada caminho da regra (com a média de vários sensores e os agendamentos), o calendário dos agendamentos (dias, janelas, horário de verão), a execução deles (alvos por setor, atrasos, dois na mesma hora), o cadastro (associação, mudança de setor, remoção e volta de um aparelho), o recebimento das mensagens e das confirmações, a leitura da resposta do Open-Meteo, o cache da previsão e os estados de um comando. Usam um relógio falso e, onde precisam de banco, o provedor em memória do EF.
 
 No painel, os testes cobrem as contas feitas na tela: as médias de umidade e de pH, a série que anda com as leituras ao vivo, os trechos de rega tirados dos comandos e a descrição de cada agendamento:
@@ -263,9 +288,10 @@ npx ng test --watch=false
 
 O simulador é uma fazenda: cada irrigador molha uma área, e os sensores daquela área medem a umidade ou o pH dela. A rega puxa o pH um pouco para o neutro, e depois o solo volta ao dele. Cada área seca num ritmo diferente, e cada sensor tem um pequeno desvio próprio. Com `--sensores 2`, os sensores `sensor-01` e `sensor-02` ficam na área do `irrigador-01`, e assim por diante. O sensor de pH leva o número da área: `ph-04` fica na do `irrigador-04`. Quem diz para a API qual sensor é de qual irrigador é o cadastro: trocar a associação no painel muda a média, não a física.
 
-No Docker, as opções vêm do `.env` (`SIMULADOR_IRRIGADORES`, `SIMULADOR_SENSORES`, `SIMULADOR_PH`, `SIMULADOR_SEM_UMIDADE`, `SIMULADOR_UMIDADE`, `SIMULADOR_INTERVALO` e `SIMULADOR_FALHAS`). Fora do Docker:
+No Docker, as opções vêm do `.env` (`SIMULADOR_IRRIGADORES`, `SIMULADOR_SENSORES`, `SIMULADOR_PH`, `SIMULADOR_SEM_UMIDADE`, `SIMULADOR_UMIDADE`, `SIMULADOR_INTERVALO` e `SIMULADOR_FALHAS`). Fora do Docker, o segredo dos aparelhos vai numa variável de ambiente:
 
 ```powershell
+$env:MQTT_SEGREDO_DOS_APARELHOS = "O_MESMO_DO_ENV"
 dotnet run iot/simulador/simulador.cs -- --irrigadores 6 --sensores 3 --umidade 35 --intervalo 2 --falhas 0.1
 ```
 

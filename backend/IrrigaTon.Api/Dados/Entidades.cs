@@ -136,6 +136,31 @@ public class Leitura
     public string? MotivoInvalida { get; init; }
 }
 
+/// <summary>O que sobra das leituras antigas: uma linha por sensor e hora. Só as leituras válidas entram.</summary>
+public class MediaPorHora
+{
+    public required string SensorId { get; init; }
+    public Grandeza Mede { get; init; }
+
+    /// <summary>O começo da hora, em UTC, pelo horário em que o sensor mediu.</summary>
+    public DateTime Hora { get; init; }
+
+    public double Media { get; private set; }
+    public double Minimo { get; private set; }
+    public double Maximo { get; private set; }
+
+    /// <summary>Quantas leituras estão na média.</summary>
+    public int Leituras { get; private set; }
+
+    public void Somar(double valor)
+    {
+        Minimo = Leituras == 0 ? valor : Math.Min(Minimo, valor);
+        Maximo = Leituras == 0 ? valor : Math.Max(Maximo, valor);
+        Leituras++;
+        Media += (valor - Media) / Leituras;
+    }
+}
+
 public enum OrigemDaDecisao { Regra, Agendamento }
 
 /// <summary>

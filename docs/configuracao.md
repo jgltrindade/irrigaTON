@@ -8,6 +8,12 @@ O Docker Compose lê o `.env` da raiz. Copie o `.env.example` e troque as senhas
 | --- | --- | --- |
 | `MYSQL_PASSWORD` | obrigatória | Senha do usuário `irrigaton` no MySQL, que a API usa |
 | `MYSQL_ROOT_PASSWORD` | obrigatória | Senha do `root` do MySQL |
+| `PAINEL_SENHA` | obrigatória | A senha para entrar no painel, com pelo menos 8 caracteres |
+| `PAINEL_USUARIO` | `fazenda` | O usuário para entrar no painel |
+| `MQTT_SENHA_API` | obrigatória | A senha da API no broker |
+| `MQTT_SEGREDO_DOS_APARELHOS` | obrigatória | De onde sai a senha de cada aparelho. Trocar muda a senha de todos |
+| `MQTT_APARELHOS` | vazio | Ids dos aparelhos de verdade, separados por vírgula, além dos simulados |
+| `LEITURAS_DIAS` | `7` | Por quantos dias cada leitura fica guardada antes de virar média por hora. `0` guarda todas |
 | `MYSQL_PORTA` | `3307` | Porta do MySQL na máquina. Não é 3306 para não brigar com um MySQL já instalado |
 | `API_PORTA` | `5080` | Porta da API na máquina |
 | `PAINEL_PORTA` | `8080` | Porta do painel na máquina |
@@ -21,7 +27,7 @@ O Docker Compose lê o `.env` da raiz. Copie o `.env.example` e troque as senhas
 | `SIMULADOR_INTERVALO` | `5` | Segundos entre as leituras |
 | `SIMULADOR_FALHAS` | `0.05` | Chance de falha por leitura, de 0 a 1 |
 
-Sem `MYSQL_PASSWORD` ou `MYSQL_ROOT_PASSWORD`, o Compose para e avisa para copiar o `.env.example`.
+Sem uma das obrigatórias, o Compose para e diz qual falta.
 
 As falhas do simulador são de propósito: leitura duplicada, leitura absurda, leitura atrasada e queda de conexão. Elas mostram como a API se defende. Use `SIMULADOR_FALHAS=0` para uma demonstração sem sustos.
 
@@ -39,7 +45,27 @@ Não fica no arquivo, porque leva a senha. No Docker, o Compose monta a connecti
 | --- | --- | --- |
 | `Host` | `localhost` | Endereço do broker. No Docker vale `mosquitto` |
 | `Porta` | `1883` | |
-| `ClientId` | `irrigaton-api` | Identifica a sessão persistente no broker. Duas APIs com o mesmo id derrubam uma à outra |
+| `ClientId` | `irrigaton-api` | Identifica a sessão persistente num broker de fora. O do projeto usa o nome do usuário no lugar: duas APIs com o mesmo usuário derrubam uma à outra |
+| `Usuario` | `api` | O usuário da API no broker |
+| `Senha` | não fica no arquivo | No Docker, vem da `MQTT_SENHA_API`. Fora dele, do *user-secrets* |
+
+### `Acesso`
+
+Quem entra no painel. Sem uma senha de pelo menos 8 caracteres, a API não inicia.
+
+| Opção | Padrão | O que faz |
+| --- | --- | --- |
+| `Usuario` | `fazenda` | |
+| `Senha` | não fica no arquivo | No Docker, vem da `PAINEL_SENHA`. Fora dele, do *user-secrets* |
+| `DiasDeSessao` | `14` | Quanto dura uma sessão sem uso |
+| `PastaDasChaves` | a do ASP.NET (`/chaves` no Docker) | Onde ficam as chaves que cifram a sessão. Sem elas, todo mundo entra de novo |
+
+### `Leituras`
+
+| Opção | Padrão | O que faz |
+| --- | --- | --- |
+| `DiasDeDetalhe` | `7` | Depois disso, contando de quando a leitura chegou, só ficam as médias por hora. `0` guarda tudo |
+| `LimparACadaMinutos` | `60` | De quanto em quanto tempo a limpeza roda. Também roda quando a API inicia |
 
 ### `Irrigacao`
 
@@ -102,13 +128,24 @@ A faixa boa do pH, para os solos que não definiram a deles. Só muda os avisos 
 
 ## Broker
 
-O `iot/mosquitto/mosquitto.conf` é de desenvolvimento: aceita conexões sem senha e guarda as mensagens em disco (`persistence true`), num volume do Docker. A porta só é publicada em `127.0.0.1`. Num ambiente exposto, ligue usuário e senha (ou certificados) no broker e passe as credenciais para a API e para os aparelhos.
+Fica em `iot/mosquitto/`:
+
+| Arquivo | O que faz |
+| --- | --- |
+| `mosquitto.conf` | Recusa conexões sem senha e guarda as mensagens em disco (`persistence true`), num volume do Docker |
+| `permissoes.acl` | Quem publica e quem recebe em cada tópico |
+| `entrada.sh` | Gera o arquivo de senhas a cada início, a partir do `.env`, e inicia o broker |
+
+O broker conhece os aparelhos do simulador (pela quantidade do `.env`) e os de `MQTT_APARELHOS`. Depois de mudar o `.env`, rode `docker compose up -d` para ele ler de novo.
+
+A porta só é publicada em `127.0.0.1` e a conexão não é cifrada. Num ambiente exposto, ligue o TLS no broker, para as senhas não passarem abertas pela rede.
 
 ## Volumes
 
 | Volume | Conteúdo |
 | --- | --- |
 | `irrigaton_mysql-dados` | O banco |
+| `irrigaton_api-chaves` | As chaves que cifram as sessões do painel |
 | `irrigaton_mosquitto-dados` | As mensagens guardadas pelo broker, como as da sessão da API |
 
 Para começar do zero, apagando os dados: `docker compose down -v`.

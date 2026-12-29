@@ -13,6 +13,7 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
     public DbSet<Sensor> Sensores => Set<Sensor>();
     public DbSet<Irrigador> Irrigadores => Set<Irrigador>();
     public DbSet<Leitura> Leituras => Set<Leitura>();
+    public DbSet<MediaPorHora> MediasPorHora => Set<MediaPorHora>();
     public DbSet<Decisao> Decisoes => Set<Decisao>();
     public DbSet<Comando> Comandos => Set<Comando>();
     public DbSet<Agendamento> Agendamentos => Set<Agendamento>();
@@ -90,6 +91,15 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             e.HasIndex(l => l.MessageId).IsUnique();
             e.HasIndex(l => new { l.SensorId, l.MedidaEm });
             e.HasOne<Sensor>().WithMany().HasForeignKey(l => l.SensorId);
+        });
+
+        model.Entity<MediaPorHora>(e =>
+        {
+            e.ToTable("medias_por_hora");
+            e.HasKey(m => new { m.SensorId, m.Mede, m.Hora });
+            e.Property(m => m.SensorId).HasMaxLength(64);
+            e.Property(m => m.Mede).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Sensor>().WithMany().HasForeignKey(m => m.SensorId);
         });
 
         model.Entity<Decisao>(e =>

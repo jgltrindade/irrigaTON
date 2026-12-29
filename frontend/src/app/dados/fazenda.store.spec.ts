@@ -9,6 +9,7 @@ class FonteFalsa {
   static atual: FonteFalsa;
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
+  readyState = 1;
   private ouvintes = new Map<string, (e: MessageEvent<string>) => void>();
 
   constructor() {
@@ -17,6 +18,10 @@ class FonteFalsa {
 
   addEventListener(tipo: string, ouvir: (e: MessageEvent<string>) => void) {
     this.ouvintes.set(tipo, ouvir);
+  }
+
+  close() {
+    this.readyState = 2;
   }
 
   enviar(tipo: string, dados: unknown) {
@@ -125,6 +130,35 @@ describe('FazendaStore, eventos durante a carga', () => {
     FonteFalsa.atual.enviar('comando', comando('c2', 'Enviado'));
     expect(store.comandos()).toEqual([]);
     expect(store.sensoresPorSolo().get(3)).toEqual([viveiro]);
+  });
+
+  it('quando o navegador desiste da conexão, tenta de novo até a API voltar', async () => {
+    vi.useFakeTimers();
+    try {
+      const primeira = FonteFalsa.atual;
+      let api = () => Promise.reject<{ usuario: string }>(new Error('fora do ar'));
+      Object.assign(TestBed.inject(ApiService), { acesso: () => api() });
+      primeira.readyState = 2;
+      primeira.onerror?.();
+
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(FonteFalsa.atual).toBe(primeira);
+      expect(store.conexao()).toBe('reconectando');
+
+      api = () => Promise.resolve({ usuario: 'fazenda' });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(FonteFalsa.atual).not.toBe(primeira);
+
+      // Sem sessão, para de vez
+      const segunda = FonteFalsa.atual;
+      segunda.onerror?.();
+      store.desligar();
+      expect(segunda.readyState).toBe(2);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(FonteFalsa.atual).toBe(segunda);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('se a carga falha, descarta o que chegou: sozinho, daria uma fazenda pela metade', async () => {

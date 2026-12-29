@@ -1,9 +1,10 @@
 # Sobe as duas stacks de uma vez. Cada uma também sobe sozinha:
-#   docker compose -f iot/compose.yml up -d
+#   docker compose -f iot/compose.yml --env-file .env up -d
 #   docker compose -f backend/compose.yml --env-file .env up -d
 name: irrigaton
 
 include:
   - path: iot/compose.yml
+    env_file: .env
   - path: backend/compose.yml
     env_file: .env

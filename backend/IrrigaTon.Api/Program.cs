@@ -1,10 +1,12 @@
 using System.Text.Json.Serialization;
+using IrrigaTon.Api.Acesso;
 using IrrigaTon.Api.Agendamentos;
 using IrrigaTon.Api.Cadastro;
 using IrrigaTon.Api.Comandos;
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Irrigacao;
+using IrrigaTon.Api.Leituras;
 using IrrigaTon.Api.Mqtt;
 using IrrigaTon.Api.Previsao;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +23,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CanalDeEventos>();
 builder.Services.AddDbContext<IrrigaTonDbContext>(o => o.UseMySQL(conexao));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Quem entra no painel, e o que cada pedido precisa ter
+EndpointsDeAcesso.Configurar(builder);
 
 // MQTT: uma conexão só, que recebe as mensagens e publica os comandos
 builder.Services.Configure<MqttOpcoes>(builder.Configuration.GetSection("Mqtt"));
@@ -47,6 +52,10 @@ builder.Services.Configure<OpcoesDeAgendamento>(builder.Configuration.GetSection
 builder.Services.AddHostedService<AvaliadorDeIrrigacao>();
 builder.Services.AddHostedService<ExecutorDeAgendamentos>();
 
+// As leituras antigas viram médias por hora
+builder.Services.Configure<OpcoesDeLeituras>(builder.Configuration.GetSection("Leituras"));
+builder.Services.AddHostedService<LimpezaDeLeituras>();
+
 var app = builder.Build();
 
 // Em desenvolvimento sempre; no Docker, o compose liga com AplicarMigracoes=true.
@@ -61,6 +70,11 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Aplicar
             app.Services.GetRequiredService<IOptions<OpcoesDeAgendamento>>().Value.Fuso(), CancellationToken.None);
 }
 
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
+
+EndpointsDeAcesso.Mapear(app);
 EndpointsDeCadastro.Mapear(app);
 EndpointsDeOperacao.Mapear(app);
 EndpointsDeAgendamentos.Mapear(app);
