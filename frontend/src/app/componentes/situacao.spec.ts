@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Comando, Irrigador } from '../dados/modelos';
-import { progressoDaRega } from './situacao';
+import { MediaDosSensores } from '../dados/mesclagem';
+import { descreverSensoresDoSolo, progressoDaRega, situacaoDoIrrigador } from './situacao';
 
 const agora = Date.parse('2026-12-19T12:00:00Z');
 const daqui = (segundos: number) => new Date(agora + segundos * 1000).toISOString();
@@ -18,6 +19,40 @@ function ligar(duracaoSegundos: number | null, acao: Comando['acao'] = 'Ligar'):
     estado: 'Confirmado', tentativas: 1, ultimoEnvioEm: null, respondidoEm: null, erro: null,
   };
 }
+
+const media = (valor: number | null, total: number, usados = valor === null ? 0 : total): MediaDosSensores => ({ valor, usados, total });
+const nenhum = media(null, 0);
+
+describe('situacaoDoIrrigador', () => {
+  const parado = irrigador({ ligado: false, desligaEm: null });
+  const situacao = (umidade: MediaDosSensores, ph: MediaDosSensores) =>
+    situacaoDoIrrigador(parado, umidade, ph, agora, 30, 15, { minimo: 5.5, maximo: 6.5 }).texto;
+
+  it('com umidade, fala da umidade, tenha pH ou não', () => {
+    expect(situacao(media(40, 2), nenhum)).toBe('Umidade adequada');
+    expect(situacao(media(20, 2), media(5, 1))).toBe('Solo seco');
+  });
+
+  it('só com pH, fala do pH', () => {
+    expect(situacao(nenhum, media(6, 1))).toBe('pH adequado');
+    expect(situacao(nenhum, media(5, 1))).toBe('pH baixo');
+    expect(situacao(nenhum, media(8, 1))).toBe('pH alto');
+    expect(situacao(nenhum, media(null, 1))).toBe('Sem leitura recente');
+  });
+
+  it('sem nenhum dos dois, avisa', () => {
+    expect(situacao(nenhum, nenhum)).toBe('Sem sensores');
+  });
+});
+
+describe('descreverSensoresDoSolo', () => {
+  it('diz o que o solo tem', () => {
+    expect(descreverSensoresDoSolo(media(40, 2), nenhum)).toBe('Média de 2 sensores');
+    expect(descreverSensoresDoSolo(nenhum, media(6, 1))).toBe('1 sensor de pH');
+    expect(descreverSensoresDoSolo(media(40, 2, 1), media(6, 1))).toBe('1 de 2 sensores de umidade e 1 de pH');
+    expect(descreverSensoresDoSolo(nenhum, nenhum)).toBe('Nenhum sensor associado');
+  });
+});
 
 describe('progressoDaRega', () => {
   it('diz quanto da rega já passou', () => {

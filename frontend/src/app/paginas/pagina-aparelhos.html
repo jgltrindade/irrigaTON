@@ -3,15 +3,15 @@
     <div class="titulo">
       <h1>Aparelhos</h1>
       <p class="suave">
-        Cada sensor mede para um irrigador, e o irrigador decide pela média dos seus sensores.
+        Cada sensor mede para um irrigador, a umidade ou o pH do solo. O irrigador decide pela média dos de umidade.
         Aparelhos novos que se conectam ao broker entram sozinhos, sem setor.
       </p>
     </div>
     <div class="acoes-topo">
       <button type="button" class="botao" [class.aberto]="cadastro() === 'setor'" [attr.aria-expanded]="cadastro() === 'setor'"
               (click)="abrirCadastro('setor')">Novo setor</button>
-      <button type="button" class="botao botao-agua" [attr.aria-expanded]="cadastro() === 'irrigador' || cadastro() === 'sensor'"
-              (click)="abrirCadastro(cadastro() === 'sensor' ? 'sensor' : 'irrigador')">Cadastrar aparelho</button>
+      <button type="button" class="botao botao-agua" [attr.aria-expanded]="cadastro() !== null && cadastro() !== 'setor'"
+              (click)="abrirCadastro(cadastro() === 'setor' ? 'irrigador' : cadastro() ?? 'irrigador')">Cadastrar aparelho</button>
     </div>
   </header>
 
@@ -36,8 +36,10 @@
           <div class="tipo" role="radiogroup" aria-label="Tipo de aparelho">
             <button type="button" role="radio" [attr.aria-checked]="qual === 'irrigador'" [class.ativo]="qual === 'irrigador'"
                     (click)="cadastro.set('irrigador')">Irrigador</button>
-            <button type="button" role="radio" [attr.aria-checked]="qual === 'sensor'" [class.ativo]="qual === 'sensor'"
-                    (click)="cadastro.set('sensor')">Sensor de umidade</button>
+            <button type="button" role="radio" [attr.aria-checked]="qual === 'Umidade'" [class.ativo]="qual === 'Umidade'"
+                    (click)="cadastro.set('Umidade')">Sensor de umidade</button>
+            <button type="button" role="radio" [attr.aria-checked]="qual === 'Ph'" [class.ativo]="qual === 'Ph'"
+                    (click)="cadastro.set('Ph')">Sensor de pH</button>
           </div>
         </div>
 
@@ -63,15 +65,15 @@
             <button type="button" class="botao" (click)="cadastro.set(null)">Fechar</button>
           </form>
         } @else {
-          <form class="campos" (ngSubmit)="cadastrarSensor()">
+          <form class="campos" (ngSubmit)="cadastrarSensor(qual)">
             <label class="campo">
               <span>Id</span>
-              <input name="sensor-id" [(ngModel)]="novoSensor.id" maxlength="64" placeholder="sensor-09" />
+              <input name="sensor-id" [(ngModel)]="novoSensor.id" maxlength="64" [placeholder]="qual === 'Ph' ? 'ph-01' : 'sensor-09'" />
               <span class="ajuda">O mesmo do tópico MQTT do aparelho.</span>
             </label>
             <label class="campo">
               <span>Nome</span>
-              <input name="sensor-nome" [(ngModel)]="novoSensor.nome" maxlength="80" placeholder="Sensor 9" />
+              <input name="sensor-nome" [(ngModel)]="novoSensor.nome" maxlength="80" [placeholder]="qual === 'Ph' ? 'Sensor pH 1' : 'Sensor 9'" />
             </label>
             <label class="campo">
               <span>Mede para</span>
@@ -217,11 +219,11 @@
                   <span class="ponto" [class.desligado]="!s.online" aria-hidden="true"></span>
                   <span class="sr-only">{{ s.online ? 'Online' : 'Offline' }}:</span>
                   {{ s.nome || s.id }}
-                  @if (s.ultimaUmidade !== null) {
-                    <strong>{{ numero(s.ultimaUmidade) }}%</strong>
+                  @if (valor(s) !== null) {
+                    <strong [class.de-ph]="s.mede === 'Ph'">{{ medida(s.mede, valor(s)!) }}</strong>
                     <span class="quando">{{ s.online ? haQuanto(s.ultimaLeituraEm, agora()) : 'offline' }}</span>
                   } @else {
-                    <span class="quando">nunca leu</span>
+                    <span class="quando">{{ s.mede === 'Ph' ? 'pH, ' : '' }}nunca leu</span>
                   }
                 </button>
             }
@@ -229,11 +231,14 @@
               <select class="mais" [attr.aria-label]="'Associar um sensor a ' + (i.nome || i.id)" (change)="associarAqui(i, $event)">
                 <option value="">+ Associar sensor</option>
                 @for (s of outrosSensores(i.id); track s.id) {
-                  <option [value]="s.id">{{ s.nome || s.id }}{{ s.irrigadorId ? ' (hoje mede para ' + nomeDoIrrigador(s.irrigadorId) + ')' : '' }}</option>
+                  <option [value]="s.id">{{ s.nome || s.id }}{{ s.mede === 'Ph' ? ', de pH' : '' }}{{ s.irrigadorId ? ' (hoje mede para ' + nomeDoIrrigador(s.irrigadorId) + ')' : '' }}</option>
                 }
               </select>
             } @else if (!sensoresDo(i.id).length) {
-              <span class="suave">Nenhum sensor. Cadastre um para este irrigador decidir sozinho.</span>
+              <span class="suave">Nenhum sensor. Cadastre um de umidade para este irrigador decidir sozinho.</span>
+            }
+            @if (soPh(i.id)) {
+              <span class="suave nota">Sem sensor de umidade, a regra automática não rega este irrigador.</span>
             }
           </div>
 
@@ -290,8 +295,8 @@
 <!-- A última leitura e a situação de um sensor solto -->
 <ng-template #leitura let-s>
   <span class="leitura" [class.velho]="!leituraRecente(s)">
-    @if (s.ultimaUmidade !== null) {
-      <strong>{{ numero(s.ultimaUmidade) }}%</strong> {{ haQuanto(s.ultimaLeituraEm, agora()) }}
+    @if (valor(s) !== null) {
+      <strong [class.de-ph]="s.mede === 'Ph'">{{ medida(s.mede, valor(s)!) }}</strong> {{ haQuanto(s.ultimaLeituraEm, agora()) }}
     } @else { nunca leu }
   </span>
   @if (s.online) {

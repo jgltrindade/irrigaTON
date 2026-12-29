@@ -4,16 +4,19 @@ import { definirFuso } from './formatos';
 import { Relogio } from './relogio';
 import { calcularPendencias } from './pendencias';
 import {
-  UltimasLeituras, avancarSerie, irrigadorLigado, juntar, mesclarComando, mesclarDecisao, substituir,
+  UltimasLeituras, avancarSerie, irrigadorLigado, juntar, mesclarComando, mesclarDecisao, substituir, ultimoValor,
 } from './mesclagem';
 import {
-  Acao, Agendamento, Comando, Configuracao, Decisao, Irrigador, Leitura, PontoDeUmidade, Previsao, Sensor, Setor,
+  Acao, Agendamento, Comando, Configuracao, Decisao, FaixaDePh, Grandeza, Irrigador, Leitura, PontoDaSerie, Previsao,
+  Sensor, Setor,
 } from './modelos';
 
 export type EstadoDaConexao = 'conectando' | 'ao-vivo' | 'reconectando';
 
 const LIMITE_DA_LISTA = 30;
 const COMANDOS_DA_FAZENDA = 50;
+/** A mesma da API, até a configuração chegar. */
+const FAIXA_DE_PH: FaixaDePh = { minimo: 5.5, maximo: 6.5 };
 
 /**
  * O estado do painel. Carrega tudo pelos GETs e depois só aplica os eventos ao vivo.
@@ -28,7 +31,7 @@ export class FazendaStore {
   private readonly agora = inject(Relogio).agora;
   private fonte: EventSource | null = null;
   private recarga: ReturnType<typeof setTimeout> | null = null;
-  private ultimas: UltimasLeituras = {};
+  private ultimas: Record<Grandeza, UltimasLeituras> = { Umidade: {}, Ph: {} };
   private cargas = 0;
   private retidos: (() => void)[] = [];
   private cadastroCarregado = false;
@@ -47,16 +50,20 @@ export class FazendaStore {
 
   // O irrigador aberto na página de detalhe
   readonly aberto = signal<string | null>(null);
-  readonly serie = signal<PontoDeUmidade[]>([]);
+  readonly series = { Umidade: signal<PontoDaSerie[]>([]), Ph: signal<PontoDaSerie[]>([]) };
   readonly decisoes = signal<Decisao[]>([]);
   readonly comandos = signal<Comando[]>([]);
 
   readonly regras = computed(() => this.configuracao()?.irrigacao ?? null);
   readonly validadeMs = computed(() => (this.regras()?.leituraValidaPorMinutos ?? 2) * 60_000);
 
+  readonly faixaDePh = computed(() => this.configuracao()?.ph ?? FAIXA_DE_PH);
+
+  /** Os sensores de cada irrigador: primeiro os de umidade, depois os de pH. */
   readonly sensoresPorIrrigador = computed(() => {
     const mapa = new Map<string, Sensor[]>();
-    for (const s of this.sensores()) {
+    const emOrdem = [...this.sensores()].sort((a, b) => Number(a.mede === 'Ph') - Number(b.mede === 'Ph'));
+    for (const s of emOrdem) {
       if (!s.irrigadorId) continue;
       mapa.set(s.irrigadorId, [...(mapa.get(s.irrigadorId) ?? []), s]);
     }
@@ -93,6 +100,7 @@ export class FazendaStore {
     validadeMs: this.validadeMs(),
     minima: this.regras()?.umidadeMinima ?? 30,
     critica: this.regras()?.umidadeCritica ?? 15,
+    faixaDePh: this.faixaDePh(),
   }));
 
   readonly regando = computed(() => this.irrigadores().filter((i) => irrigadorLigado(i, this.agora())));
@@ -205,7 +213,8 @@ export class FazendaStore {
   abrirIrrigador(id: string) {
     if (id === this.aberto()) return;
     this.aberto.set(id);
-    this.serie.set([]);
+    this.series.Umidade.set([]);
+    this.series.Ph.set([]);
     this.decisoes.set([]);
     this.comandos.set([]);
     void this.carregarIrrigador(id);
@@ -257,9 +266,11 @@ export class FazendaStore {
     const sensor = this.sensores().find((s) => s.id === l.sensorId);
     if (sensor?.irrigadorId !== aberto) return;
 
-    const { serie, ultimas } = avancarSerie(this.serie(), this.ultimas, l, this.validadeMs(), Date.now());
-    this.ultimas = ultimas;
-    this.serie.set(serie);
+    const { mede } = sensor;
+    const { serie, ultimas } = avancarSerie(
+      mede, this.series[mede](), this.ultimas[mede], l, this.validadeMs(), Date.now());
+    this.ultimas[mede] = ultimas;
+    this.series[mede].set(serie);
   }
 
   private async carregarTudo() {
@@ -295,20 +306,23 @@ export class FazendaStore {
   }
 
   private async carregarIrrigador(id: string) {
-    const [serie, decisoes, comandos] = await Promise.all([
-      this.api.umidade(id, 30),
+    const [umidade, ph, decisoes, comandos] = await Promise.all([
+      this.api.serie(id, 'Umidade', 30),
+      this.api.serie(id, 'Ph', 30),
       this.api.decisoes(id, LIMITE_DA_LISTA),
       this.api.comandos(id, LIMITE_DA_LISTA),
     ]);
     if (id !== this.aberto()) return; // trocou de irrigador no meio
 
-    // A série ao vivo continua da última leitura conhecida de cada sensor
-    this.ultimas = Object.fromEntries(
+    // As séries ao vivo continuam da última leitura conhecida de cada sensor
+    const conhecidas = (mede: Grandeza): UltimasLeituras => Object.fromEntries(
       (this.sensoresPorIrrigador().get(id) ?? [])
-        .filter((s) => s.ultimaLeituraEm && s.ultimaUmidade !== null)
-        .map((s) => [s.id, { em: Date.parse(s.ultimaLeituraEm!), umidade: s.ultimaUmidade! }]),
+        .filter((s) => s.mede === mede && s.ultimaLeituraEm && ultimoValor(s) !== null)
+        .map((s) => [s.id, { em: Date.parse(s.ultimaLeituraEm!), valor: ultimoValor(s)! }]),
     );
-    this.serie.set(serie);
+    this.ultimas = { Umidade: conhecidas('Umidade'), Ph: conhecidas('Ph') };
+    this.series.Umidade.set(umidade);
+    this.series.Ph.set(ph);
     this.decisoes.set(decisoes);
     this.comandos.set(comandos);
   }

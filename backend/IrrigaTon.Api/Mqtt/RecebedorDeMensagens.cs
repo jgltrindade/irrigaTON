@@ -50,6 +50,13 @@ public class RecebedorDeMensagens(
     {
         if (Ler<Telemetria>(id, conteudo) is not { } t) return;
 
+        // Cada sensor mede uma coisa só: o campo que veio diz qual é
+        if (t.Mede is not { } grandeza)
+        {
+            log.LogWarning("Telemetria de {Id} ignorada: mande umidadeSolo ou ph, um dos dois", id);
+            return;
+        }
+
         if (t.DeviceId != id)
         {
             log.LogWarning("Telemetria de {Id} ignorada: o deviceId não bate com o tópico", id);
@@ -66,14 +73,23 @@ public class RecebedorDeMensagens(
         var agora = Agora;
         if (await ObterOuCadastrarAsync<Sensor>(id, agora, ct) is not { } sensor) return;
 
+        // Quem sabe o que o aparelho mede é ele mesmo: na primeira leitura, o cadastro se acerta.
+        // Depois disso, uma leitura da outra grandeza é defeito, e não mudança.
+        if (sensor.Mede != grandeza && !await db.Leituras.AnyAsync(l => l.SensorId == id, ct))
+        {
+            sensor.PassarAMedir(grandeza);
+            log.LogInformation("{Id} é um sensor de {Grandeza}", id, Nome(grandeza));
+        }
+
         var medidaEm = t.Timestamp.UtcDateTime;
-        var motivo = MotivoParaInvalidar(t, agora);
+        var motivo = MotivoParaInvalidar(t, sensor.Mede, agora);
 
         // Leituras guardadas durante uma queda chegam atrasadas: a última leitura só anda para a frente.
         if (motivo is null && (sensor.UltimaLeituraEm is null || medidaEm > sensor.UltimaLeituraEm))
         {
             sensor.UltimaLeituraEm = medidaEm;
             sensor.UltimaUmidade = t.UmidadeSolo;
+            sensor.UltimoPh = t.Ph;
             sensor.UltimaTemperatura = t.Temperatura;
         }
 
@@ -84,6 +100,7 @@ public class RecebedorDeMensagens(
             MedidaEm = medidaEm,
             RecebidaEm = agora,
             UmidadeSolo = t.UmidadeSolo,
+            Ph = t.Ph,
             Temperatura = t.Temperatura,
             MotivoInvalida = motivo
         };
@@ -94,7 +111,7 @@ public class RecebedorDeMensagens(
         eventos.Publicar(TipoDeEvento.Sensor, sensor);
 
         if (motivo is null)
-            log.LogDebug("{Id}: umidade {Umidade}%, {Temperatura}°C", id, t.UmidadeSolo, t.Temperatura);
+            log.LogDebug("{Id}: {Grandeza} {Valor}, {Temperatura}°C", id, Nome(grandeza), t.UmidadeSolo ?? t.Ph, t.Temperatura);
         else
             log.LogWarning("{Id}: leitura inválida gravada, {Motivo}", id, motivo);
     }
@@ -230,16 +247,30 @@ public class RecebedorDeMensagens(
         }
     }
 
-    private static string? MotivoParaInvalidar(Telemetria t, DateTime agora) => t switch
+    private static string? MotivoParaInvalidar(Telemetria t, Grandeza esperada, DateTime agora) => t switch
     {
+        _ when t.Mede != esperada => $"leitura de {Nome(t.Mede!.Value)} num sensor de {Nome(esperada)}",
         { UmidadeSolo: < 0 or > 100 } => "umidade fora de 0 a 100%",
+        { Ph: < 0 or > 14 } => "pH fora de 0 a 14",
         { Temperatura: < -20 or > 60 } => "temperatura fora de -20 a 60 °C",
         _ when t.Timestamp.UtcDateTime > agora.AddMinutes(5) => "horário no futuro",
         _ => null
     };
 
+    private static string Nome(Grandeza grandeza) => grandeza == Grandeza.Ph ? "pH" : "umidade";
+
     private record Telemetria(
-        Guid MessageId, string DeviceId, DateTimeOffset Timestamp, double UmidadeSolo, double Temperatura);
+        Guid MessageId, string DeviceId, DateTimeOffset Timestamp, double Temperatura,
+        double? UmidadeSolo = null, double? Ph = null)
+    {
+        /// <summary>Nulo quando não veio nenhum dos dois campos, ou vieram os dois.</summary>
+        public Grandeza? Mede => (UmidadeSolo, Ph) switch
+        {
+            (not null, null) => Grandeza.Umidade,
+            (null, not null) => Grandeza.Ph,
+            _ => null
+        };
+    }
 
     private record EstadoInformado(bool Ligado, DateTimeOffset? DesligaEm, DateTimeOffset Timestamp);
 

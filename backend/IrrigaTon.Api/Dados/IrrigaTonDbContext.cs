@@ -47,6 +47,7 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
 
         model.Entity<Sensor>(e =>
         {
+            e.Property(s => s.Mede).HasConversion<string>().HasMaxLength(20);
             e.HasOne<Irrigador>().WithMany().HasForeignKey(s => s.IrrigadorId).OnDelete(DeleteBehavior.Restrict);
         });
 

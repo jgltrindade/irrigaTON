@@ -1,6 +1,6 @@
 # Documentação do IrrigaTON
 
-O IrrigaTON decide sozinho quando regar cada área de uma fazenda. Sensores de umidade do solo mandam leituras por MQTT. Uma API em .NET junta as leituras de cada irrigador e consulta a previsão de chuva do Open-Meteo. Com isso, ela manda o irrigador ligar ou esperar e confirma cada comando com o próprio aparelho. Um painel em Angular mostra tudo ao vivo e permite regar com um toque.
+O IrrigaTON decide sozinho quando regar cada área de uma fazenda. Sensores de umidade e de pH do solo mandam leituras por MQTT. Uma API em .NET junta as leituras de umidade de cada irrigador e consulta a previsão de chuva do Open-Meteo. Com isso, ela manda o irrigador ligar ou esperar e confirma cada comando com o próprio aparelho. Um painel em Angular mostra tudo ao vivo e permite regar com um toque.
 
 ## Para quem usa
 

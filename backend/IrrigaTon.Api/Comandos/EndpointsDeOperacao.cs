@@ -25,7 +25,8 @@ public static class EndpointsDeOperacao
                 .ToListAsync(ct));
         });
 
-        app.MapGet("/api/irrigadores/{id}/umidade", SerieDoIrrigador);
+        app.MapGet("/api/irrigadores/{id}/umidade", SerieDeUmidade);
+        app.MapGet("/api/irrigadores/{id}/ph", SerieDePh);
 
         app.MapGet("/api/decisoes", async (IrrigaTonDbContext db, CancellationToken ct, int limite = 50) =>
             await db.Decisoes.AsNoTracking()
@@ -79,9 +80,11 @@ public static class EndpointsDeOperacao
 
         // Os limites que o painel desenha, para não ficarem duplicados no frontend
         app.MapGet("/api/configuracao", (
-            IOptionsMonitor<RegrasDeIrrigacao> regras, IOptionsMonitor<OpcoesDeAgendamento> agendamentos) => Results.Ok(new
+            IOptionsMonitor<RegrasDeIrrigacao> regras, IOptionsMonitor<FaixaDePh> ph,
+            IOptionsMonitor<OpcoesDeAgendamento> agendamentos) => Results.Ok(new
         {
             Irrigacao = regras.CurrentValue,
+            Ph = ph.CurrentValue,
             DuracaoMaximaSegundos = Comando.DuracaoMaximaSegundos,
             agendamentos.CurrentValue.FusoHorario,
             IntervaloMinimoMinutos = PedidoDeAgendamento.IntervaloMinimoMinutos
@@ -92,10 +95,22 @@ public static class EndpointsDeOperacao
             TypedResults.ServerSentEvents(eventos.AssinarAsync(ct)));
     }
 
-    /// <summary>A média dos sensores associados hoje ao irrigador, nos últimos minutos.</summary>
-    public static async Task<IResult> SerieDoIrrigador(
+    /// <summary>A média dos sensores de umidade associados hoje ao irrigador, nos últimos minutos.</summary>
+    public static Task<IResult> SerieDeUmidade(
         string id, IrrigaTonDbContext db, IOptionsMonitor<RegrasDeIrrigacao> regras, TimeProvider relogio,
-        CancellationToken ct, int minutos = 30)
+        CancellationToken ct, int minutos = 30) =>
+        SerieDoIrrigador(id, Grandeza.Umidade, SerieDoSolo.DeUmidade, db, regras, relogio, minutos, ct);
+
+    /// <summary>A média dos sensores de pH associados hoje ao irrigador, nos últimos minutos.</summary>
+    public static Task<IResult> SerieDePh(
+        string id, IrrigaTonDbContext db, IOptionsMonitor<RegrasDeIrrigacao> regras, TimeProvider relogio,
+        CancellationToken ct, int minutos = 30) =>
+        SerieDoIrrigador(id, Grandeza.Ph, SerieDoSolo.DePh, db, regras, relogio, minutos, ct);
+
+    private static async Task<IResult> SerieDoIrrigador<T>(
+        string id, Grandeza grandeza, Func<IEnumerable<Leitura>, DateTime, TimeSpan, List<T>> calcular,
+        IrrigaTonDbContext db, IOptionsMonitor<RegrasDeIrrigacao> regras, TimeProvider relogio, int minutos,
+        CancellationToken ct)
     {
         if (!await db.Irrigadores.AnyAsync(i => i.Id == id, ct)) return Results.NotFound();
 
@@ -105,10 +120,10 @@ public static class EndpointsDeOperacao
         // Um pouco antes do início, para o primeiro ponto já ter a média de todos os sensores
         var leituras = await db.Leituras.AsNoTracking()
             .Where(l => l.MotivoInvalida == null && l.MedidaEm >= desde - validade
-                && db.Sensores.Any(s => s.Id == l.SensorId && s.IrrigadorId == id && s.RemovidoEm == null))
+                && db.Sensores.Any(s => s.Id == l.SensorId && s.IrrigadorId == id && s.Mede == grandeza && s.RemovidoEm == null))
             .ToListAsync(ct);
 
-        return Results.Ok(SerieDeUmidade.Calcular(leituras, desde, validade));
+        return Results.Ok(calcular(leituras, desde, validade));
     }
 
     // Comando manual. Responde 202 na hora: o envio e a confirmação acontecem depois,

@@ -1,6 +1,7 @@
 import {
   Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, viewChild, viewChildren,
 } from '@angular/core';
+import { Grandeza } from '../dados/modelos';
 import { AguaDoCubo, CAMADAS_DA_FRENTE } from './agua-do-cubo';
 
 // O cubo isométrico, em unidades do viewBox: o topo é um losango e as duas faces descem PROFUNDIDADE.
@@ -95,13 +96,16 @@ let proximo = 0;
         <polyline class="camada" [attr.points]="c" />
       }
 
-      @if (detalhado()) {
+      @if (detalhado() && comLimites()) {
         @for (marca of marcas(); track marca.nome) {
           <polyline class="marca" [class.na-molhada]="marca.molhada" [attr.points]="marca.pontos" />
         }
       }
 
-      <path #linha class="linha-da-agua" />
+      <!-- Recortada nas faces, para as pontas redondas da linha não passarem do cubo -->
+      <g [attr.clip-path]="'url(#' + id + '-faces)'">
+        <path #linha class="linha-da-agua" />
+      </g>
 
       <!-- o topo: grama, capim e, no detalhado, a linha de gotejamento e os sensores -->
       <polygon class="grama" [class.regada]="regando()" [attr.points]="topo" />
@@ -124,9 +128,15 @@ let proximo = 0;
 
         @for (s of posicoes(); track s.numero) {
           <line class="haste-do-sensor" [attr.x1]="s.x" [attr.y1]="s.y - 24" [attr.x2]="s.x" [attr.y2]="s.y - 33" />
-          <rect class="sensor" [attr.x]="s.x - 10" [attr.y]="s.y - 24" width="20" height="24" rx="6" />
-          <circle class="luz" [attr.cx]="s.x" [attr.cy]="s.y - 15" r="2.8" />
-          <circle class="numero" [attr.cx]="s.x" [attr.cy]="s.y - 44" r="11" />
+          @if (s.mede === 'Ph') {
+            <!-- A sonda de pH: um bastão com a ponta de vidro para dentro da terra -->
+            <circle class="vidro" [attr.cx]="s.x" [attr.cy]="s.y - 2" r="5" />
+            <rect class="sonda" [attr.x]="s.x - 6" [attr.y]="s.y - 27" width="12" height="23" rx="4" />
+          } @else {
+            <rect class="sensor" [attr.x]="s.x - 10" [attr.y]="s.y - 24" width="20" height="24" rx="6" />
+            <circle class="luz" [attr.cx]="s.x" [attr.cy]="s.y - 15" r="2.8" />
+          }
+          <circle class="numero" [class.de-ph]="s.mede === 'Ph'" [attr.cx]="s.x" [attr.cy]="s.y - 44" r="11" />
           <text class="numero-texto" [attr.x]="s.x" [attr.y]="s.y - 39.8" text-anchor="middle">{{ s.numero }}</text>
         }
       }
@@ -252,7 +262,10 @@ let proximo = 0;
 
     .sensor { fill: var(--sensor); }
     .luz { fill: var(--sensor-luz); }
+    .sonda { fill: var(--ph); }
+    .vidro { fill: var(--ph-clara); stroke: var(--ph); stroke-width: 1.5; }
     .numero { fill: var(--tinta); }
+    .numero.de-ph { fill: var(--ph); }
 
     .numero-texto {
       fill: var(--painel);
@@ -319,8 +332,10 @@ export class CuboDeTerra {
   readonly detalhado = input(false);
   readonly minima = input(30);
   readonly critica = input(15);
-  /** Quantos sensores desenhar no topo (só no detalhado). */
-  readonly sensores = input(0);
+  /** As linhas de 30% e 15% (só no detalhado): sem sensor de umidade, elas não dizem nada. */
+  readonly comLimites = input(true);
+  /** Os sensores a desenhar no topo, pelo que cada um mede (só no detalhado). */
+  readonly sensores = input<readonly Grandeza[]>([]);
   /** A descrição para leitores de tela; vazio deixa o desenho como enfeite. */
   readonly rotulo = input('');
 
@@ -431,11 +446,12 @@ export class CuboDeTerra {
 
   /** Os sensores numa linha do topo, longe da mangueira, com o número de cada um. */
   protected readonly posicoes = computed(() => {
-    const n = this.sensores();
-    return Array.from({ length: n }, (_, i) => {
+    const sensores = this.sensores();
+    const n = sensores.length;
+    return sensores.map((mede, i) => {
       const b = n === 1 ? 0.5 : 0.85 - (0.7 * i) / (n - 1);
       const [x, y] = noTopo(0.76, b);
-      return { numero: i + 1, x, y };
+      return { numero: i + 1, mede, x, y };
     });
   });
 }

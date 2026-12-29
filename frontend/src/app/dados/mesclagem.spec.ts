@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  avancarSerie, descreverQuando, mesclarComando, trechosDeRega, umidadeMedia,
+  avancarSerie, descreverQuando, mesclarComando, phMedio, trechosDeRega, umidadeMedia,
 } from './mesclagem';
 import { Agendamento, Comando, Leitura, Sensor } from './modelos';
 
@@ -17,13 +17,17 @@ function comando(id: string, segundosAtras: number, extra: Partial<Comando> = {}
 
 function sensor(id: string, umidade: number | null, segundosAtras: number, online = true): Sensor {
   return {
-    id, tipo: 'Sensor', nome: id, setorId: 1, online, criadoEm: iso(9999), removidoEm: null,
-    irrigadorId: 'irrigador-01', ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimaTemperatura: 25,
+    id, tipo: 'Sensor', mede: 'Umidade', nome: id, setorId: 1, online, criadoEm: iso(9999), removidoEm: null,
+    irrigadorId: 'irrigador-01', ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimoPh: null, ultimaTemperatura: 25,
   };
 }
 
+function sensorDePh(id: string, ph: number, segundosAtras: number): Sensor {
+  return { ...sensor(id, null, segundosAtras), mede: 'Ph', ultimoPh: ph };
+}
+
 function leitura(sensorId: string, segundosAtras: number, umidadeSolo: number, motivoInvalida: string | null = null): Leitura {
-  return { id: Math.random(), sensorId, medidaEm: iso(segundosAtras), recebidaEm: iso(segundosAtras), umidadeSolo, temperatura: 25, motivoInvalida };
+  return { id: Math.random(), sensorId, medidaEm: iso(segundosAtras), recebidaEm: iso(segundosAtras), umidadeSolo, ph: null, temperatura: 25, motivoInvalida };
 }
 
 describe('umidadeMedia', () => {
@@ -37,18 +41,45 @@ describe('umidadeMedia', () => {
   });
 });
 
+describe('umidade e pH no mesmo solo', () => {
+  it('cada média só conta os sensores da sua grandeza', () => {
+    const sensores = [sensor('a', 40, 10), sensorDePh('p1', 5.8, 10), sensorDePh('p2', 6.3, 10), sensorDePh('p3', 9, 500)];
+    expect(umidadeMedia(sensores, agora, 120_000)).toEqual({ valor: 40, usados: 1, total: 1 });
+    expect(phMedio(sensores, agora, 120_000)).toEqual({ valor: 6.1, usados: 2, total: 3 });
+  });
+
+  it('um solo só com pH não tem umidade, e o contrário também vale', () => {
+    expect(umidadeMedia([sensorDePh('p1', 6, 10)], agora, 120_000)).toEqual({ valor: null, usados: 0, total: 0 });
+    expect(phMedio([sensor('a', 40, 10)], agora, 120_000)).toEqual({ valor: null, usados: 0, total: 0 });
+  });
+});
+
 describe('avancarSerie', () => {
   it('cada leitura vira a média da última leitura de cada sensor', () => {
     let estado = { serie: [], ultimas: {} } as ReturnType<typeof avancarSerie>;
-    estado = avancarSerie(estado.serie, estado.ultimas, leitura('a', 20, 40), 120_000, agora);
-    estado = avancarSerie(estado.serie, estado.ultimas, leitura('b', 10, 20), 120_000, agora);
-    expect(estado.serie.map((p) => [p.umidade, p.sensores])).toEqual([[40, 1], [30, 2]]);
+    estado = avancarSerie('Umidade', estado.serie, estado.ultimas, leitura('a', 20, 40), 120_000, agora);
+    estado = avancarSerie('Umidade', estado.serie, estado.ultimas, leitura('b', 10, 20), 120_000, agora);
+    expect(estado.serie.map((p) => [p.valor, p.sensores])).toEqual([[40, 1], [30, 2]]);
+  });
+
+  it('a série de pH anda só com as leituras de pH', () => {
+    const dePh = (id: string, segundos: number, ph: number): Leitura => ({ ...leitura(id, segundos, 0), umidadeSolo: null, ph });
+    let estado = avancarSerie('Ph', [], {}, dePh('p1', 20, 6), 120_000, agora);
+    estado = avancarSerie('Ph', estado.serie, estado.ultimas, dePh('p2', 10, 5.25), 120_000, agora);
+    estado = avancarSerie('Ph', estado.serie, estado.ultimas, leitura('a', 5, 40), 120_000, agora);
+    expect(estado.serie.map((p) => [p.valor, p.sensores])).toEqual([[6, 1], [5.63, 2]]);
+  });
+
+  it('a de umidade ignora leituras de pH', () => {
+    const inicio = avancarSerie('Umidade', [], {}, leitura('a', 10, 40), 120_000, agora);
+    const dePh: Leitura = { ...leitura('p1', 5, 0), umidadeSolo: null, ph: 6 };
+    expect(avancarSerie('Umidade', inicio.serie, inicio.ultimas, dePh, 120_000, agora)).toEqual(inicio);
   });
 
   it('deixa de fora leituras inválidas e atrasadas', () => {
-    const inicio = avancarSerie([], {}, leitura('a', 10, 40), 120_000, agora);
-    expect(avancarSerie(inicio.serie, inicio.ultimas, leitura('b', 5, 999, 'fora da faixa'), 120_000, agora)).toEqual(inicio);
-    expect(avancarSerie(inicio.serie, inicio.ultimas, leitura('b', 60, 20), 120_000, agora)).toEqual(inicio);
+    const inicio = avancarSerie('Umidade', [], {}, leitura('a', 10, 40), 120_000, agora);
+    expect(avancarSerie('Umidade', inicio.serie, inicio.ultimas, leitura('b', 5, 999, 'fora da faixa'), 120_000, agora)).toEqual(inicio);
+    expect(avancarSerie('Umidade', inicio.serie, inicio.ultimas, leitura('b', 60, 20), 120_000, agora)).toEqual(inicio);
   });
 });
 

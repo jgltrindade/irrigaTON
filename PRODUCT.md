@@ -14,7 +14,7 @@ Inside the product's own story, the panel is used by whoever runs the irrigation
 
 ## Product Purpose
 
-IrrigaTON is smart irrigation for a farm with many irrigators and soil-moisture sensors. Simulated devices report soil moisture over MQTT; the backend combines the average moisture per irrigator with the Open-Meteo rain forecast and decides, every few seconds, whether to water. People can also water by hand, by sector, or on a schedule.
+IrrigaTON is smart irrigation for a farm with many irrigators and soil sensors (moisture and pH). Simulated devices report readings over MQTT; the backend combines the average moisture per irrigator with the Open-Meteo rain forecast and decides, every few seconds, whether to water. People can also water by hand, by sector, or on a schedule.
 
 Success for the panel: in one look a visitor sees the farm alive (readings arriving in real time), what is watering, what needs a person, and can water or stop with one click.
 
@@ -24,7 +24,7 @@ A complete, working integration between systems: IoT devices over MQTT, a .NET A
 
 ## Operating Context
 
-- Farm model: sectors (setores) group irrigators; each irrigator has zero or more sensors; a sensor belongs to at most one irrigator; the rule uses the average of its sensors.
+- Farm model: sectors (setores) group irrigators; each irrigator has zero or more sensors; a sensor belongs to at most one irrigator; each sensor measures either moisture or pH, and an irrigator can have only one kind or both. The rule uses the average of the moisture sensors; pH only informs and warns when out of range (5.5 to 6.5 by default).
 - Thresholds: minimum moisture 30% and critical 15% by default; manual watering takes preset durations (default, 30 s, 1 min) up to a configured maximum.
 - Schedules run at times of day or in intervals, in the farm time zone (America/Sao_Paulo), optionally skipping when rain is forecast or the soil is already wet.
 - Commands travel to devices and come back confirmed, refused, or without answer.
@@ -33,7 +33,7 @@ A complete, working integration between systems: IoT devices over MQTT, a .NET A
 ## Capabilities and Constraints
 
 - Stack: Angular 22 standalone with signals, served by nginx; .NET 10 API; MySQL; Mosquitto; Docker Compose.
-- All data in the demo comes from the simulator (demo farm with 2 sectors, 4 irrigators, 8 sensors).
+- All data in the demo comes from the simulator (demo farm with 2 sectors, 5 irrigators, 8 moisture sensors, 2 pH sensors).
 - Interface language: Brazilian Portuguese.
 
 ## Brand Commitments

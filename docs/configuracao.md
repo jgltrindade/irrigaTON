@@ -11,10 +11,12 @@ O Docker Compose lê o `.env` da raiz. Copie o `.env.example` e troque as senhas
 | `MYSQL_PORTA` | `3307` | Porta do MySQL na máquina. Não é 3306 para não brigar com um MySQL já instalado |
 | `API_PORTA` | `5080` | Porta da API na máquina |
 | `PAINEL_PORTA` | `8080` | Porta do painel na máquina |
-| `DEMONSTRACAO` | `true` | Com o banco vazio, cadastra a fazenda de exemplo: Talhão Norte e Talhão Sul, 4 irrigadores com 2 sensores cada e 2 agendamentos |
+| `DEMONSTRACAO` | `true` | Com o banco vazio, cadastra a fazenda de exemplo: Talhão Norte e Talhão Sul, 5 irrigadores (três só com sensores de umidade, um com umidade e pH, e um só com pH) e 2 agendamentos |
 | `MQTT_HOST` | `mosquitto` | Onde a API acha o broker. Mude para usar um broker de fora |
-| `SIMULADOR_IRRIGADORES` | `4` | Quantos irrigadores o simulador cria |
-| `SIMULADOR_SENSORES` | `2` | Quantos sensores na área de cada irrigador |
+| `SIMULADOR_IRRIGADORES` | `5` | Quantos irrigadores o simulador cria |
+| `SIMULADOR_SENSORES` | `2` | Quantos sensores de umidade na área de cada irrigador |
+| `SIMULADOR_PH` | `4,5` | Em quais áreas há um sensor de pH. Vazio para nenhuma |
+| `SIMULADOR_SEM_UMIDADE` | `5` | Quais áreas ficam sem sensores de umidade. Vazio para nenhuma |
 | `SIMULADOR_UMIDADE` | `45` | Umidade inicial do solo, em % |
 | `SIMULADOR_INTERVALO` | `5` | Segundos entre as leituras |
 | `SIMULADOR_FALHAS` | `0.05` | Chance de falha por leitura, de 0 a 1 |
@@ -53,6 +55,15 @@ Os limites da regra automática. O painel lê os mesmos valores por `GET /api/co
 | `ChuvaMinimaMm` | `2` | Chuva prevista que faz adiar a rega |
 | `ProbabilidadeMinima` | `60` | Em %. Chance mínima de chuva para adiar |
 | `IntervaloDeAvaliacaoSegundos` | `30` | De quanto em quanto tempo a regra roda |
+
+### `Ph`
+
+A faixa boa do pH do solo. Só muda os avisos do painel; a regra não usa.
+
+| Opção | Padrão | O que faz |
+| --- | --- | --- |
+| `Minimo` | `5.5` | Abaixo disto, o pH está baixo |
+| `Maximo` | `6.5` | Acima disto, o pH está alto |
 
 ### `Comandos`
 

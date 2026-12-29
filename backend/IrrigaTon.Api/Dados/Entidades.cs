@@ -32,15 +32,36 @@ public abstract class Aparelho
     public DateTime? RemovidoEm { get; set; }
 }
 
+/// <summary>O que um sensor mede. Cada sensor mede uma coisa só, e um solo pode ter os dois tipos, um deles ou nenhum.</summary>
+public enum Grandeza { Umidade, Ph }
+
 public class Sensor : Aparelho
 {
+    /// <summary>Só os de umidade entram na regra de irrigação. Os de pH informam, e não decidem.</summary>
+    public Grandeza Mede { get; set; }
+
     /// <summary>O irrigador que molha a área deste sensor. Nulo quando está desassociado.</summary>
     public string? IrrigadorId { get; set; }
 
     // A última leitura válida, guardada aqui para a regra e o painel não consultarem as leituras toda hora
     public DateTime? UltimaLeituraEm { get; set; }
+
+    /// <summary>Em %, só nos sensores de umidade.</summary>
     public double? UltimaUmidade { get; set; }
+
+    /// <summary>De 0 a 14, só nos sensores de pH.</summary>
+    public double? UltimoPh { get; set; }
+
     public double? UltimaTemperatura { get; set; }
+
+    /// <summary>Passa a medir outra coisa: a última leitura era da grandeza antiga, e deixa de valer.</summary>
+    public void PassarAMedir(Grandeza grandeza)
+    {
+        if (Mede == grandeza) return;
+        Mede = grandeza;
+        UltimaLeituraEm = null;
+        UltimaUmidade = UltimoPh = UltimaTemperatura = null;
+    }
 }
 
 public class Irrigador : Aparelho
@@ -73,7 +94,13 @@ public class Leitura
     public DateTime MedidaEm { get; init; }
 
     public DateTime RecebidaEm { get; init; }
-    public double UmidadeSolo { get; init; }
+
+    /// <summary>Em %. Nulo quando a leitura é de um sensor de pH.</summary>
+    public double? UmidadeSolo { get; init; }
+
+    /// <summary>De 0 a 14. Nulo quando a leitura é de um sensor de umidade.</summary>
+    public double? Ph { get; init; }
+
     public double Temperatura { get; init; }
 
     /// <summary>Nulo quando a leitura é válida.</summary>

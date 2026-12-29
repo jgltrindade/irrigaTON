@@ -78,7 +78,7 @@ sequenceDiagram
   S->>B: irrigacao/sensores/sensor-01/telemetria (QoS 1)
   B->>A: entrega a mensagem
   A->>A: valida, descarta se o messageId já existe
-  A->>D: grava a leitura e a última umidade do sensor
+  A->>D: grava a leitura e a última medida do sensor
   A-->>B: confirma (só depois de gravar)
   A-->>P: eventos "leitura" e "sensor"
 ```
@@ -129,13 +129,13 @@ erDiagram
 | Tabela | Conteúdo | Índices e regras |
 | --- | --- | --- |
 | `setores` | Id e nome | Nome único. Excluir um setor deixa os aparelhos sem setor |
-| `aparelhos` | Sensores e irrigadores na mesma tabela, separados pela coluna `Tipo` | O `Id` é o do tópico MQTT. Remover só preenche `RemovidoEm`, para guardar o histórico |
-| `leituras` | Umidade e temperatura, com o horário em que o sensor mediu e o horário em que chegou | `MessageId` único; índice por sensor e horário. Leituras absurdas ficam com o motivo em `MotivoInvalida` |
+| `aparelhos` | Sensores e irrigadores na mesma tabela, separados pela coluna `Tipo`. Nos sensores, `Mede` diz se é de umidade ou de pH | O `Id` é o do tópico MQTT. Remover só preenche `RemovidoEm`, para guardar o histórico |
+| `leituras` | Umidade ou pH, e temperatura, com o horário em que o sensor mediu e o horário em que chegou | `MessageId` único; índice por sensor e horário. Leituras absurdas ficam com o motivo em `MotivoInvalida` |
 | `decisoes` | Cada decisão, com a umidade, os sensores usados e a previsão que valiam na hora | Índice por irrigador e horário |
 | `comandos` | Ligar ou desligar, a origem, o estado e as tentativas | `Estado` é token de concorrência; índice por estado e horário para o despachante |
 | `agendamentos` | Tipo, horários ou intervalo, dias, duração e alvos | Índice por `Ativo` e `ProximaExecucaoEm`, que o executor consulta a cada 10 s |
 
-O sensor guarda a última leitura válida (`UltimaUmidade`, `UltimaLeituraEm`). Assim, a regra e o painel não precisam consultar a tabela de leituras a cada rodada. A última leitura só anda para a frente: uma leitura antiga que chega atrasada é gravada, mas não substitui a mais nova.
+O sensor guarda a última leitura válida (`UltimaUmidade` ou `UltimoPh`, e `UltimaLeituraEm`). Assim, a regra e o painel não precisam consultar a tabela de leituras a cada rodada. A última leitura só anda para a frente: uma leitura antiga que chega atrasada é gravada, mas não substitui a mais nova.
 
 As migrações ficam em `backend/IrrigaTon.Api/Dados/Migracoes`. A API aplica as pendentes ao iniciar, em desenvolvimento ou quando `AplicarMigracoes=true` (como no Docker).
 

@@ -101,6 +101,7 @@
                       [validadeMs]="store.validadeMs()"
                       [minima]="regras?.umidadeMinima ?? 30"
                       [critica]="regras?.umidadeCritica ?? 15"
+                      [faixaDePh]="store.faixaDePh()"
                       [pendencia]="pendenciaPorIrrigador().get(i.id) ?? null" />
                   </li>
                 }

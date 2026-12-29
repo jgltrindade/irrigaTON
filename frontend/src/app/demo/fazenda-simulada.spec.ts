@@ -43,11 +43,37 @@ describe('FazendaSimulada', () => {
 
   it('abre com meia hora de histórico: leituras, decisões da regra e regas', () => {
     const { irrigadores, sensores } = get<Fazenda>('fazenda');
-    expect(irrigadores).toHaveLength(4);
+    expect(irrigadores).toHaveLength(5);
     expect(sensores.filter((s) => s.online).every((s) => s.ultimaLeituraEm)).toBe(true);
     expect(get<Decisao[]>('decisoes').some((d) => d.regar && d.origem === 'Regra')).toBe(true);
     expect(get<Comando[]>('comandos').every((c) => c.estado === 'Confirmado')).toBe(true);
     expect(get<unknown[]>('irrigadores/irrigador-01/umidade', { minutos: '30' }).length).toBeGreaterThan(100);
+  });
+
+  it('tem um solo só com umidade, um com os dois e um só com pH, e a regra não usa o pH', () => {
+    const { sensores } = get<Fazenda>('fazenda');
+    const mede = (irrigador: string) => sensores.filter((s) => s.irrigadorId === irrigador).map((s) => s.mede);
+    expect(mede('irrigador-01')).toEqual(['Umidade', 'Umidade']);
+    expect(mede('irrigador-04')).toEqual(['Umidade', 'Umidade', 'Ph']);
+    expect(mede('irrigador-05')).toEqual(['Ph']);
+    expect(sensores.filter((s) => s.mede === 'Ph').every((s) => s.ultimoPh !== null && s.ultimaUmidade === null)).toBe(true);
+
+    expect(get<unknown[]>('irrigadores/irrigador-05/umidade')).toEqual([]);
+    expect(get<unknown[]>('irrigadores/irrigador-01/ph')).toEqual([]);
+    const historico = get<{ ph: number; sensores: number }[]>('irrigadores/irrigador-05/ph', { minutos: '30' });
+    expect(historico.length).toBeGreaterThan(100);
+    expect(historico.every((p) => p.ph > 5.5 && p.ph < 7 && p.sensores === 1)).toBe(true);
+    expect(get<Decisao[]>('irrigadores/irrigador-05/decisoes').map((d) => d.motivo)).toEqual(['SemSensores']);
+    expect(get<Decisao[]>('irrigadores/irrigador-04/decisoes').every((d) => d.sensoresUsados <= 2)).toBe(true);
+  });
+
+  it('cadastra um sensor de pH, que passa a medir', () => {
+    const r = fazenda.responder('POST', 'sensores', {}, { id: 'ph-novo', nome: '', mede: 'Ph', irrigadorId: 'irrigador-01' });
+    expect(r.status).toBe(201);
+    vi.advanceTimersByTime(6_000);
+    const novo = get<Fazenda>('fazenda').sensores.find((s) => s.id === 'ph-novo')!;
+    expect(novo.ultimoPh).toBeGreaterThan(4);
+    expect(novo.ultimaUmidade).toBeNull();
   });
 
   it('leva um comando manual até a confirmação e liga o irrigador', () => {

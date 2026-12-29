@@ -10,7 +10,13 @@ Os três terminam num **comando**, que segue o mesmo caminho até o aparelho.
 
 ## A umidade de um irrigador
 
-A umidade de um irrigador é a **média** dos sensores associados a ele que estão online e mandaram leitura válida nos últimos 2 min (`Irrigacao:LeituraValidaPorMinutos`). Um sensor offline, parado ou com leitura absurda fica fora da conta. A decisão grava quantos sensores entraram (`sensoresUsados`).
+A umidade de um irrigador é a **média** dos sensores de umidade associados a ele que estão online e mandaram leitura válida nos últimos 2 min (`Irrigacao:LeituraValidaPorMinutos`). Um sensor offline, parado ou com leitura absurda fica fora da conta. A decisão grava quantos sensores entraram (`sensoresUsados`).
+
+## O pH do solo
+
+Um irrigador também pode ter sensores de pH, com ou sem os de umidade. O pH é a média dos sensores de pH válidos, com o mesmo prazo de validade. Ele **não entra na regra**, porque regar não corrige o pH do solo: fora da faixa boa (`Ph:Minimo` e `Ph:Maximo`, de 5,5 a 6,5), o painel avisa em **Precisa de você**.
+
+Um irrigador que só tem sensores de pH não rega pela regra (motivo `SemSensores`). Os agendamentos e os comandos manuais funcionam como nos outros.
 
 ## Regra automática
 
@@ -20,8 +26,8 @@ A cada 30 s (`Irrigacao:IntervaloDeAvaliacaoSegundos`), o `AvaliadorDeIrrigacao`
 | --- | --- | --- | --- |
 | 1 | Irrigador offline | Não rega | `AparelhoOffline` |
 | 2 | Irrigador já ligado | Não rega | `IrrigadorLigado` |
-| 3 | Nenhum sensor associado | Não rega | `SemSensores` |
-| 4 | Nenhum sensor com leitura válida | Não rega | `SemLeituraRecente` |
+| 3 | Nenhum sensor de umidade associado | Não rega | `SemSensores` |
+| 4 | Nenhum sensor de umidade com leitura válida | Não rega | `SemLeituraRecente` |
 | 5 | Comando de ligar há menos de 2 min, confirmado ou a caminho | Não rega: a água ainda está chegando aos sensores | `AguardandoIntervalo` |
 | 6 | Umidade de 30% ou mais | Não rega | `UmidadeAdequada` |
 | 7 | Umidade abaixo de 15% | **Rega**, sem olhar a previsão | `UmidadeCritica` |

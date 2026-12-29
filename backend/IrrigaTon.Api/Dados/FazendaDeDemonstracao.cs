@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace IrrigaTon.Api.Dados;
 
 /// <summary>
-/// Cadastra uma fazenda de exemplo que combina com o simulador no padrão (4 irrigadores com 2 sensores cada),
-/// para o painel já abrir com algo. Só roda com o banco vazio e com Demonstracao:Semear ligado.
+/// Cadastra uma fazenda de exemplo que combina com o simulador no padrão, para o painel já abrir com algo:
+/// as Linhas 1 a 3 só com sensores de umidade, a 4 com umidade e pH, e a 5 só com pH. Só roda com o banco vazio e com Demonstracao:Semear ligado.
 /// </summary>
 public static class FazendaDeDemonstracao
 {
@@ -19,7 +19,7 @@ public static class FazendaDeDemonstracao
         await db.SaveChangesAsync(ct);
 
         var irrigadores = new List<Irrigador>();
-        for (var n = 1; n <= 4; n++)
+        for (var n = 1; n <= 5; n++)
         {
             var setor = n <= 2 ? norte : sul;
             var irrigador = new Irrigador { Id = $"irrigador-{n:00}", Nome = $"Linha {n}", SetorId = setor.Id, CriadoEm = agora };
@@ -27,10 +27,20 @@ public static class FazendaDeDemonstracao
             db.Irrigadores.Add(irrigador);
 
             // No simulador, os sensores 1 e 2 ficam na área do irrigador 1, os 3 e 4 na do 2, e assim por diante
-            for (var s = 2 * n - 1; s <= 2 * n; s++)
+            if (n <= 4)
+                for (var s = 2 * n - 1; s <= 2 * n; s++)
+                    db.Sensores.Add(new Sensor
+                    {
+                        Id = $"sensor-{s:00}", Nome = $"Sensor {s}", Mede = Grandeza.Umidade,
+                        IrrigadorId = irrigador.Id, SetorId = setor.Id, CriadoEm = agora
+                    });
+
+            // Os de pH levam o número do irrigador da área deles
+            if (n >= 4)
                 db.Sensores.Add(new Sensor
                 {
-                    Id = $"sensor-{s:00}", Nome = $"Sensor {s}", IrrigadorId = irrigador.Id, SetorId = setor.Id, CriadoEm = agora
+                    Id = $"ph-{n:00}", Nome = $"Sensor pH {n}", Mede = Grandeza.Ph,
+                    IrrigadorId = irrigador.Id, SetorId = setor.Id, CriadoEm = agora
                 });
         }
 
