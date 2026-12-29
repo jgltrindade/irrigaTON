@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { LIMITES_PADRAO } from '../dados/limites';
 import { Grandeza } from '../dados/modelos';
-import { AguaDoCubo, CAMADAS_DA_FRENTE } from './agua-do-cubo';
+import { AguaDoCubo, CAMADAS_DA_FRENTE, CaixaDaAgua } from './agua-do-cubo';
 
 // O cubo isométrico, em unidades do viewBox: o topo é um losango e as duas faces descem PROFUNDIDADE.
 const CX = 220;
@@ -39,18 +39,23 @@ const JATOS = ([[0.5, 0.5], [0.25, 0.75], [0.75, 0.25], [0.15, 0.45], [0.45, 0.1
   });
 const DURACAO_DO_PINGO = 0.9;
 
+/** O palco do cartão da Fazenda (13.5rem de altura, com o cubo a 3rem do alto e 12rem de largura), em unidades do viewBox. */
+const CAIXA_DO_CARTAO: CaixaDaAgua = { altura: 301.5, abaixo: 16.5 };
+
 let proximo = 0;
 
 /**
  * Um bloco de terra em 3D, com grama em cima. A terra molhada sobe pelas faces até a umidade; enquanto
  * rega, a linha da água ondula, a água desce da grama escurecendo a terra até entrar na linha, e um
- * irrigador desce do alto e espalha jatos pela grama. O movimento da água fica em AguaDoCubo.
+ * irrigador desce do alto e espalha jatos pela grama. A água que enche o bloco em volta também sobe dentro
+ * da terra, na mesma altura, mas só até a linha da umidade. O movimento da água fica em AguaDoCubo.
  *
  * O irrigador fica atrás de tudo (z-index -2): o bloco em volta do cubo, que enche de água com z-index -1,
  * o cobre quando a água sobe. Por isso nada entre o cubo e esse bloco pode criar um contexto de
  * empilhamento (opacity, transform, filter, isolation).
  *
- * Detalhado (na página do irrigador): com a linha de gotejamento, as linhas de 30% e 15% e os sensores.
+ * Detalhado: com a linha de gotejamento e os sensores do solo e, na página dele, as linhas dos limites e o
+ * número de cada sensor.
  */
 @Component({
   selector: 'app-cubo-de-terra',
@@ -89,6 +94,8 @@ let proximo = 0;
         }
         <path #molhada class="molhada" />
         <path #molhada class="molhada-clara" />
+        <path #subindo class="subindo-atras" />
+        <path #subindo class="subindo" />
       </g>
 
       <polygon [attr.points]="faceEsquerda" [attr.fill]="'url(#' + id + '-pedras)'" />
@@ -130,7 +137,8 @@ let proximo = 0;
         }
 
         @for (s of posicoes(); track s.numero) {
-          <line class="haste-do-sensor" [attr.x1]="s.x" [attr.y1]="s.y - 24" [attr.x2]="s.x" [attr.y2]="s.y - 33" />
+          <g [class.sem-sinal]="s.semSinal" [attr.transform]="s.escala">
+          @if (comNumeros()) { <line class="haste-do-sensor" [attr.x1]="s.x" [attr.y1]="s.y - 24" [attr.x2]="s.x" [attr.y2]="s.y - 33" /> }
           @if (s.mede === 'Ph') {
             <!-- A sonda de pH: um bastão com a ponta de vidro para dentro da terra -->
             <circle class="vidro" [attr.cx]="s.x" [attr.cy]="s.y - 2" r="5" />
@@ -139,8 +147,11 @@ let proximo = 0;
             <rect class="sensor" [attr.x]="s.x - 10" [attr.y]="s.y - 24" width="20" height="24" rx="6" />
             <circle class="luz" [attr.cx]="s.x" [attr.cy]="s.y - 15" r="2.8" />
           }
-          <circle class="numero" [class.de-ph]="s.mede === 'Ph'" [attr.cx]="s.x" [attr.cy]="s.y - 44" r="11" />
-          <text class="numero-texto" [attr.x]="s.x" [attr.y]="s.y - 39.8" text-anchor="middle">{{ s.numero }}</text>
+          @if (comNumeros()) {
+            <circle class="numero" [class.de-ph]="s.mede === 'Ph'" [attr.cx]="s.x" [attr.cy]="s.y - 44" r="11" />
+            <text class="numero-texto" [attr.x]="s.x" [attr.y]="s.y - 39.8" text-anchor="middle">{{ s.numero }}</text>
+          }
+          </g>
         }
       }
 
@@ -184,6 +195,9 @@ let proximo = 0;
     .seca-clara { fill: var(--terra-seca-clara); }
     .molhada { fill: var(--terra-molhada); }
     .molhada-clara { fill: var(--terra-molhada-clara); }
+
+    .subindo { fill: var(--gota); fill-opacity: 0.5; }
+    .subindo-atras { fill: var(--gota); fill-opacity: 0.2; }
 
     .pedra { fill: rgb(0 0 0 / 0.11); }
     .pedra-clara { fill: rgb(255 255 255 / 0.18); }
@@ -265,6 +279,8 @@ let proximo = 0;
 
     .sensor { fill: var(--sensor); }
     .luz { fill: var(--sensor-luz); }
+    .sem-sinal { opacity: 0.45; }
+    .sem-sinal .luz { fill: var(--critico); }
     .sonda { fill: var(--ph); }
     .vidro { fill: var(--ph-clara); stroke: var(--ph); stroke-width: 1.5; }
     .numero { fill: var(--tinta); }
@@ -331,6 +347,8 @@ export class CuboDeTerra {
   readonly regando = input(false);
   /** Quanto da rega já passou, de 0 a 1; nulo quando não se sabe a duração. */
   readonly progresso = input<number | null>(null);
+  /** O bloco que enche de água atrás do cubo, para a água na terra ficar na mesma altura. */
+  readonly caixa = input(CAIXA_DO_CARTAO);
   /** Com a linha de gotejamento, as linhas da regra e os sensores. */
   readonly detalhado = input(false);
   readonly limites = input(LIMITES_PADRAO.umidade);
@@ -340,6 +358,10 @@ export class CuboDeTerra {
   readonly comIrrigador = input(true);
   /** Os sensores a desenhar no topo, pelo que cada um mede (só no detalhado). */
   readonly sensores = input<readonly Grandeza[]>([]);
+  /** O número em cima de cada sensor, para achar o dele na lista (só no detalhado). */
+  readonly comNumeros = input(true);
+  /** Quais dos sensores estão offline ou sem leitura recente, na mesma ordem. */
+  readonly semSinal = input<readonly boolean[]>([]);
   /** A descrição para leitores de tela; vazio deixa o desenho como enfeite. */
   readonly rotulo = input('');
 
@@ -370,6 +392,7 @@ export class CuboDeTerra {
   private readonly caminhoDaLinha = viewChild<ElementRef<SVGPathElement>>('linha');
   private readonly caminhosDaMolhada = viewChildren<ElementRef<SVGPathElement>>('molhada');
   private readonly caminhosDaEncharcada = viewChildren<ElementRef<SVGPathElement>>('encharcada');
+  private readonly caminhosSubindo = viewChildren<ElementRef<SVGPathElement>>('subindo');
   private readonly agua = new AguaDoCubo(
     { cx: CX, topo: TOPO, meiaLargura: MEIA_LARGURA, meiaAltura: MEIA_ALTURA, profundidade: PROFUNDIDADE },
     Math.random() * 600,
@@ -391,6 +414,7 @@ export class CuboDeTerra {
     }, { rootMargin: '120px 0px' });
 
     effect(() => {
+      this.agua.caixa = this.caixa();
       this.agua.atualizar({ umidade: this.umidade(), regando: this.regando(), progresso: this.progresso() });
       if (this.reduzir()) this.agua.assentar();
       this.desenhar();
@@ -428,6 +452,7 @@ export class CuboDeTerra {
     const quadro = this.agua.desenhar();
     linha.nativeElement.setAttribute('d', quadro.linha);
     this.caminhosDaMolhada().forEach((p, i) => p.nativeElement.setAttribute('d', quadro.molhada[i]));
+    this.caminhosSubindo().forEach((p, i) => p.nativeElement.setAttribute('d', quadro.subindo[i]));
     const encharcada = quadro.encharcada.flat();
     this.caminhosDaEncharcada().forEach((p, i) => p.nativeElement.setAttribute('d', encharcada[i]));
   }
@@ -457,7 +482,9 @@ export class CuboDeTerra {
     return sensores.map((mede, i) => {
       const b = n === 1 ? 0.5 : 0.85 - (0.7 * i) / (n - 1);
       const [x, y] = noTopo(0.76, b);
-      return { numero: i + 1, mede, x, y };
+      // Sem número, o aparelho fica um pouco maior, para se ver num cubo pequeno
+      const k = this.comNumeros() ? 1 : n > 3 ? 1.1 : 1.3;
+      return { numero: i + 1, mede, x, y, semSinal: this.semSinal()[i] ?? false, escala: k === 1 ? null : `translate(${x * (1 - k)} ${y * (1 - k)}) scale(${k})` };
     });
   });
 }

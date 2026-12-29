@@ -14,7 +14,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
 
 /**
  * Um solo na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
- * umidade; embaixo, o nome, as medidas e os botões de rega do irrigador dele, se tiver um. Enquanto rega, o irrigador desce sobre o cubo
+ * umidade e os aparelhos dele (a linha de gotejamento e os sensores, apagados quando estão sem sinal); embaixo, o nome, as medidas e os botões de rega do irrigador dele, se tiver um. Enquanto rega, o irrigador desce sobre o cubo
  * e o palco dele vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
  * desliga. A água fica só no palco; os dados e os botões não mudam de cor.
  *
@@ -33,7 +33,9 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
             <app-bolhas-da-agua [ativa]="regando()" />
             <app-superficie-da-agua class="onda" [ativa]="regando()" />
           </span>
-          <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()" />
+          <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()"
+                             [detalhado]="true" [comLimites]="false" [comNumeros]="false" [comIrrigador]="irrigador() !== null"
+                             [sensores]="grandezas()" [semSinal]="semSinal()" />
         </span>
         <span class="cabeca">
           <span class="nome">{{ solo().nome }}</span>
@@ -284,6 +286,10 @@ export class CartaoDeSolo {
 
   protected readonly umidade = computed(() => umidadeMedia(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
   protected readonly ph = computed(() => phMedio(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
+
+  protected readonly grandezas = computed(() => this.sensoresDoSolo().map((s) => s.mede));
+  protected readonly semSinal = computed(() => this.sensoresDoSolo().map((s) =>
+    !s.online || s.ultimaLeituraEm === null || this.agora() - Date.parse(s.ultimaLeituraEm) > this.validadeMs()));
 
   /** O que o solo tem de sensor, na ordem: umidade e pH. */
   protected readonly medidas = computed(() => {

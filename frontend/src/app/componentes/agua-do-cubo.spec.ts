@@ -79,9 +79,46 @@ describe('AguaDoCubo', () => {
     });
   });
 
-  it('sem leitura, não desenha a linha', () => {
+  it('a água sobe na terra com a do bloco, para na linha e escoa depois da rega', () => {
+    const agua = new AguaDoCubo(MEDIDAS, 5);
+    agua.atualizar({ umidade: 50, regando: false, progresso: null });
+    expect(agua.desenhar().subindo).toEqual(['', '']);
+
+    // Com 2/10 da rega, o bloco está em 5% + 20% de 95%: abaixo da linha, que fica na metade da face
+    regar(agua, 10, 0.3, 50);
+    for (const x of XS) {
+      expect(agua.aguaEm(x)).toBeGreaterThan(20);
+      expect(agua.aguaEm(x)).toBeLessThan(45);
+    }
+
+    regar(agua, 10, 1, 50, () => {
+      for (const x of XS) expect(agua.aguaEm(x)).toBeLessThanOrEqual(agua.nivelEm(x));
+    });
+    for (const x of XS) expect(agua.aguaEm(x)).toBeCloseTo(agua.nivelEm(x));
+
+    agua.atualizar({ umidade: 50, regando: false, progresso: null });
+    for (let i = 0; i < 60 * 2; i++) agua.avancar(QUADRO);
+    expect(agua.desenhar().subindo).toEqual(['', '']);
+  });
+
+  it('interrompida, a água na terra desce de onde estava, sem salto', () => {
+    const agua = new AguaDoCubo(MEDIDAS, 5);
+    regar(agua, 10, 0.35, 60);
+    let antes = agua.aguaEm(180);
+    agua.atualizar({ umidade: 60, regando: false, progresso: null });
+    for (let i = 0; i < 60 * 2; i++) {
+      agua.avancar(QUADRO);
+      const agora = agua.aguaEm(180);
+      expect(Math.abs(agora - antes)).toBeLessThan(3);
+      antes = agora;
+    }
+  });
+
+  it('sem leitura, não desenha a linha nem a água na terra', () => {
     const agua = new AguaDoCubo(MEDIDAS);
-    agua.atualizar({ umidade: null, regando: false, progresso: null });
+    agua.atualizar({ umidade: null, regando: true, progresso: 0.5 });
+    agua.avancar(QUADRO);
     expect(agua.desenhar().linha).toBe('');
+    expect(agua.desenhar().subindo).toEqual(['', '']);
   });
 });
