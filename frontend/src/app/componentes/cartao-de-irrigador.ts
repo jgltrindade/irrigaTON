@@ -2,14 +2,14 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarNumero } from '../dados/formatos';
-import { irrigadorLigado, phMedio, umidadeMedia } from '../dados/mesclagem';
+import { MediaDosSensores, irrigadorLigado, phMedio, umidadeMedia } from '../dados/mesclagem';
 import { FaixaDePh, Irrigador, Sensor } from '../dados/modelos';
 import { BolhasDaAgua } from './bolhas-da-agua';
 import { BotoesDeRega } from './botoes-de-rega';
 import { CuboDeTerra } from './cubo-de-terra';
 import { IconeDeEstado } from './icone-de-estado';
 import { SuperficieDaAgua } from './superficie-da-agua';
-import { descreverSensoresDoSolo, progressoDaRega, retornoDoComando, situacaoDoIrrigador, situacaoDoPh } from './situacao';
+import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando, situacaoDaUmidade, situacaoDoPh } from './situacao';
 
 /**
  * Um irrigador na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
@@ -17,8 +17,8 @@ import { descreverSensoresDoSolo, progressoDaRega, retornoDoComando, situacaoDoI
  * e o palco dele vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
  * desliga. A água fica só no palco; os dados e os botões não mudam de cor.
  *
- * Um solo pode ter sensores de umidade, de pH ou dos dois. Com os dois, o número grande é a umidade e o pH
- * vem embaixo; só com pH, o número grande é o pH e o cubo fica sem o nível de água.
+ * Um solo pode ter sensores de umidade, de pH ou dos dois, e as medidas têm o mesmo peso: lado a lado, cada
+ * uma com a sua situação. Com uma só, uma nota ocupa a outra metade. Sem umidade, o cubo fica sem o nível de água.
  */
 @Component({
   selector: 'app-cartao-de-irrigador',
@@ -34,32 +34,27 @@ import { descreverSensoresDoSolo, progressoDaRega, retornoDoComando, situacaoDoI
           </span>
           <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()" />
         </span>
-        <span class="nome">{{ nome() }}</span>
-        @if (soPh()) {
-          <span class="valor"><small>pH</small> {{ ph().valor === null ? '—' : numero(ph().valor!) }}</span>
-        } @else {
-          <span class="valor">
-            {{ umidade().valor === null ? '—' : numero(umidade().valor!) + '%' }}<span class="sr-only"> de umidade</span>
-          </span>
-          @if (ph().total) {
-            <span class="ph">
-              <span>pH <b>{{ ph().valor === null ? '—' : numero(ph().valor!) }}</b></span>
-              @if (situacaoPh().tom === 'atencao') {
-                <span class="tom-atencao">{{ situacaoPh().texto }}</span>
-              }
+        <span class="cabeca">
+          <span class="nome">{{ nome() }}</span>
+          @if (estado(); as e) {
+            <span [class]="'ficha ficha-' + e.tom">
+              @if (e.tom === 'andamento') { <span class="sr-only">Regando. </span> }{{ e.texto }}
             </span>
           }
-        }
-        <span [class]="'situacao tom-' + situacao().tom">
-          @if (situacao().tom !== 'andamento' && situacao().tom !== 'bom') {
-            <app-icone-de-estado [tom]="situacao().tom" />
-          }
-          {{ situacao().texto }}
         </span>
-        <span class="detalhe">
-          {{ sensores() }}
-          @if (soPh()) { <span class="ficha neutra">Sem umidade, a regra não rega</span> }
-          @else if (!irrigador().regaAutomatica) { <span class="ficha">Regra desligada</span> }
+        <span class="medidas">
+          @for (m of medidas(); track m.rotulo) {
+            <span class="medida">
+              <span class="rotulo">{{ m.rotulo }}</span>
+              <span class="valor">{{ m.valor }}</span>
+              <span [class]="'situacao tom-' + m.situacao.tom">
+                <app-icone-de-estado [tom]="m.situacao.tom" />
+                {{ m.situacao.curto }}
+              </span>
+              @if (m.falta) { <span class="falta">{{ m.falta }}</span> }
+            </span>
+          }
+          @if (nota(); as n) { <span class="nota">{{ n }}</span> }
         </span>
       </a>
 
@@ -129,9 +124,7 @@ import { descreverSensoresDoSolo, progressoDaRega, retornoDoComando, situacaoDoI
 
     .topo {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-rows: auto auto auto auto 1fr;
-      gap: 0.15rem 0.75rem;
+      align-content: start;
       padding: 0 1.2rem 0.5rem;
       color: inherit;
       text-decoration: none;
@@ -162,81 +155,86 @@ import { descreverSensoresDoSolo, progressoDaRega, retornoDoComando, situacaoDoI
       transition-delay: 0s;
     }
 
-    .valor {
-      grid-column: 2;
-      grid-row: 2;
-      justify-self: end;
-      align-self: baseline;
-      font-size: 1.75rem;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
+    /* O nome e, à direita, só o que está fora do normal: regando, offline ou sem a regra */
+    .cabeca {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      min-height: 1.6rem;
     }
-
-    .valor small { font-size: 0.6em; letter-spacing: 0; color: var(--ph); }
-
-    /* O pH ao lado dos sensores, e a palavra embaixo quando o solo pede cuidado */
-    .ph {
-      grid-column: 2;
-      grid-row: 4;
-      justify-self: end;
-      align-self: start;
-      margin-top: 0.1rem;
-      display: grid;
-      justify-items: end;
-      font-weight: 700;
-      color: var(--ph);
-    }
-    .ph b { color: var(--tinta); font-weight: 800; }
-    .ph .tom-atencao { font-size: 0.8125rem; }
-
     .nome {
-      grid-column: 1;
-      grid-row: 2;
-      align-self: baseline;
+      min-width: 0;
       font-size: 1.125rem;
       font-weight: 800;
       overflow-wrap: anywhere;
     }
     .topo:hover .nome { text-decoration: underline; text-underline-offset: 0.2em; }
 
+    .ficha {
+      flex: none;
+      padding: 0.15rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .ficha-atencao { background: var(--atencao-fundo); color: var(--atencao); }
+    .ficha-critico { background: var(--critico-fundo); color: var(--critico); }
+    .ficha-andamento { background: var(--agua-clara); color: var(--agua); }
+
+    /* Umidade e pH com o mesmo peso, cada um na sua metade. Com um só, a outra metade explica o que falta. */
+    .medidas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin: 0.4rem 0 0.35rem;
+    }
+    .medidas > * { min-width: 0; padding-right: 0.5rem; }
+    .medidas > * + * {
+      padding: 0 0 0 1rem;
+      border-left: 1px solid var(--linha);
+    }
+    .medida {
+      display: grid;
+      justify-items: start;
+      align-content: start;
+      gap: 0.1rem;
+    }
+    .rotulo {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--tinta-suave);
+    }
+    .valor {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
     .situacao {
-      grid-column: 1 / -1;
-      grid-row: 3;
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
       font-weight: 650;
       color: var(--tinta-suave);
     }
-    .situacao.tom-atencao { color: var(--atencao); }
-    .situacao.tom-critico { color: var(--critico); }
-
-    .detalhe {
-      grid-column: 1;
-      grid-row: 4;
-      margin-top: 0.2rem;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem 0.5rem;
+    .falta {
       font-size: 0.8125rem;
+      line-height: 1.3;
       color: var(--tinta-suave);
     }
-    .ficha {
-      padding: 0.1rem 0.55rem;
-      border-radius: 999px;
-      background: var(--atencao-fundo);
-      color: var(--atencao);
-      font-weight: 700;
+    .nota {
+      display: grid;
+      align-content: center;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      color: var(--tinta-suave);
     }
+    /* Sem sensor nenhum, a nota é tudo o que há */
+    .nota:only-child { grid-column: 1 / -1; padding: 0.35rem 0; }
 
-    .ficha.neutra { background: var(--painel-2); color: var(--tinta-suave); }
-
-    /* Sem o pH do lado, os sensores usam a largura toda */
-    .topo:not(:has(.ph)) .detalhe { grid-column: 1 / -1; }
-
-    .offline .valor, .offline .ph, .offline .palco, .offline .nome { opacity: 0.55; }
+    .offline .medidas, .offline .palco, .offline .nome { opacity: 0.55; }
 
     .acao { padding: 0.25rem 1.2rem 0.9rem; }
     .retorno { margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
@@ -268,19 +266,44 @@ export class CartaoDeIrrigador {
   /** A pendência mais grave deste irrigador, se houver. */
   readonly pendencia = input<'critico' | 'atencao' | null>(null);
 
-  protected readonly numero = formatarNumero;
-
   protected readonly nome = computed(() => this.irrigador().nome || this.irrigador().id);
   protected readonly umidade = computed(() => umidadeMedia(this.sensoresDoIrrigador(), this.agora(), this.validadeMs()));
   protected readonly ph = computed(() => phMedio(this.sensoresDoIrrigador(), this.agora(), this.validadeMs()));
-  /** O solo só tem sensores de pH: nada de umidade a mostrar. */
-  protected readonly soPh = computed(() => this.umidade().total === 0 && this.ph().total > 0);
-  protected readonly situacaoPh = computed(() => situacaoDoPh(this.ph().valor, this.faixaDePh()));
+
+  /** O que o solo tem de sensor, na ordem: umidade e pH. */
+  protected readonly medidas = computed(() => {
+    const [umidade, ph] = [this.umidade(), this.ph()];
+    const juntas = umidade.total > 0 && ph.total > 0;
+    // Com uma medida só, quantos sensores leram vai na nota ao lado
+    const falta = (m: MediaDosSensores) => (juntas && m.usados > 0 && m.usados < m.total ? descreverSensores(m) : null);
+    return [
+      ...(umidade.total ? [{
+        rotulo: 'Umidade',
+        valor: umidade.valor === null ? '—' : `${formatarNumero(umidade.valor)}%`,
+        situacao: situacaoDaUmidade(umidade.valor, this.minima(), this.critica()),
+        falta: falta(umidade),
+      }] : []),
+      ...(ph.total ? [{
+        rotulo: 'pH do solo',
+        valor: ph.valor === null ? '—' : formatarNumero(ph.valor),
+        situacao: situacaoDoPh(ph.valor, this.faixaDePh()),
+        falta: falta(ph),
+      }] : []),
+    ];
+  });
+
+  /** O que ocupa a outra metade quando o solo não tem as duas medidas. */
+  protected readonly nota = computed(() => {
+    const [umidade, ph] = [this.umidade(), this.ph()];
+    if (umidade.total && ph.total) return null;
+    if (umidade.total) return descreverSensores(umidade);
+    return ph.total
+      ? 'Sem sensor de umidade: a regra não rega.'
+      : 'Nenhum sensor associado: só rega por agendamento ou por você.';
+  });
+
   protected readonly regando = computed(() => irrigadorLigado(this.irrigador(), this.agora()));
-  protected readonly situacao = computed(() =>
-    situacaoDoIrrigador(
-      this.irrigador(), this.umidade(), this.ph(), this.agora(), this.minima(), this.critica(), this.faixaDePh()));
-  protected readonly sensores = computed(() => descreverSensoresDoSolo(this.umidade(), this.ph()));
+  protected readonly estado = computed(() => estadoDoIrrigador(this.irrigador(), this.umidade().total > 0, this.agora()));
   protected readonly retorno = computed(() =>
     retornoDoComando(this.store.ultimoComando().get(this.irrigador().id), this.agora()));
 
