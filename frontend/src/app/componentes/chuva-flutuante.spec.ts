@@ -88,6 +88,21 @@ describe('ChuvaFlutuante', () => {
     expect(el.querySelector('app-relogio-do-tempo')).not.toBeNull();
   });
 
+  it('no fim da troca, a vista que sai continua invisível até sair da tela', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const el = await abrir(PREVISAO);
+    const trocar = async (nome: string, sai: string) => {
+      const antiga = el.querySelector<HTMLElement>(sai)!;
+      el.querySelector<HTMLButtonElement>(`app-troca-de-vista button[aria-label="${nome}"]`)!.click();
+      await vi.waitFor(() => expect(antiga.isConnected).toBe(false), { timeout: 4000 });
+      return antiga.style.opacity;
+    };
+    expect(await trocar('Hora a hora', 'app-relogio-do-tempo')).toBe('0');
+    expect(el.querySelector<HTMLElement>('app-capsulas-do-tempo li')!.style.opacity).toBe('');
+    expect(await trocar('Relógio', 'app-capsulas-do-tempo li')).toBe('0');
+    expect(el.querySelector<HTMLElement>('app-relogio-do-tempo')!.style.opacity).toBe('');
+  }, 10_000);
+
   it('sem previsão, diz isso e continua mostrando as regas', async () => {
     const el = await abrir(null);
     expect(el.querySelector('app-relogio-do-tempo')).toBeNull();

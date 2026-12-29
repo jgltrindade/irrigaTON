@@ -173,8 +173,9 @@ export class VistaDoTempo {
         this.quadro = requestAnimationFrame(quadro);
         return;
       }
-      relogio.style.opacity = '';
-      itens.forEach((li) => (li.style.opacity = li.style.transform = ''));
+      // Só a vista que fica volta ao normal: a que sai ainda pode ser pintada antes de o Angular a remover
+      if (this.mostrada === 'capsulas') itens.forEach((li) => (li.style.opacity = li.style.transform = ''));
+      else relogio.style.opacity = '';
       this.trocando.set(false);
     };
     quadro(antes);
