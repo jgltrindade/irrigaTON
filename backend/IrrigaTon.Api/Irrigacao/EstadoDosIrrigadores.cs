@@ -9,11 +9,11 @@ public static class EstadoDosIrrigadores
     public static async Task<Dictionary<string, EstadoDoIrrigador>> CarregarAsync(
         IrrigaTonDbContext db, IEnumerable<Irrigador> irrigadores, DateTime agora, CancellationToken ct)
     {
-        // Só os de umidade decidem a rega; um irrigador só com sensores de pH fica sem sensores para a regra
+        // Só os de umidade decidem a rega; um solo só com sensores de pH fica sem sensores para a regra
         var sensores = (await db.Sensores.AsNoTracking()
-                .Where(s => s.RemovidoEm == null && s.IrrigadorId != null && s.Mede == Grandeza.Umidade)
+                .Where(s => s.RemovidoEm == null && s.SoloId != null && s.Mede == Grandeza.Umidade)
                 .ToListAsync(ct))
-            .ToLookup(s => s.IrrigadorId!);
+            .ToLookup(s => s.SoloId!.Value);
 
         // Conta como rega o comando de ligar que deu certo ou ainda está a caminho.
         // Se o aparelho recusou ou não respondeu, a regra pode tentar de novo na próxima rodada.
@@ -29,7 +29,7 @@ public static class EstadoDosIrrigadores
         return irrigadores.ToDictionary(i => i.Id, i => new EstadoDoIrrigador(
             i.Online,
             i.LigadoEm(agora),
-            sensores[i.Id]
+            (i.SoloId is { } solo ? sensores[solo] : [])
                 .Select(s => s is { UltimaLeituraEm: { } em, UltimaUmidade: { } umidade }
                     ? new LeituraDoSensor(s.Id, s.Online, umidade, em)
                     : null)

@@ -73,7 +73,7 @@ const BURACO_MS = 30_000;
     <p class="chave">
       <span class="amostra-linha" aria-hidden="true"></span> {{ mede() === 'Ph' ? 'pH do solo' : 'umidade média do solo' }}
       @if (mede() === 'Ph') { <span class="amostra-faixa" aria-hidden="true"></span> faixa boa }
-      <span class="amostra-rega" aria-hidden="true"></span> regando
+      @if (comRega()) { <span class="amostra-rega" aria-hidden="true"></span> regando }
     </p>
 
     <details>
@@ -107,6 +107,8 @@ export class GraficoDoSolo {
 
   readonly mede = input<Grandeza>('Umidade');
   readonly pontos = input.required<PontoDaSerie[]>();
+  /** Falso num solo sem irrigador: a legenda não fala de rega. */
+  readonly comRega = input(true);
   readonly rega = input<{ inicio: number; fim: number }[]>([]);
   readonly agora = input.required<number>();
   readonly minima = input(30);

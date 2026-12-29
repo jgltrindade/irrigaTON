@@ -11,7 +11,7 @@ O Docker Compose lê o `.env` da raiz. Copie o `.env.example` e troque as senhas
 | `MYSQL_PORTA` | `3307` | Porta do MySQL na máquina. Não é 3306 para não brigar com um MySQL já instalado |
 | `API_PORTA` | `5080` | Porta da API na máquina |
 | `PAINEL_PORTA` | `8080` | Porta do painel na máquina |
-| `DEMONSTRACAO` | `true` | Com o banco vazio, cadastra a fazenda de exemplo: Talhão Norte e Talhão Sul, 5 irrigadores (três só com sensores de umidade, um com umidade e pH, e um só com pH) e 2 agendamentos |
+| `DEMONSTRACAO` | `true` | Com o banco vazio, cadastra a fazenda de exemplo: Talhão Norte e Talhão Sul, 5 solos com um irrigador cada (três só com sensores de umidade, um com umidade e pH, e um só com pH) e 2 agendamentos |
 | `MQTT_HOST` | `mosquitto` | Onde a API acha o broker. Mude para usar um broker de fora |
 | `SIMULADOR_IRRIGADORES` | `5` | Quantos irrigadores o simulador cria |
 | `SIMULADOR_SENSORES` | `2` | Quantos sensores de umidade na área de cada irrigador |

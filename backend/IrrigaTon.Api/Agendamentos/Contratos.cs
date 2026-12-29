@@ -8,7 +8,7 @@ public record AgendamentoResposta(
     int Id, string Nome, bool Ativo, TipoDeAgendamento Tipo,
     IReadOnlyList<string> Horarios, int? IntervaloMinutos, string? JanelaInicio, string? JanelaFim,
     IReadOnlyList<int> Dias, int DuracaoSegundos, bool PularSeNaoPrecisar,
-    IReadOnlyList<string> IrrigadorIds, IReadOnlyList<int> SetorIds,
+    IReadOnlyList<int> SoloIds, IReadOnlyList<int> SetorIds,
     DateTime CriadoEm, DateTime? UltimaExecucaoEm, DateTime? ProximaExecucaoEm)
 {
     public static AgendamentoResposta De(Agendamento a) => new(
@@ -17,7 +17,7 @@ public record AgendamentoResposta(
         a.JanelaInicio is { } inicio ? Hora(inicio) : null,
         a.JanelaFim is { } fim ? Hora(fim) : null,
         [.. a.Dias.Select(d => (int)d).Order()], a.DuracaoSegundos, a.PularSeNaoPrecisar,
-        [.. a.Irrigadores.Where(i => i.RemovidoEm == null).Select(i => i.Id).Order()],
+        [.. a.Solos.Select(s => s.Id).Order()],
         [.. a.Setores.Select(s => s.Id).Order()],
         a.CriadoEm, a.UltimaExecucaoEm, a.ProximaExecucaoEm);
 
@@ -34,7 +34,7 @@ public record PedidoDeAgendamento(
     string? JanelaFim,
     List<int>? Dias,
     int DuracaoSegundos,
-    List<string>? IrrigadorIds,
+    List<int>? SoloIds,
     List<int>? SetorIds,
     bool? Ativo = true,
     bool? PularSeNaoPrecisar = true)
@@ -74,14 +74,14 @@ public record PedidoDeAgendamento(
                 Erro("janelaFim", "O fim da janela precisa ser depois do início.");
         }
 
-        if ((IrrigadorIds?.Count ?? 0) + (SetorIds?.Count ?? 0) == 0)
-            Erro("alvos", "Escolha pelo menos um irrigador ou setor.");
+        if ((SoloIds?.Count ?? 0) + (SetorIds?.Count ?? 0) == 0)
+            Erro("alvos", "Escolha pelo menos um solo ou setor.");
 
         return erros;
     }
 
     /// <summary>Copia o pedido, já validado, para o agendamento.</summary>
-    public void Aplicar(Agendamento a, List<Irrigador> irrigadores, List<Setor> setores)
+    public void Aplicar(Agendamento a, List<Solo> solos, List<Setor> setores)
     {
         a.Nome = Nome!.Trim();
         a.Tipo = Tipo;
@@ -106,7 +106,7 @@ public record PedidoDeAgendamento(
             a.JanelaFim = fim;
         }
 
-        a.Irrigadores = irrigadores;
+        a.Solos = solos;
         a.Setores = setores;
     }
 

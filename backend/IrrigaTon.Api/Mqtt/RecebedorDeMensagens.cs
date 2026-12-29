@@ -214,7 +214,7 @@ public class RecebedorDeMensagens(
                     : (T)(Aparelho)new Irrigador { Id = id, CriadoEm = agora };
                 db.Aparelhos.Add(novo);
                 eventos.Publicar(TipoDeEvento.Cadastro, new { aparelhoNovo = id });
-                log.LogInformation("Aparelho novo: {Id}, cadastrado sem setor", id);
+                log.LogInformation("Aparelho novo: {Id}, cadastrado sem solo", id);
                 return novo;
 
             case { RemovidoEm: not null }:

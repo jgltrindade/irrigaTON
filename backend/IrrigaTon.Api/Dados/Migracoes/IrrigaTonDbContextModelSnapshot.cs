@@ -101,17 +101,12 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<DateTime?>("RemovidoEm")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<int?>("SetorId")
-                        .HasColumnType("int");
-
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("SetorId");
 
                     b.ToTable("aparelhos", (string)null);
 
@@ -314,19 +309,28 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.ToTable("setores", (string)null);
                 });
 
-            modelBuilder.Entity("agendamento_irrigadores", b =>
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Solo", b =>
                 {
-                    b.Property<int>("AgendamentoId")
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    b.Property<string>("IrrigadoresId")
-                        .HasColumnType("varchar(64)");
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
 
-                    b.HasKey("AgendamentoId", "IrrigadoresId");
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
 
-                    b.HasIndex("IrrigadoresId");
+                    b.Property<int?>("SetorId")
+                        .HasColumnType("int");
 
-                    b.ToTable("agendamento_irrigadores");
+                    b.HasKey("Id");
+
+                    b.HasIndex("SetorId");
+
+                    b.ToTable("solos", (string)null);
                 });
 
             modelBuilder.Entity("agendamento_setores", b =>
@@ -342,6 +346,21 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.HasIndex("SetoresId");
 
                     b.ToTable("agendamento_setores");
+                });
+
+            modelBuilder.Entity("agendamento_solos", b =>
+                {
+                    b.Property<int>("AgendamentoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SolosId")
+                        .HasColumnType("int");
+
+                    b.HasKey("AgendamentoId", "SolosId");
+
+                    b.HasIndex("SolosId");
+
+                    b.ToTable("agendamento_solos");
                 });
 
             modelBuilder.Entity("IrrigaTon.Api.Dados.Irrigador", b =>
@@ -360,6 +379,13 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<bool>("RegaAutomatica")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<int?>("SoloId")
+                        .HasColumnType("int")
+                        .HasColumnName("IrrigadorSoloId");
+
+                    b.HasIndex("SoloId")
+                        .IsUnique();
+
                     b.HasDiscriminator().HasValue("Irrigador");
                 });
 
@@ -367,13 +393,14 @@ namespace IrrigaTon.Api.Dados.Migracoes
                 {
                     b.HasBaseType("IrrigaTon.Api.Dados.Aparelho");
 
-                    b.Property<string>("IrrigadorId")
-                        .HasColumnType("varchar(64)");
-
                     b.Property<string>("Mede")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<int?>("SoloId")
+                        .HasColumnType("int")
+                        .HasColumnName("SoloId");
 
                     b.Property<DateTime?>("UltimaLeituraEm")
                         .HasColumnType("datetime(6)");
@@ -387,17 +414,9 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<double?>("UltimoPh")
                         .HasColumnType("double");
 
-                    b.HasIndex("IrrigadorId");
+                    b.HasIndex("SoloId");
 
                     b.HasDiscriminator().HasValue("Sensor");
-                });
-
-            modelBuilder.Entity("IrrigaTon.Api.Dados.Aparelho", b =>
-                {
-                    b.HasOne("IrrigaTon.Api.Dados.Setor", null)
-                        .WithMany()
-                        .HasForeignKey("SetorId")
-                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("IrrigaTon.Api.Dados.Comando", b =>
@@ -438,19 +457,12 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("agendamento_irrigadores", b =>
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Solo", b =>
                 {
-                    b.HasOne("IrrigaTon.Api.Dados.Agendamento", null)
+                    b.HasOne("IrrigaTon.Api.Dados.Setor", null)
                         .WithMany()
-                        .HasForeignKey("AgendamentoId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("IrrigaTon.Api.Dados.Irrigador", null)
-                        .WithMany()
-                        .HasForeignKey("IrrigadoresId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("SetorId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("agendamento_setores", b =>
@@ -468,12 +480,39 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("agendamento_solos", b =>
+                {
+                    b.HasOne("IrrigaTon.Api.Dados.Agendamento", null)
+                        .WithMany()
+                        .HasForeignKey("AgendamentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("IrrigaTon.Api.Dados.Solo", null)
+                        .WithMany()
+                        .HasForeignKey("SolosId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IrrigaTon.Api.Dados.Irrigador", b =>
+                {
+                    b.HasOne("IrrigaTon.Api.Dados.Solo", "Solo")
+                        .WithOne()
+                        .HasForeignKey("IrrigaTon.Api.Dados.Irrigador", "SoloId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Solo");
+                });
+
             modelBuilder.Entity("IrrigaTon.Api.Dados.Sensor", b =>
                 {
-                    b.HasOne("IrrigaTon.Api.Dados.Irrigador", null)
+                    b.HasOne("IrrigaTon.Api.Dados.Solo", "Solo")
                         .WithMany()
-                        .HasForeignKey("IrrigadorId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("SoloId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Solo");
                 });
 #pragma warning restore 612, 618
         }

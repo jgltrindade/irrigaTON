@@ -1,10 +1,10 @@
 # IrrigaTON
 
-Irrigação inteligente para uma fazenda: sensores de umidade e de pH do solo enviam leituras por MQTT, e o sistema cruza a umidade média de cada irrigador com a previsão do tempo para decidir se liga a água. Irrigadores e sensores ficam agrupados em setores, e regas de rotina podem ser agendadas.
+Irrigação inteligente para uma fazenda: sensores de umidade e de pH do solo enviam leituras por MQTT, e o sistema cruza a umidade média de cada solo com a previsão do tempo para decidir se liga a água. Cada solo é cadastrado com o irrigador e os sensores que tiver, os solos ficam agrupados em setores, e regas de rotina podem ser agendadas.
 
 **Stack:** C# (.NET 10), Angular, MySQL, Mosquitto (MQTT) e API do Open-Meteo.
 
-**[Ver a demonstração](https://jgltrindade.github.io/irrigaTON/)**: o painel no GitHub Pages, com uma fazenda simulada no navegador no lugar da API. Dá para regar, criar agendamentos e cadastrar aparelhos; recarregar a página começa uma fazenda nova.
+**[Ver a demonstração](https://jgltrindade.github.io/irrigaTON/)**: o painel no GitHub Pages, com uma fazenda simulada no navegador no lugar da API. Dá para regar, criar agendamentos e cadastrar solos e aparelhos; recarregar a página começa uma fazenda nova.
 
 ## Status
 
@@ -14,7 +14,7 @@ Irrigação inteligente para uma fazenda: sensores de umidade e de pH do solo en
 - [x] Previsão do tempo e regra de decisão
 - [x] Comandos da bomba com confirmação do aparelho
 - [x] Painel em tempo real
-- [x] Fazenda: setores, vários irrigadores e sensores, associação entre eles e agendamentos
+- [x] Fazenda: setores, solos com irrigador e sensores associados, e agendamentos
 
 ## Documentação
 
@@ -50,7 +50,9 @@ copy .env.example .env      # depois troque as senhas no .env
 docker compose up -d --build
 ```
 
-Isso sobe as duas stacks. Ao iniciar, a API cria ou atualiza as tabelas do banco e, com o banco vazio, cadastra uma fazenda de exemplo que combina com o simulador: os setores Talhão Norte e Talhão Sul, 5 irrigadores (três só com sensores de umidade, um com umidade e pH, e um só com pH) e 2 agendamentos. Para começar sem nada cadastrado, use `DEMONSTRACAO=false` no `.env`: os aparelhos do simulador entram sozinhos, sem setor, quando se conectam.
+Isso sobe as duas stacks. Ao iniciar, a API cria ou atualiza as tabelas do banco e, com o banco vazio, cadastra uma fazenda de exemplo que combina com o simulador: os setores Talhão Norte e Talhão Sul, 5 solos com um irrigador cada (três só com sensores de umidade, um com umidade e pH, e um só com pH) e 2 agendamentos. Para começar sem nada cadastrado, use `DEMONSTRACAO=false` no `.env`: os aparelhos do simulador entram sozinhos, sem solo, quando se conectam.
+
+> **Vindo da versão em que o sensor era associado ao irrigador?** A migração `Solos` cria um solo para cada irrigador ativo, com o nome e o setor dele, e leva junto os sensores e os agendamentos. Um sensor que tinha setor mas não tinha irrigador fica sem solo: associe no Cadastro.
 
 > **Vindo da versão de um vaso só?** A migração `Fazenda` troca a tabela `dispositivos` por `aparelhos` e apaga as leituras, decisões e comandos antigos, que eram todos do simulador.
 
@@ -101,23 +103,25 @@ dotnet ef migrations add NomeDaMudanca --project IrrigaTon.Api --output-dir Dado
 
 ### Modelo da fazenda
 
-- **Setor:** um grupo de aparelhos, como um talhão ou um pivô. Cada aparelho está em no máximo um setor. Comandos e agendamentos podem mirar um setor inteiro.
-- **Irrigador:** liga e desliga a água de uma área. Decide pela **média** dos sensores de umidade associados a ele.
-- **Sensor:** mede a umidade **ou** o pH do solo, para no máximo um irrigador. Os dois tipos são independentes: um solo pode ter só um, só o outro ou os dois. O pH informa e avisa quando sai da faixa boa (de 5,5 a 6,5), mas não decide a rega. Quando é associado, passa para o setor do irrigador; quando o irrigador muda de setor, os sensores dele vão junto.
+- **Setor:** um grupo de solos, como um talhão ou um pivô. Cada solo está em no máximo um setor. Comandos e agendamentos podem mirar um setor inteiro.
+- **Solo:** um pedaço da fazenda, como uma linha, um canteiro ou um viveiro. É cadastrado por uma pessoa, que associa a ele um irrigador, sensores de umidade e sensores de pH, só os que tiver. Um solo sem irrigador só mede.
+- **Irrigador:** liga e desliga a água de um solo. Cada solo tem no máximo um. A regra decide pela **média** dos sensores de umidade do solo.
+- **Sensor:** mede a umidade **ou** o pH de no máximo um solo. Os dois tipos são independentes: um solo pode ter só um, só o outro ou os dois. O pH informa e avisa quando sai da faixa boa (de 5,5 a 6,5), mas não decide a rega.
 
 Os ids dos aparelhos são os mesmos dos tópicos MQTT (`irrigador-01`, `sensor-03`). Por isso:
 
-- **Descoberta:** um aparelho que se conecta e não está cadastrado entra sozinho, sem setor e sem associação.
-- **Remoção:** remover um aparelho guarda o histórico e passa a ignorar as mensagens dele. Remover um irrigador desassocia os sensores e tira ele dos agendamentos. Cadastrar de novo o mesmo id traz o aparelho de volta.
+- **Descoberta:** um aparelho que se conecta e não está cadastrado entra sozinho, sem solo. Um aparelho sem solo não entra em nenhuma média nem rega pela regra ou por agendamento.
+- **Exclusão de um solo:** os aparelhos ficam sem solo, com o histórico, e o solo sai dos agendamentos.
+- **Remoção:** remover um aparelho guarda o histórico e passa a ignorar as mensagens dele. O solo dele continua, com os outros aparelhos. Cadastrar de novo o mesmo id traz o aparelho de volta.
 
 ### Painel
 
 O painel é um app Angular servido pelo nginx, que também repassa `/api` para a API. Tem quatro telas:
 
-- **Fazenda:** feita para operar rápido, com o jeito de um app de casa conectada. A página fica centralizada, com um header em pílula no topo: a logo, as três telas num seletor e, à direita, o estado da conexão e o botão de tema claro ou escuro. No celular, as telas descem para uma cápsula igual, flutuando no pé da tela: a tela atual aparece com o nome, e as outras só com o ícone. No topo, os setores viram abas. Logo abaixo, uma faixa de resumo de altura fixa, que não pula quando algo muda: quantos estão regando e quais, quantos precisam de você, quantos estão offline (as três partes também filtram os irrigadores), a chuva prevista e **Parar todos**, que fica apagado quando nada rega. Depois, uma régua das próximas 12 horas: a janela da chuva prevista, hachurada, e cada rega agendada marcada no seu horário (passe o mouse ou o foco do teclado para ver qual é). Cada irrigador é um bloco com o que o solo tem de sensor, a umidade média, o pH ou os dois lado a lado, cada um com a sua situação; enquanto rega, o bloco enche de água como uma caixa, vazio no começo da rega e cheio no fim, e quem precisa de alguém ganha um contorno laranja. A rega é a um toque: durações prontas (a padrão da configuração, 30 s e 1 min) em cada bloco e no cabeçalho de cada setor, e **Parar a rega** no lugar enquanto ele rega. Logo abaixo, o caminho do pedido: esperando, confirmado, recusado ou sem resposta. Ao lado dos setores, a lista **Precisa de você** traz o que o sistema não resolve sozinho, já com o botão que resolve: irrigador offline, sem sensor ou sem leitura, sensor parado, solo seco num irrigador com a regra desligada (Regar), comando recusado ou sem resposta (Pedir de novo) e sensores soltos (Resolver em Aparelhos). Abaixo, as próximas regas agendadas e os últimos comandos.
-- **Irrigador:** um cubo de terra com a grama, a linha de gotejamento e os sensores numerados em cima. A terra molhada sobe pelas faces até a umidade média e, enquanto rega, a linha da água corre como uma onda e o fundo atrás do cubo enche de água, como o bloco da Fazenda. Embaixo, o número, a leitura de cada sensor (com o mesmo número do cubo) e as linhas de 30% e 15%. Com sensor de pH, aparece também o pH numa escala com a faixa boa marcada; se o solo só tiver pH, ele toma o lugar da umidade. Logo abaixo, a rega com as durações prontas ou outra à escolha. Atalhos para os outros irrigadores do mesmo setor, para passar de um a outro sem voltar à fazenda. Depois o histórico dos últimos 30 minutos, da umidade, do pH ou dos dois, com os trechos de rega e os limites (passe o mouse ou abra a tabela), os agendamentos que o regam, os comandos e o motivo de cada decisão.
-- **Agendamentos:** a lista, com a próxima e a última execução, e o formulário para criar ou editar.
-- **Aparelhos:** organizada por setor. Cada setor lista os irrigadores, e cada irrigador mostra a chave da regra automática, se está online e os sensores que medem para ele, como etiquetas com a última leitura (em % ou em pH). Um toque numa etiqueta edita o sensor; **+ Associar sensor** traz outro sensor para o irrigador; **Editar** muda nome e setor ou remove. Sensores soltos e aparelhos que entraram sozinhos pelo broker aparecem num aviso no topo, já com o que fazer. **Novo setor** e **Cadastrar aparelho** ficam no cabeçalho.
+- **Fazenda:** feita para operar rápido, com o jeito de um app de casa conectada. A página fica centralizada, com um header em pílula no topo: a logo, as três telas num seletor e, à direita, o estado da conexão e o botão de tema claro ou escuro. No celular, as telas descem para uma cápsula igual, flutuando no pé da tela: a tela atual aparece com o nome, e as outras só com o ícone. No topo, os setores viram abas. Logo abaixo, uma faixa de resumo de altura fixa, que não pula quando algo muda: quantos estão regando e quais, quantos precisam de você, quantos estão offline (as três partes também filtram os solos), a chuva prevista e **Parar todos**, que fica apagado quando nada rega. Depois, uma régua das próximas 12 horas: a janela da chuva prevista, hachurada, e cada rega agendada marcada no seu horário (passe o mouse ou o foco do teclado para ver qual é). Cada solo é um bloco com o que ele tem de sensor, a umidade média, o pH ou os dois lado a lado, cada um com a sua situação; enquanto rega, o bloco enche de água como uma caixa, vazio no começo da rega e cheio no fim, e quem precisa de alguém ganha um contorno laranja. A rega é a um toque: durações prontas (a padrão da configuração, 30 s e 1 min) em cada bloco e no cabeçalho de cada setor, e **Parar a rega** no lugar enquanto ele rega. Um solo sem irrigador mostra só as medidas e o atalho para associar um. Logo abaixo, o caminho do pedido: esperando, confirmado, recusado ou sem resposta. Ao lado dos setores, a lista **Precisa de você** traz o que o sistema não resolve sozinho, já com o botão que resolve: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada (Regar) ou sem irrigador, comando recusado ou sem resposta (Pedir de novo) e aparelhos sem solo (Resolver no Cadastro). Abaixo, as próximas regas agendadas e os últimos comandos.
+- **Solo:** um cubo de terra com a grama, a linha de gotejamento (se tiver irrigador) e os sensores numerados em cima. A terra molhada sobe pelas faces até a umidade média e, enquanto rega, a linha da água corre como uma onda e o fundo atrás do cubo enche de água, como o bloco da Fazenda. Embaixo, o número, a leitura de cada sensor (com o mesmo número do cubo) e as linhas de 30% e 15%. Com sensor de pH, aparece também o pH numa escala com a faixa boa marcada; se o solo só tiver pH, ele toma o lugar da umidade. Logo abaixo, a rega com as durações prontas ou outra à escolha. Atalhos para os outros solos do mesmo setor, para passar de um a outro sem voltar à fazenda. Depois o histórico dos últimos 30 minutos, da umidade, do pH ou dos dois, com os trechos de rega e os limites (passe o mouse ou abra a tabela), os agendamentos que o regam, os comandos e o motivo de cada decisão. Sem irrigador, ficam só as medidas.
+- **Agendamentos:** a lista dos agendamentos, que regam solos ou setores inteiros, com a próxima e a última execução, e o formulário para criar ou editar.
+- **Cadastro:** organizada por setor. Cada setor lista os solos, e cada solo mostra a chave da regra automática e o irrigador e os sensores dele, como etiquetas com a última leitura (em % ou em pH). Um toque numa etiqueta edita o aparelho; **+ Associar aparelho** traz outro para o solo; **Editar** muda o nome, o setor e quem está no solo, ou o exclui. Aparelhos sem solo, como os que entraram sozinhos pelo broker, aparecem num aviso no topo, já com o que fazer. **Novo setor**, **Novo aparelho** e **Novo solo** ficam no cabeçalho.
 
 Os horários aparecem no fuso da fazenda, o mesmo dos agendamentos. Tudo chega em tempo real por Server-Sent Events (`GET /api/eventos`): a API publica cada leitura, mudança de status, decisão, comando e previsão assim que grava no banco, e avisa quando o cadastro muda, para o painel recarregar. Se a conexão cair, o navegador reconecta sozinho e o painel recarrega o estado antes de voltar a ouvir, para não perder nada do intervalo.
 
@@ -135,14 +139,15 @@ Ele abre em `http://localhost:4200` e repassa `/api` para a API pelo [proxy.conf
 
 | Endpoint | O que faz |
 | --- | --- |
-| `GET /api/fazenda` | Setores, irrigadores e sensores de uma vez |
-| `GET, POST /api/setores` e `PUT, DELETE /api/setores/{id}` | Setores. Excluir deixa os aparelhos sem setor |
-| `GET, POST /api/irrigadores` e `PUT, DELETE /api/irrigadores/{id}` | Irrigadores: nome, setor e regra automática |
-| `GET, POST /api/sensores` e `PUT, DELETE /api/sensores/{id}` | Sensores: nome, setor e irrigador. O `POST` também diz o que o sensor mede, em `mede`: `Umidade` (padrão) ou `Ph` |
-| `PUT, DELETE /api/sensores/{id}/irrigador` | Associa ou desassocia um sensor. O corpo do `PUT` é `{"irrigadorId": "..."}` |
+| `GET /api/fazenda` | Setores, solos, irrigadores e sensores de uma vez |
+| `GET, POST /api/setores` e `PUT, DELETE /api/setores/{id}` | Setores. Excluir deixa os solos sem setor |
+| `GET, POST /api/solos` e `PUT, DELETE /api/solos/{id}` | Solos: nome, setor, irrigador e sensores. Excluir deixa os aparelhos sem solo |
+| `GET, POST /api/irrigadores` e `PUT, DELETE /api/irrigadores/{id}` | Irrigadores: nome, solo e regra automática |
+| `GET, POST /api/sensores` e `PUT, DELETE /api/sensores/{id}` | Sensores: nome e solo. O `POST` também diz o que o sensor mede, em `mede`: `Umidade` (padrão) ou `Ph` |
+| `PUT /api/irrigadores/{id}/solo` e `PUT /api/sensores/{id}/solo` | Associa um aparelho a um solo. O corpo é `{"soloId": 1}`, ou `null` para desassociar |
 | `GET /api/sensores/{id}/leituras` | Leituras mais recentes primeiro. Aceita `?limite=100` e `?incluirInvalidas=true` |
-| `GET /api/irrigadores/{id}/umidade` | A média dos sensores de umidade do irrigador, ponto a ponto. Aceita `?minutos=30` |
-| `GET /api/irrigadores/{id}/ph` | O mesmo, com os sensores de pH |
+| `GET /api/solos/{id}/umidade` | A média dos sensores de umidade do solo, ponto a ponto. Aceita `?minutos=30` |
+| `GET /api/solos/{id}/ph` | O mesmo, com os sensores de pH |
 | `GET /api/decisoes` e `GET /api/irrigadores/{id}/decisoes` | Decisões da regra e dos agendamentos, com os dados usados. Aceita `?limite=50` |
 | `GET /api/comandos` e `GET /api/irrigadores/{id}/comandos` | Comandos, com estado e tentativas. Aceita `?limite=50` |
 | `POST /api/irrigadores/{id}/comandos` | Comando manual. Responde `202` na hora; o envio e a confirmação acontecem depois |
@@ -169,7 +174,7 @@ Como a API trata as falhas:
 
 ### Regra de irrigação
 
-A cada 30 segundos, a API avalia cada irrigador com a regra automática ligada, na ordem abaixo. A primeira condição que se aplica decide. A umidade é a média dos sensores de umidade associados que estão online e mandaram leitura válida nos últimos 2 min; os outros ficam fora da conta. Sensores de pH não entram: um irrigador que só tem pH cai na condição 3, e só rega por agendamento ou por você.
+A cada 30 segundos, a API avalia cada irrigador com a regra automática ligada, na ordem abaixo. A primeira condição que se aplica decide. A umidade é a média dos sensores de umidade do solo dele que estão online e mandaram leitura válida nos últimos 2 min; os outros ficam fora da conta. Sensores de pH não entram: um solo que só tem pH cai na condição 3, e só rega por agendamento ou por você.
 
 | # | Condição | Decisão |
 | --- | --- | --- |
@@ -192,20 +197,21 @@ Cada decisão é gravada com a umidade e a previsão usadas. Para o histórico n
 
 ### Agendamentos
 
-Um agendamento rega irrigadores escolhidos, setores inteiros ou os dois, por um tempo fixo:
+Um agendamento rega solos escolhidos, setores inteiros ou os dois, por um tempo fixo:
 
 - **Em horários fixos:** por exemplo, às 06:00 e às 18:00.
 - **A cada tanto tempo:** por exemplo, a cada 30 min, das 06:00 às 20:00. Sem início e fim, vale o dia todo.
 
 Os dois tipos escolhem os dias da semana. Os horários são no fuso da fazenda (`Agendamentos:FusoHorario`, padrão `America/Sao_Paulo`), inclusive em mudanças de horário de verão.
 
-- **Setor:** quem está no setor na hora de rodar é quem rega. Um irrigador que entrar no setor depois já entra na próxima rega.
-- **Pular se não precisar** (marcado por padrão): na hora marcada, o irrigador com umidade de 30% ou mais, ou acima de 15% com chuva prevista, fica sem regar. Desmarcado, rega sempre, como um timer.
+- **Setor:** valem os solos que estão no setor na hora de rodar. Um solo que entrar no setor depois já entra na próxima rega.
+- **Solo:** quem rega é o irrigador que estiver nele na hora. Um solo sem irrigador é pulado.
+- **Pular se não precisar** (marcado por padrão): na hora marcada, o solo com umidade de 30% ou mais, ou acima de 15% com chuva prevista, fica sem regar. Desmarcado, rega sempre, como um timer.
 - **Cada rodada deixa uma decisão** para cada irrigador, regando ou não, com o motivo. Um irrigador offline ou já ligado não recebe comando.
 - **Dois agendamentos na mesma hora** para o mesmo irrigador regam uma vez só.
 - **API fora do ar:** uma rodada com mais de 5 min de atraso é registrada como perdida e não rega. A próxima segue o calendário.
 
-A regra automática continua valendo junto com os agendamentos. Para um irrigador regar só pelos agendamentos, desligue a regra dele em Aparelhos.
+A regra automática continua valendo junto com os agendamentos. Para um irrigador regar só pelos agendamentos, desligue a regra dele em Cadastro.
 
 ### Comandos da bomba
 

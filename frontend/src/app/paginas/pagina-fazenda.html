@@ -1,12 +1,13 @@
 @let regras = store.regras();
 
-@if (store.irrigadores().length === 0) {
+@if (store.solos().length === 0) {
   @if (store.carregado()) {
     <main class="vazio">
-      <h1>Nenhum irrigador na fazenda ainda</h1>
+      <h1>Nenhum solo na fazenda ainda</h1>
       <p>
-        Suba o simulador com <code>docker compose up -d</code> na pasta <code>iot</code>: cada aparelho que se
-        conecta ao broker entra sozinho no cadastro. Ou cadastre um irrigador em <a routerLink="/aparelhos">Aparelhos</a>.
+        Crie o primeiro no <a routerLink="/cadastro">Cadastro</a> e associe a ele um irrigador e os sensores que tiver.
+        Cada aparelho que se conecta ao broker entra sozinho no cadastro: para simular uma fazenda, use
+        <code>docker compose up -d</code> na pasta <code>iot</code>.
       </p>
     </main>
   } @else {
@@ -84,35 +85,36 @@
           <section class="setor" [attr.aria-labelledby]="'setor-' + g.id">
             <header>
               <h2 [id]="'setor-' + g.id">{{ g.nome }}</h2>
-              <span class="conta">{{ plural(g.total, 'irrigador', 'irrigadores') }}</span>
-              @if (g.id !== null && g.total) {
+              <span class="conta">{{ plural(g.total, 'solo', 'solos') }}</span>
+              @if (g.id !== null && g.rega) {
                 <app-botoes-de-rega class="do-setor" [setorId]="g.id" [nome]="'o setor ' + g.nome" />
               }
             </header>
 
-            @if (g.irrigadores.length) {
+            @if (g.solos.length) {
               <ul class="blocos">
-                @for (i of g.irrigadores; track i.id) {
+                @for (s of g.solos; track s.id) {
                   <li>
-                    <app-cartao-de-irrigador
-                      [irrigador]="i"
-                      [sensoresDoIrrigador]="store.sensoresPorIrrigador().get(i.id) ?? []"
+                    <app-cartao-de-solo
+                      [solo]="s"
+                      [irrigador]="store.irrigadorPorSolo().get(s.id) ?? null"
+                      [sensoresDoSolo]="store.sensoresPorSolo().get(s.id) ?? []"
                       [agora]="agora()"
                       [validadeMs]="store.validadeMs()"
                       [minima]="regras?.umidadeMinima ?? 30"
                       [critica]="regras?.umidadeCritica ?? 15"
                       [faixaDePh]="store.faixaDePh()"
-                      [pendencia]="pendenciaPorIrrigador().get(i.id) ?? null" />
+                      [pendencia]="pendenciaPorSolo().get(s.id) ?? null" />
                   </li>
                 }
               </ul>
             } @else {
-              <p class="suave">Nenhum irrigador neste setor. Mova um para cá em <a routerLink="/aparelhos">Aparelhos</a>.</p>
+              <p class="suave">Nenhum solo neste setor. Crie um, ou mude um para cá, no <a routerLink="/cadastro">Cadastro</a>.</p>
             }
           </section>
         } @empty {
           <div class="sem-resultado">
-            <p>Nenhum irrigador aparece com esse filtro.</p>
+            <p>Nenhum solo aparece com esse filtro.</p>
             <button type="button" class="botao" (click)="filtro.set('todos'); aba.set('todos')">Mostrar todos</button>
           </div>
         }
@@ -136,7 +138,7 @@
                   <div class="resolver">
                     @switch (p.acao.tipo) {
                       @case ('regar') {
-                        <app-botoes-de-rega [irrigadorId]="p.irrigadorId" [nome]="nome(p.irrigadorId!)" />
+                        <app-botoes-de-rega [irrigadorId]="p.acao.irrigadorId" [nome]="nome(p.acao.irrigadorId)" />
                       }
                       @case ('repetir') {
                         @let c = $any(p.acao).comando;
@@ -144,10 +146,10 @@
                                 [disabled]="store.enviando().has('irrigador:' + c.irrigadorId)">Pedir de novo</button>
                       }
                       @case ('abrir') {
-                        <a class="botao" [routerLink]="['/irrigadores', p.irrigadorId]">Ver irrigador</a>
+                        <a class="botao" [routerLink]="['/solos', p.soloId]">Ver solo</a>
                       }
                       @default {
-                        <a class="botao" routerLink="/aparelhos">Resolver em Aparelhos</a>
+                        <a class="botao" routerLink="/cadastro" [queryParams]="{ solo: p.soloId }">Resolver no Cadastro</a>
                       }
                     }
                   </div>
@@ -189,7 +191,9 @@
               <li>
                 <time [attr.datetime]="c.criadoEm" [title]="hora(c.criadoEm)">{{ horaCurta(c.criadoEm) }}</time>
                 <span class="texto">
-                  <a [routerLink]="['/irrigadores', c.irrigadorId]">{{ nome(c.irrigadorId) }}</a>
+                  @if (soloDo(c.irrigadorId); as solo) {
+                    <a [routerLink]="['/solos', solo]">{{ nome(c.irrigadorId) }}</a>
+                  } @else { <span class="nome">{{ nome(c.irrigadorId) }}</span> }
                   <span>{{ pedido(c) }}</span>
                 </span>
                 <span [class]="'estado estado-' + estado(c).tom">

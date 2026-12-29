@@ -21,9 +21,9 @@ frontend/src/
 | Rota | Tela | O que faz |
 | --- | --- | --- |
 | `/` | `PaginaFazenda` | Operação do dia a dia: resumo, régua das próximas horas, blocos por setor, pendências |
-| `/irrigadores/:id` | `PaginaIrrigador` | Um irrigador: solo, rega, sensores, gráficos de 30 min (umidade e pH), agendamentos, comandos e decisões |
+| `/solos/:id` | `PaginaSolo` | Um solo: medidas, rega (se tiver irrigador), sensores, gráficos de 30 min (umidade e pH), agendamentos, comandos e decisões |
 | `/agendamentos` | `PaginaAgendamentos` | Lista e formulário de agendamentos |
-| `/aparelhos` | `PaginaAparelhos` | Cadastro: setores, irrigadores, sensores e associações |
+| `/cadastro` | `PaginaCadastro` | Setores, solos, irrigadores, sensores e associações. `?solo=3` já abre a edição do solo. `/aparelhos`, o endereço antigo, leva para cá |
 
 ### `dados/`
 
@@ -33,7 +33,7 @@ frontend/src/
 | `api.service.ts` | Uma função por rota da API, e `mensagemDeErro`, que transforma um *Problem Details* numa frase para a tela |
 | `modelos.ts` | Os tipos que a API devolve |
 | `mesclagem.ts` | Funções puras para juntar um evento ao estado: substituir um item, mesclar um comando, andar as séries de umidade e de pH, calcular as médias de umidade e de pH |
-| `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, sem sensor ou sem leitura, sensor parado, solo seco com a regra desligada, pH fora da faixa, comando recusado ou sem resposta, sensores soltos |
+| `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, pH fora da faixa, comando recusado ou sem resposta, aparelhos sem solo |
 | `relogio.ts` | Um *signal* com a hora, atualizado a cada segundo. Faz os "há 5 s" contarem e a água subir no bloco |
 | `formatos.ts` | Números, durações e horários no fuso da fazenda |
 | `tema.ts` | Claro ou escuro |
@@ -44,19 +44,19 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 
 | Componente | Onde aparece |
 | --- | --- |
-| `cartao-de-irrigador` | O bloco de cada irrigador na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega |
-| `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do irrigador |
+| `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega |
+| `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do solo |
 | `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
-| `medidor-de-solo` | O cubo de terra na tela do irrigador: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas de 30% e 15%. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
-| `escala-de-ph` | O pH na escala de 4 a 9, com a faixa boa marcada, na tela do irrigador |
+| `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas de 30% e 15%. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
+| `escala-de-ph` | O pH na escala de 4 a 9, com a faixa boa marcada, na tela do solo |
 | `grafico-do-solo` | A umidade média ou o pH dos últimos 30 min, com os trechos de rega e os limites, e a tabela equivalente |
-| `tabela-de-comandos`, `lista-de-decisoes` | O histórico na tela do irrigador |
+| `tabela-de-comandos`, `lista-de-decisoes` | O histórico na tela do solo |
 | `situacao` | Em palavras, a umidade, o pH, o estado do irrigador e o andamento de um pedido de rega |
 | `icone-de-estado` | Os ícones de bom, atenção, crítico e andamento, para que a cor nunca seja a única pista |
 
 ## Estado e tempo real
 
-O `FazendaStore` é um serviço único (`providedIn: 'root'`). As telas leem *signals* e *computeds* dele, como `irrigadores()`, `regando()` e `pendencias()`, e nunca guardam cópia própria do cadastro.
+O `FazendaStore` é um serviço único (`providedIn: 'root'`). As telas leem *signals* e *computeds* dele, como `solos()`, `regando()` e `pendencias()`, e nunca guardam cópia própria do cadastro.
 
 ```mermaid
 sequenceDiagram
@@ -82,7 +82,7 @@ sequenceDiagram
 - **Reconexão:** o `EventSource` reconecta sozinho. A cada `onopen`, o store recarrega tudo, para cobrir o que aconteceu enquanto a conexão estava fora. O header mostra "Conectando", "Ao vivo" ou "Reconectando à API".
 - **Cadastro:** o evento `cadastro` não traz o item, só avisa. O store junta avisos seguidos numa recarga só, depois de 250 ms.
 - **Resposta otimista:** quem acabou de salvar algo chama `atualizarLocal` com a resposta da API, sem esperar o evento.
-- **Irrigador aberto:** a série de umidade, as decisões e os comandos detalhados só são mantidos para o irrigador aberto na tela.
+- **Solo aberto:** as séries de umidade e de pH, as decisões e os comandos detalhados só são mantidos para o solo aberto na tela. Se o cadastro muda, ele é recarregado.
 
 ### Comandos
 

@@ -7,7 +7,7 @@ const daqui = (segundos: number) => new Date(agora + segundos * 1000).toISOStrin
 
 function irrigador(extra: Partial<Irrigador> = {}): Irrigador {
   return {
-    id: 'irrigador-01', tipo: 'Irrigador', nome: 'Linha 1', setorId: 1, online: true, criadoEm: daqui(-9999),
+    id: 'irrigador-01', tipo: 'Irrigador', nome: 'Linha 1', soloId: 1, online: true, criadoEm: daqui(-9999),
     removidoEm: null, ligado: true, desligaEm: daqui(15), estadoInformadoEm: daqui(-15), regaAutomatica: true, ...extra,
   };
 }

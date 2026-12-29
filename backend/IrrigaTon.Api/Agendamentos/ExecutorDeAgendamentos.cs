@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace IrrigaTon.Api.Agendamentos;
 
 /// <summary>
-/// Roda os agendamentos que chegaram no horário. Para cada irrigador alvo, grava a decisão e,
+/// Roda os agendamentos que chegaram no horário. Para o irrigador de cada solo alvo, grava a decisão e,
 /// se for regar, o comando, na mesma transação. Quem publica no MQTT é o DespachanteDeComandos.
 /// </summary>
 public class ExecutorDeAgendamentos(
@@ -45,7 +45,7 @@ public class ExecutorDeAgendamentos(
         var o = opcoes.CurrentValue;
 
         var vencidos = await db.Agendamentos
-            .Include(a => a.Irrigadores)
+            .Include(a => a.Solos)
             .Include(a => a.Setores)
             .AsSplitQuery()
             .Where(a => a.Ativo && a.ProximaExecucaoEm != null && a.ProximaExecucaoEm <= agora)
@@ -54,6 +54,7 @@ public class ExecutorDeAgendamentos(
 
         var previsao = await previsoes.ObterAsync(ct);
         var irrigadores = await db.Irrigadores.AsNoTracking().Where(i => i.RemovidoEm == null).ToListAsync(ct);
+        var solos = await db.Solos.AsNoTracking().ToListAsync(ct);
         var estados = await EstadoDosIrrigadores.CarregarAsync(db, irrigadores, agora, ct);
         var novos = new List<object>();
 
@@ -67,7 +68,7 @@ public class ExecutorDeAgendamentos(
             }
             else
             {
-                foreach (var irrigador in Alvos(agendamento, irrigadores))
+                foreach (var irrigador in Alvos(agendamento, solos, irrigadores))
                 {
                     var veredito = MotorDeDecisao.DecidirAgendado(
                         estados[irrigador.Id], previsao, regras.CurrentValue, agora,
@@ -105,13 +106,16 @@ public class ExecutorDeAgendamentos(
     }
 
     /// <summary>
-    /// Os irrigadores escolhidos um a um, mais os que estão hoje nos setores escolhidos, sem repetir.
-    /// Irrigadores removidos ficam de fora.
+    /// Os irrigadores dos solos escolhidos um a um, mais os dos solos que estão hoje nos setores escolhidos, sem repetir.
+    /// Um solo sem irrigador não tem o que ligar e fica de fora.
     /// </summary>
-    public static IEnumerable<Irrigador> Alvos(Agendamento agendamento, IEnumerable<Irrigador> ativos)
+    public static IEnumerable<Irrigador> Alvos(
+        Agendamento agendamento, IEnumerable<Solo> solos, IEnumerable<Irrigador> ativos)
     {
-        var escolhidos = agendamento.Irrigadores.Select(i => i.Id).ToHashSet();
         var setores = agendamento.Setores.Select(s => s.Id).ToHashSet();
-        return ativos.Where(i => escolhidos.Contains(i.Id) || i.SetorId is { } s && setores.Contains(s));
+        var alvos = solos.Where(s => s.SetorId is { } setor && setores.Contains(setor)).Select(s => s.Id)
+            .Concat(agendamento.Solos.Select(s => s.Id))
+            .ToHashSet();
+        return ativos.Where(i => i.SoloId is { } solo && alvos.Contains(solo));
     }
 }

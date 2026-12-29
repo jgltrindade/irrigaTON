@@ -115,13 +115,15 @@ let proximo = 0;
       }
 
       @if (detalhado()) {
-        <line class="mangueira" [attr.x1]="mangueira[0][0]" [attr.y1]="mangueira[0][1]" [attr.x2]="mangueira[1][0]" [attr.y2]="mangueira[1][1]" />
-        @for (g of gotejadores; track g[0]) {
-          <rect class="gotejador" [attr.x]="g[0] - 5" [attr.y]="g[1] - 4" width="10" height="8" rx="2" />
-          @if (regando()) {
-            <ellipse class="molhado-em-volta" [attr.cx]="g[0]" [attr.cy]="g[1] + 6" rx="18" ry="8" />
-            @for (k of [0, 1]; track k) {
-              <path class="gota" [style.animation-delay.ms]="k * 450" [attr.d]="'M' + g[0] + ' ' + (g[1] - 22) + ' q-3 5 0 7 q3 -2 0 -7Z'" />
+        @if (comIrrigador()) {
+          <line class="mangueira" [attr.x1]="mangueira[0][0]" [attr.y1]="mangueira[0][1]" [attr.x2]="mangueira[1][0]" [attr.y2]="mangueira[1][1]" />
+          @for (g of gotejadores; track g[0]) {
+            <rect class="gotejador" [attr.x]="g[0] - 5" [attr.y]="g[1] - 4" width="10" height="8" rx="2" />
+            @if (regando()) {
+              <ellipse class="molhado-em-volta" [attr.cx]="g[0]" [attr.cy]="g[1] + 6" rx="18" ry="8" />
+              @for (k of [0, 1]; track k) {
+                <path class="gota" [style.animation-delay.ms]="k * 450" [attr.d]="'M' + g[0] + ' ' + (g[1] - 22) + ' q-3 5 0 7 q3 -2 0 -7Z'" />
+              }
             }
           }
         }
@@ -334,6 +336,8 @@ export class CuboDeTerra {
   readonly critica = input(15);
   /** As linhas de 30% e 15% (só no detalhado): sem sensor de umidade, elas não dizem nada. */
   readonly comLimites = input(true);
+  /** A linha de gotejamento no topo (só no detalhado): um solo sem irrigador não tem. */
+  readonly comIrrigador = input(true);
   /** Os sensores a desenhar no topo, pelo que cada um mede (só no detalhado). */
   readonly sensores = input<readonly Grandeza[]>([]);
   /** A descrição para leitores de tela; vazio deixa o desenho como enfeite. */

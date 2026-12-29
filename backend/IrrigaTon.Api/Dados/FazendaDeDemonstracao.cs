@@ -11,36 +11,34 @@ public static class FazendaDeDemonstracao
 {
     public static async Task SemearAsync(IrrigaTonDbContext db, DateTime agora, TimeZoneInfo fuso, CancellationToken ct)
     {
-        if (await db.Setores.AnyAsync(ct) || await db.Aparelhos.AnyAsync(ct)) return;
+        if (await db.Setores.AnyAsync(ct) || await db.Solos.AnyAsync(ct) || await db.Aparelhos.AnyAsync(ct)) return;
 
         var norte = new Setor { Nome = "Talhão Norte", CriadoEm = agora };
         var sul = new Setor { Nome = "Talhão Sul", CriadoEm = agora };
         db.Setores.AddRange(norte, sul);
         await db.SaveChangesAsync(ct);
 
-        var irrigadores = new List<Irrigador>();
+        var solos = new List<Solo>();
         for (var n = 1; n <= 5; n++)
         {
-            var setor = n <= 2 ? norte : sul;
-            var irrigador = new Irrigador { Id = $"irrigador-{n:00}", Nome = $"Linha {n}", SetorId = setor.Id, CriadoEm = agora };
-            irrigadores.Add(irrigador);
-            db.Irrigadores.Add(irrigador);
+            var solo = new Solo { Nome = $"Linha {n}", SetorId = (n <= 2 ? norte : sul).Id, CriadoEm = agora };
+            solos.Add(solo);
+            db.Solos.Add(solo);
+            db.Irrigadores.Add(new Irrigador { Id = $"irrigador-{n:00}", Nome = $"Irrigador {n}", Solo = solo, CriadoEm = agora });
 
             // No simulador, os sensores 1 e 2 ficam na área do irrigador 1, os 3 e 4 na do 2, e assim por diante
             if (n <= 4)
                 for (var s = 2 * n - 1; s <= 2 * n; s++)
                     db.Sensores.Add(new Sensor
                     {
-                        Id = $"sensor-{s:00}", Nome = $"Sensor {s}", Mede = Grandeza.Umidade,
-                        IrrigadorId = irrigador.Id, SetorId = setor.Id, CriadoEm = agora
+                        Id = $"sensor-{s:00}", Nome = $"Sensor {s}", Mede = Grandeza.Umidade, Solo = solo, CriadoEm = agora
                     });
 
             // Os de pH levam o número do irrigador da área deles
             if (n >= 4)
                 db.Sensores.Add(new Sensor
                 {
-                    Id = $"ph-{n:00}", Nome = $"Sensor pH {n}", Mede = Grandeza.Ph,
-                    IrrigadorId = irrigador.Id, SetorId = setor.Id, CriadoEm = agora
+                    Id = $"ph-{n:00}", Nome = $"Sensor pH {n}", Mede = Grandeza.Ph, Solo = solo, CriadoEm = agora
                 });
         }
 
@@ -63,7 +61,7 @@ public static class FazendaDeDemonstracao
                 IntervaloMinutos = 15,
                 DuracaoSegundos = 8,
                 PularSeNaoPrecisar = false,
-                Irrigadores = [irrigadores[1]],
+                Solos = [solos[1]],
                 CriadoEm = agora
             }
         };

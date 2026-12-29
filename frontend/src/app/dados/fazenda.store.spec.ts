@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiService } from './api.service';
 import { FazendaStore } from './fazenda.store';
-import { Comando, Configuracao, Fazenda, Irrigador } from './modelos';
+import { Comando, Configuracao, Decisao, Fazenda, Irrigador, Sensor, Solo } from './modelos';
 
 /** Um EventSource de mentira: o teste abre a conexão e manda os eventos. */
 class FonteFalsa {
@@ -26,7 +26,7 @@ class FonteFalsa {
 
 function irrigador(id: string, ligado: boolean): Irrigador {
   return {
-    id, tipo: 'Irrigador', nome: id, setorId: 1, online: true, criadoEm: '2026-12-18T10:00:00Z', removidoEm: null,
+    id, tipo: 'Irrigador', nome: id, soloId: Number(id.slice(-1)), online: true, criadoEm: '2026-12-18T10:00:00Z', removidoEm: null,
     ligado, desligaEm: null, estadoInformadoEm: '2026-12-18T12:00:00Z', regaAutomatica: true,
   };
 }
@@ -82,7 +82,7 @@ describe('FazendaStore, eventos durante a carga', () => {
     FonteFalsa.atual.enviar('comando', comando('c1', 'Confirmado'));
 
     // A carga leu o banco antes do evento: ainda vê a Linha 2 parada
-    fazenda.resolver({ setores: [], sensores: [], irrigadores: [irrigador('irrigador-01', false), irrigador('irrigador-02', false)] });
+    fazenda.resolver({ setores: [], solos: [], sensores: [], irrigadores: [irrigador('irrigador-01', false), irrigador('irrigador-02', false)] });
     await esperar();
 
     expect(store.irrigadores().map((i) => [i.id, i.ligado])).toEqual([['irrigador-01', false], ['irrigador-02', true]]);
@@ -90,12 +90,41 @@ describe('FazendaStore, eventos durante a carga', () => {
   });
 
   it('depois da carga, aplica os eventos na hora', async () => {
-    fazenda.resolver({ setores: [], sensores: [], irrigadores: [irrigador('irrigador-01', false)] });
+    fazenda.resolver({ setores: [], solos: [], sensores: [], irrigadores: [irrigador('irrigador-01', false)] });
     await esperar();
 
     FonteFalsa.atual.enviar('irrigador', irrigador('irrigador-01', true));
 
     expect(store.irrigadores()[0].ligado).toBe(true);
+  });
+
+  it('o solo aberto usa os sensores dele e o histórico do irrigador dele', async () => {
+    const solo = (id: number): Solo => ({ id, nome: `Linha ${id}`, setorId: null, criadoEm: '2026-12-18T10:00:00Z' });
+    const pedidos: string[] = [];
+    Object.assign(TestBed.inject(ApiService), {
+      serie: (id: number, mede: string) => { pedidos.push(`${mede} ${id}`); return Promise.resolve([]); },
+      decisoes: (id: string) => { pedidos.push(`decisoes ${id}`); return Promise.resolve([] as Decisao[]); },
+      comandos: (id: string) => { pedidos.push(`comandos ${id}`); return Promise.resolve([] as Comando[]); },
+    });
+    const viveiro = { id: 's9', tipo: 'Sensor', mede: 'Umidade', nome: '', soloId: 3 } as Sensor;
+    fazenda.resolver({ setores: [], solos: [solo(1), solo(2), solo(3)], sensores: [viveiro], irrigadores: [irrigador('irrigador-02', false)] });
+    await esperar();
+
+    store.abrirSolo(2);
+    await esperar();
+    expect(pedidos).toEqual(['Umidade 2', 'Ph 2', 'decisoes irrigador-02', 'comandos irrigador-02']);
+    FonteFalsa.atual.enviar('comando', comando('c1', 'Enviado'));
+    expect(store.comandos().map((c) => c.id)).toEqual(['c1']);
+    expect(store.nomeDoIrrigador().get('irrigador-02')).toBe('Linha 2');
+
+    // Sem irrigador, só as medidas
+    pedidos.length = 0;
+    store.abrirSolo(3);
+    await esperar();
+    expect(pedidos).toEqual(['Umidade 3', 'Ph 3']);
+    FonteFalsa.atual.enviar('comando', comando('c2', 'Enviado'));
+    expect(store.comandos()).toEqual([]);
+    expect(store.sensoresPorSolo().get(3)).toEqual([viveiro]);
   });
 
   it('se a carga falha, descarta o que chegou: sozinho, daria uma fazenda pela metade', async () => {

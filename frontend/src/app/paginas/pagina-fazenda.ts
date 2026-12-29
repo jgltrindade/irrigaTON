@@ -1,13 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BotoesDeRega, formatarDuracao } from '../componentes/botoes-de-rega';
-import { CartaoDeIrrigador } from '../componentes/cartao-de-irrigador';
+import { CartaoDeSolo } from '../componentes/cartao-de-solo';
 import { IconeDeEstado, Tom } from '../componentes/icone-de-estado';
 import { MarcaDaRegua, ReguaDoDia } from '../componentes/regua-do-dia';
 import { FazendaStore } from '../dados/fazenda.store';
 import { daquiAQuanto, formatarHora, formatarHoraCurta, formatarNumero, formatarQuando, plural } from '../dados/formatos';
 import { descreverAlvos } from '../dados/mesclagem';
-import { Comando, EstadoDoComando, Irrigador } from '../dados/modelos';
+import { Comando, EstadoDoComando, Irrigador, Solo } from '../dados/modelos';
 import { Relogio } from '../dados/relogio';
 
 const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
@@ -23,14 +23,16 @@ type Filtro = 'todos' | 'pendentes' | 'regando' | 'offline';
 interface Grupo {
   id: number | null;
   nome: string;
-  irrigadores: Irrigador[];
+  solos: Solo[];
   total: number;
+  /** Algum solo do setor tem irrigador: dá para regar o setor inteiro. */
+  rega: boolean;
 }
 
-/** A fazenda para operar: o que precisa de alguém primeiro, e a rega a um toque em cada irrigador. */
+/** A fazenda para operar: o que precisa de alguém primeiro, e a rega a um toque em cada solo. */
 @Component({
   selector: 'app-pagina-fazenda',
-  imports: [BotoesDeRega, CartaoDeIrrigador, IconeDeEstado, ReguaDoDia, RouterLink],
+  imports: [BotoesDeRega, CartaoDeSolo, IconeDeEstado, ReguaDoDia, RouterLink],
   templateUrl: './pagina-fazenda.html',
   styleUrl: './pagina-fazenda.css',
 })
@@ -45,7 +47,7 @@ export class PaginaFazenda {
   protected readonly estado = (c: Comando) => ESTADOS[c.estado];
 
   protected readonly filtro = signal<Filtro>('todos');
-  /** A aba de setor aberta: todos, um setor, ou os irrigadores sem setor. */
+  /** A aba de setor aberta: todos, um setor, ou os solos sem setor. */
   protected readonly aba = signal<number | 'soltos' | 'todos'>('todos');
 
   /** Uma pílula de resumo liga o filtro dela; tocar de novo volta para todos. */
@@ -55,7 +57,7 @@ export class PaginaFazenda {
 
   protected readonly abas = computed(() => {
     const abas: { id: number | 'soltos'; nome: string }[] = this.store.setores().map((s) => ({ id: s.id, nome: s.nome }));
-    if (this.store.irrigadores().some((i) => i.setorId === null)) abas.push({ id: 'soltos', nome: 'Sem setor' });
+    if (this.store.solos().some((s) => s.setorId === null)) abas.push({ id: 'soltos', nome: 'Sem setor' });
     return abas;
   });
 
@@ -67,65 +69,68 @@ export class PaginaFazenda {
     return { titulo: `Chuva nas próximas ${p.horas} h`, detalhe: `${formatarNumero(p.chuvaMm)} mm${chance}`, chove: true };
   });
 
-  /** A pendência mais grave de cada irrigador, para marcar o cartão. */
-  protected readonly pendenciaPorIrrigador = computed(() => {
-    const mapa = new Map<string, 'critico' | 'atencao'>();
+  /** A pendência mais grave de cada solo, para marcar o cartão. */
+  protected readonly pendenciaPorSolo = computed(() => {
+    const mapa = new Map<number, 'critico' | 'atencao'>();
     for (const p of this.store.pendencias()) {
-      if (p.irrigadorId && mapa.get(p.irrigadorId) !== 'critico') mapa.set(p.irrigadorId, p.tom);
+      if (p.soloId !== null && mapa.get(p.soloId) !== 'critico') mapa.set(p.soloId, p.tom);
     }
     return mapa;
   });
 
-  protected readonly contagem = computed(() => {
-    const irrigadores = this.store.irrigadores();
-    return {
-      todos: irrigadores.length,
-      pendentes: this.pendenciaPorIrrigador().size,
-      regando: this.store.regando().length,
-      offline: irrigadores.filter((i) => !i.online).length,
-    };
-  });
+  /** Os irrigadores fora do ar que estão num solo. Um sem solo não faz falta a ninguém: aparece só no Cadastro. */
+  private readonly offline = computed(() => this.store.irrigadores().filter((i) => !i.online && i.soloId !== null));
+
+  protected readonly contagem = computed(() => ({
+    irrigadores: this.store.irrigadorPorSolo().size,
+    pendentes: this.pendenciaPorSolo().size,
+    regando: this.store.regando().length,
+    offline: this.offline().length,
+  }));
 
   /** A segunda linha de cada parte da barra. O retorno de "Parar todos" aparece na parte de quem rega. */
   protected readonly resumo = computed(() => {
     const nomes = (lista: readonly Irrigador[]) => {
-      const n = lista.map((i) => i.nome || i.id);
+      const n = lista.map((i) => this.nome(i.id));
       return n.length <= 2 ? n.join(' e ') : `${n.slice(0, 2).join(', ')} e mais ${n.length - 2}`;
     };
     const falha = this.store.falhas()['todos'];
     const retorno = this.store.retorno()?.alvo === 'todos' ? this.store.retorno()!.texto : null;
     const regando = this.store.regando();
-    const offline = this.store.irrigadores().filter((i) => !i.online);
+    const offline = this.offline();
     return {
       regando: falha ? { texto: falha, tom: 'critico' }
         : retorno ? { texto: retorno, tom: 'neutro' }
-        : { texto: regando.length ? nomes(regando) : `de ${plural(this.contagem().todos, 'irrigador', 'irrigadores')}`, tom: 'neutro' },
+        : { texto: regando.length ? nomes(regando) : `de ${plural(this.contagem().irrigadores, 'irrigador', 'irrigadores')}`, tom: 'neutro' },
       pendentes: this.store.pendencias()[0]?.texto ?? 'Tudo em ordem',
       offline: offline.length ? `${nomes(offline)} sem contato` : 'Todos conectados',
     };
   });
 
-  private passa(i: Irrigador): boolean {
+  private passa(s: Solo): boolean {
     switch (this.filtro()) {
-      case 'pendentes': return this.pendenciaPorIrrigador().has(i.id);
-      case 'regando': return this.store.regando().some((r) => r.id === i.id);
-      case 'offline': return !i.online;
+      case 'pendentes': return this.pendenciaPorSolo().has(s.id);
+      case 'regando': return this.store.regando().some((i) => i.soloId === s.id);
+      case 'offline': return this.offline().some((i) => i.soloId === s.id);
       default: return true;
     }
   }
 
   protected readonly grupos = computed((): Grupo[] => {
-    const todos = this.store.irrigadores();
-    const grupos: Grupo[] = this.store.setores().map((s) => {
-      const doSetor = todos.filter((i) => i.setorId === s.id);
-      return { id: s.id, nome: s.nome, irrigadores: doSetor.filter((i) => this.passa(i)), total: doSetor.length };
-    });
-    const soltos = todos.filter((i) => i.setorId === null);
-    if (soltos.length) grupos.push({ id: null, nome: 'Sem setor', irrigadores: soltos.filter((i) => this.passa(i)), total: soltos.length });
+    const grupo = (id: number | null, nome: string): Grupo => {
+      const solos = this.store.solos().filter((s) => s.setorId === id);
+      return {
+        id, nome, total: solos.length, solos: solos.filter((s) => this.passa(s)),
+        rega: solos.some((s) => this.store.irrigadorPorSolo().has(s.id)),
+      };
+    };
+    const grupos = this.store.setores().map((s) => grupo(s.id, s.nome));
+    const soltos = grupo(null, 'Sem setor');
+    if (soltos.total) grupos.push(soltos);
     const aba = this.aba();
     const daAba = aba === 'todos' ? grupos : grupos.filter((g) => (aba === 'soltos' ? g.id === null : g.id === aba));
-    // Com filtro, setores sem nenhum irrigador que passe somem
-    return this.filtro() === 'todos' ? daAba : daAba.filter((g) => g.irrigadores.length);
+    // Com filtro, setores sem nenhum solo que passe somem
+    return this.filtro() === 'todos' ? daAba : daAba.filter((g) => g.solos.length);
   });
 
   private readonly ativas = computed(() =>
@@ -140,7 +145,7 @@ export class PaginaFazenda {
         ...a,
         quando: formatarQuando(a.proximaExecucaoEm!, this.agora()),
         falta: daquiAQuanto(a.proximaExecucaoEm!, this.agora()),
-        alvos: descreverAlvos(a, this.store.nomeDoSetor(), this.store.nomeDoIrrigador()),
+        alvos: descreverAlvos(a, this.store.nomeDoSetor(), this.store.nomeDoSolo()),
       })));
 
   /** Todas as regas ativas: a régua mostra as que cabem nas próximas horas e cita a primeira além. */
@@ -149,7 +154,7 @@ export class PaginaFazenda {
       id: a.id,
       em: a.proximaExecucaoEm!,
       nome: a.nome,
-      detalhe: `${descreverAlvos(a, this.store.nomeDoSetor(), this.store.nomeDoIrrigador())}, ${a.duracaoSegundos} s`,
+      detalhe: `${descreverAlvos(a, this.store.nomeDoSetor(), this.store.nomeDoSolo())}, ${a.duracaoSegundos} s`,
       quando: formatarQuando(a.proximaExecucaoEm!, this.agora()),
     })));
 
@@ -161,8 +166,9 @@ export class PaginaFazenda {
     return this.store.nomeDoIrrigador().get(irrigadorId) ?? irrigadorId;
   }
 
-  protected irrigadorOnline(irrigadorId: string) {
-    return this.store.irrigadores().find((i) => i.id === irrigadorId)?.online ?? false;
+  /** O solo em que o irrigador está hoje, para o comando levar até ele. */
+  protected soloDo(irrigadorId: string) {
+    return this.store.irrigadores().find((i) => i.id === irrigadorId)?.soloId ?? null;
   }
 
   protected pedido(c: Comando) {

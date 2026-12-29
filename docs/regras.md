@@ -8,15 +8,17 @@ Um irrigador pode regar de três jeitos:
 
 Os três terminam num **comando**, que segue o mesmo caminho até o aparelho.
 
-## A umidade de um irrigador
+## A umidade de um solo
 
-A umidade de um irrigador é a **média** dos sensores de umidade associados a ele que estão online e mandaram leitura válida nos últimos 2 min (`Irrigacao:LeituraValidaPorMinutos`). Um sensor offline, parado ou com leitura absurda fica fora da conta. A decisão grava quantos sensores entraram (`sensoresUsados`).
+O irrigador rega o solo a que está associado. A umidade de um solo é a **média** dos sensores de umidade dele que estão online e mandaram leitura válida nos últimos 2 min (`Irrigacao:LeituraValidaPorMinutos`). Um sensor offline, parado ou com leitura absurda fica fora da conta. A decisão grava quantos sensores entraram (`sensoresUsados`).
 
 ## O pH do solo
 
-Um irrigador também pode ter sensores de pH, com ou sem os de umidade. O pH é a média dos sensores de pH válidos, com o mesmo prazo de validade. Ele **não entra na regra**, porque regar não corrige o pH do solo: fora da faixa boa (`Ph:Minimo` e `Ph:Maximo`, de 5,5 a 6,5), o painel avisa em **Precisa de você**.
+Um solo também pode ter sensores de pH, com ou sem os de umidade. O pH é a média dos sensores de pH válidos, com o mesmo prazo de validade. Ele **não entra na regra**, porque regar não corrige o pH do solo: fora da faixa boa (`Ph:Minimo` e `Ph:Maximo`, de 5,5 a 6,5), o painel avisa em **Precisa de você**.
 
-Um irrigador que só tem sensores de pH não rega pela regra (motivo `SemSensores`). Os agendamentos e os comandos manuais funcionam como nos outros.
+Um solo que só tem sensores de pH não é regado pela regra (motivo `SemSensores`). Os agendamentos e os comandos manuais funcionam como nos outros.
+
+Um solo sem irrigador só mede: não há regra, agendamento nem comando para ele, e o painel avisa se ele secar.
 
 ## Regra automática
 
@@ -26,7 +28,7 @@ A cada 30 s (`Irrigacao:IntervaloDeAvaliacaoSegundos`), o `AvaliadorDeIrrigacao`
 | --- | --- | --- | --- |
 | 1 | Irrigador offline | Não rega | `AparelhoOffline` |
 | 2 | Irrigador já ligado | Não rega | `IrrigadorLigado` |
-| 3 | Nenhum sensor de umidade associado | Não rega | `SemSensores` |
+| 3 | Nenhum sensor de umidade no solo dele, ou irrigador sem solo | Não rega | `SemSensores` |
 | 4 | Nenhum sensor de umidade com leitura válida | Não rega | `SemLeituraRecente` |
 | 5 | Comando de ligar há menos de 2 min, confirmado ou a caminho | Não rega: a água ainda está chegando aos sensores | `AguardandoIntervalo` |
 | 6 | Umidade de 30% ou mais | Não rega | `UmidadeAdequada` |
@@ -47,7 +49,7 @@ Para o histórico não virar ruído, a regra só grava uma decisão quando o mot
 
 ## Agendamentos
 
-Um agendamento rega irrigadores escolhidos, setores inteiros ou os dois, por um tempo fixo, de 1 a 300 s.
+Um agendamento rega solos escolhidos, setores inteiros ou os dois, por um tempo fixo, de 1 a 300 s.
 
 | Tipo | Exemplo |
 | --- | --- |
@@ -58,8 +60,9 @@ Os dois tipos escolhem os dias da semana. Os horários são no fuso da fazenda (
 
 O `ExecutorDeAgendamentos` verifica a cada 10 s os agendamentos ativos com `ProximaExecucaoEm` vencida.
 
-- **Setor:** vale quem está no setor na hora de rodar. Um irrigador que entra no setor depois já entra na próxima rega.
-- **Pular se não precisar** (padrão): no horário, o irrigador com umidade de 30% ou mais, ou acima de 15% com chuva prevista, fica sem regar. Desmarcado, o agendamento rega sempre, como um timer.
+- **Setor:** valem os solos que estão no setor na hora de rodar. Um solo que entra no setor depois já entra na próxima rega.
+- **Solo:** quem rega é o irrigador que estiver nele na hora. Um solo sem irrigador é pulado.
+- **Pular se não precisar** (padrão): no horário, o solo com umidade de 30% ou mais, ou acima de 15% com chuva prevista, fica sem regar. Desmarcado, o agendamento rega sempre, como um timer.
 - **Uma decisão por irrigador** em cada rodada, regando ou não, com o motivo. Um irrigador offline ou já ligado não recebe comando.
 - **Dois agendamentos na mesma hora** para o mesmo irrigador regam uma vez só.
 - **API fora do ar:** uma rodada com mais de 5 min de atraso (`ToleranciaDeAtrasoMinutos`) é registrada como perdida e não rega. A próxima segue o calendário. Isso evita uma enxurrada de regas atrasadas quando a API volta.

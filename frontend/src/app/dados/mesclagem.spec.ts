@@ -17,8 +17,8 @@ function comando(id: string, segundosAtras: number, extra: Partial<Comando> = {}
 
 function sensor(id: string, umidade: number | null, segundosAtras: number, online = true): Sensor {
   return {
-    id, tipo: 'Sensor', mede: 'Umidade', nome: id, setorId: 1, online, criadoEm: iso(9999), removidoEm: null,
-    irrigadorId: 'irrigador-01', ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimoPh: null, ultimaTemperatura: 25,
+    id, tipo: 'Sensor', mede: 'Umidade', nome: id, soloId: 1, online, criadoEm: iso(9999), removidoEm: null,
+    ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimoPh: null, ultimaTemperatura: 25,
   };
 }
 

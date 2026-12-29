@@ -92,7 +92,7 @@ Uma recusa leva o motivo em `erro`, por exemplo `"duracaoSegundos deve ficar ent
 
 ## Aparelhos novos e removidos
 
-- **Novo:** um id que a API não conhece e manda qualquer mensagem é cadastrado sozinho, sem setor e sem associação. O tipo vem do tópico (`sensores` ou `irrigadores`), e o que um sensor mede vem da primeira leitura dele. Para entrar na média de um irrigador, um sensor novo precisa ser associado no painel, em Aparelhos.
+- **Novo:** um id que a API não conhece e manda qualquer mensagem é cadastrado sozinho, sem solo. O tipo vem do tópico (`sensores` ou `irrigadores`), e o que um sensor mede vem da primeira leitura dele. Para entrar na média ou regar, ele precisa ser associado a um solo no painel, em Cadastro.
 - **Removido:** as mensagens de um aparelho removido são ignoradas. Cadastrar de novo o mesmo id pela API traz o aparelho de volta, com o histórico.
 - **Mesmo id, outro tipo:** cadastrar pela API como irrigador um id que já é de um sensor, ou o contrário, é recusado com `409`.
 

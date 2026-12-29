@@ -1,0 +1,187 @@
+@let regras = store.regras();
+
+@if (solo(); as solo) {
+  @let irrigador = this.irrigador();
+  <main>
+    <header class="cabeca">
+      <p class="trilha">
+        <a routerLink="/">Fazenda</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ setor() ?? 'Sem setor' }}</span>
+      </p>
+      <h1>{{ solo.nome }}</h1>
+      @if (vizinhos().length > 1) {
+        <nav class="vizinhos" [attr.aria-label]="setor() ? 'Solos de ' + setor() : 'Solos sem setor'">
+          @for (v of vizinhos(); track v.id) {
+            <a [routerLink]="['/solos', v.id]" [class.atual]="v.id === solo.id"
+               [attr.aria-current]="v.id === solo.id ? 'page' : null">{{ v.nome }}</a>
+          }
+        </nav>
+      }
+    </header>
+
+    <div class="painel">
+      <section class="solo" aria-labelledby="titulo-solo">
+        <h2 id="titulo-solo" class="sr-only">Situação do solo</h2>
+        <app-medidor-de-solo
+          [umidade]="umidade().valor"
+          [minima]="regras?.umidadeMinima ?? 30"
+          [critica]="regras?.umidadeCritica ?? 15"
+          [bombaLigada]="ligado()"
+          [cheio]="cheio()"
+          [online]="irrigador?.online ?? true"
+          [comIrrigador]="irrigador !== null"
+          [legenda]="descreverSensores(umidade()).toLowerCase()"
+          [sensores]="leituras()"
+          [ph]="ph().valor"
+          [faixaDePh]="store.faixaDePh()"
+          [legendaDoPh]="descreverSensores(ph()).toLowerCase()"
+        >
+          @if (sensores().length === 0) {
+            <p class="suave">Nenhum sensor associado.{{ irrigador ? ' Sem sensor de umidade, a regra não rega este solo.' : '' }}</p>
+          }
+          <a class="associar" routerLink="/cadastro" [queryParams]="{ solo: solo.id }">Associar ou desassociar aparelhos</a>
+        </app-medidor-de-solo>
+
+        @if (irrigador) {
+          <div class="regar">
+            <app-botoes-de-rega [irrigadorId]="irrigador.id" [nome]="solo.nome" [online]="irrigador.online" [grande]="true" />
+            @if (!ligado()) {
+              <form class="outra" (ngSubmit)="regarPor()">
+                <label for="outra-duracao">Outra duração</label>
+                <input id="outra-duracao" name="outra" type="number" inputmode="numeric" min="1"
+                       [max]="store.configuracao()?.duracaoMaximaSegundos ?? 300" [(ngModel)]="outra" placeholder="seg." />
+                <button type="submit" class="botao" [disabled]="!outra || !irrigador.online">Regar</button>
+              </form>
+            }
+            @if (retorno(); as r) { <p [class]="'retorno tom-' + r.tom" role="status">{{ r.texto }}</p> }
+            @if (!irrigador.online) { <p class="retorno suave">Offline: os comandos voltam quando ele reconectar.</p> }
+          </div>
+        } @else {
+          <p class="regar suave">Este solo não tem irrigador: o painel só acompanha as medidas dele.</p>
+        }
+
+        <dl class="fatos">
+          @if (irrigador) {
+            <div>
+              <dt>Irrigador</dt>
+              <dd>
+                @if (!irrigador.online) {
+                  <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
+                } @else if (ligado()) {
+                  <span class="estado estado-andamento"><app-icone-de-estado tom="andamento" /> Regando</span>
+                } @else {
+                  <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Online, parado</span>
+                }
+                <small>{{ irrigador.nome || irrigador.id }}, estado informado {{ haQuanto(irrigador.estadoInformadoEm, agora()) }}</small>
+              </dd>
+            </div>
+          }
+
+          <div>
+            <dt>Chuva nas próximas {{ store.previsao()?.horas ?? 6 }} h</dt>
+            <dd>
+              @if (store.previsao(); as p) {
+                <span class="numero">{{ numero(p.chuvaMm) }} mm</span>
+                <small>
+                  @if (p.probabilidadeMaxima !== null) { até {{ p.probabilidadeMaxima }}% de chance, }
+                  Open-Meteo às {{ horaCurta(p.consultadaEm) }}
+                </small>
+              } @else {
+                <span class="estado estado-atencao"><app-icone-de-estado tom="atencao" /> Sem previsão</span>
+              }
+            </dd>
+          </div>
+
+          @if (irrigador) {
+            <div>
+              <dt>Regra automática</dt>
+              <dd>
+                <label class="alternar">
+                  <input type="checkbox" [checked]="irrigador.regaAutomatica" (change)="alternarRegra($event)" />
+                  Regar sozinho quando o solo secar
+                </label>
+                <small>
+                  @if (irrigador.regaAutomatica && umidade().total === 0) {
+                    Sem sensor de umidade, a regra não tem como decidir: só os agendamentos e você regam este solo.
+                  } @else if (irrigador.regaAutomatica) {
+                    Abaixo de {{ regras?.umidadeMinima ?? 30 }}%, a regra rega por {{ regras?.duracaoDaRegaSegundos ?? 10 }} s,
+                    a não ser que venha chuva.
+                  } @else {
+                    Só os agendamentos e você regam este solo.
+                  }
+                </small>
+                @if (erro()) { <small class="erro-de-campo">{{ erro() }}</small> }
+              </dd>
+            </div>
+          }
+        </dl>
+      </section>
+
+      <section class="historico" aria-labelledby="titulo-historico">
+        <h2 id="titulo-historico">Últimos 30 minutos</h2>
+        @if (!soPh()) {
+          @if (ph().total) { <h3>Umidade</h3> }
+          <app-grafico-do-solo
+            [pontos]="store.series.Umidade()"
+            [comRega]="irrigador !== null"
+            [rega]="rega()"
+            [agora]="agora()"
+            [minima]="regras?.umidadeMinima ?? 30"
+            [critica]="regras?.umidadeCritica ?? 15"
+          />
+        }
+        @if (ph().total) {
+          <h3>pH</h3>
+          <app-grafico-do-solo
+            mede="Ph"
+            [pontos]="store.series.Ph()"
+            [comRega]="irrigador !== null"
+            [rega]="rega()"
+            [agora]="agora()"
+            [faixaDePh]="store.faixaDePh()"
+          />
+        }
+      </section>
+
+      <div class="lateral">
+        <section aria-labelledby="titulo-agenda">
+          <h2 id="titulo-agenda">Agendamentos</h2>
+          @if (!irrigador && agendamentos().length) {
+            <p class="suave sem-efeito">Sem irrigador, estes agendamentos passam por este solo sem regar.</p>
+          }
+          <ul class="agenda">
+            @for (a of agendamentos(); track a.id) {
+              <li [class.inativo]="!a.ativo">
+                <strong>{{ a.nome }}</strong>
+                <span>{{ a.quando }}, {{ a.duracaoSegundos }} s</span>
+                <small>{{ a.ativo ? (a.proxima ? 'próxima ' + a.proxima : 'sem próxima rega') : 'pausado' }}</small>
+              </li>
+            } @empty {
+              <li class="suave">Nenhum agendamento rega este solo.</li>
+            }
+          </ul>
+          <a routerLink="/agendamentos">Gerenciar agendamentos</a>
+        </section>
+      </div>
+
+      <!-- Os dois são do irrigador: um solo que só mede não tem o que mostrar -->
+      @if (irrigador) {
+        <section class="comandos" aria-labelledby="titulo-comandos">
+          <h2 id="titulo-comandos">Comandos</h2>
+          <app-tabela-de-comandos [comandos]="store.comandos()" />
+        </section>
+
+        <section class="decisoes" aria-labelledby="titulo-decisoes">
+          <h2 id="titulo-decisoes">Por que regou, ou não</h2>
+          <app-lista-de-decisoes [decisoes]="store.decisoes()" [agora]="agora()" />
+        </section>
+      }
+    </div>
+  </main>
+} @else if (store.carregado()) {
+  <main class="vazio">
+    <h1>Solo não encontrado</h1>
+    <p>Ele pode ter sido excluído. <a routerLink="/">Voltar para a fazenda</a></p>
+  </main>
+}

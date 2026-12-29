@@ -28,17 +28,23 @@ public class ExecutorDeAgendamentosTestes : IDisposable
             relogio, new CanalDeEventos(), NullLogger<ExecutorDeAgendamentos>.Instance);
 
         db.Setores.AddRange(norte, sul);
-        db.Irrigadores.AddRange(
-            Irrigador("irrigador-01", norte.Id),
-            Irrigador("irrigador-02", norte.Id),
-            Irrigador("irrigador-03", sul.Id),
-            Irrigador("irrigador-04", sul.Id));
+        // O solo 1 tem o irrigador-01, e assim por diante
+        Cadastrar(1, norte.Id);
+        Cadastrar(2, norte.Id);
+        Cadastrar(3, sul.Id);
+        Cadastrar(4, sul.Id);
         db.SaveChanges();
     }
 
     public void Dispose() => db.Dispose();
 
-    private Irrigador Irrigador(string id, int setorId) => new() { Id = id, SetorId = setorId, Online = true, CriadoEm = Agora };
+    private void Cadastrar(int n, int setorId)
+    {
+        db.Solos.Add(new Solo { Id = n, Nome = $"Linha {n}", SetorId = setorId, CriadoEm = Agora });
+        db.Irrigadores.Add(new Irrigador { Id = $"irrigador-{n:00}", SoloId = n, Online = true, CriadoEm = Agora });
+    }
+
+    private List<Solo> Solos(params int[] ids) => [.. db.Solos.ToList().Where(s => ids.Contains(s.Id))];
 
     private Agendamento Agendar(Action<Agendamento> ajustar)
     {
@@ -67,12 +73,12 @@ public class ExecutorDeAgendamentosTestes : IDisposable
     private List<string> Comandados() => [.. db.Comandos.AsNoTracking().Select(c => c.IrrigadorId).Order()];
 
     [Fact]
-    public async Task Rega_os_irrigadores_escolhidos_e_os_do_setor_sem_repetir()
+    public async Task Rega_os_solos_escolhidos_e_os_do_setor_sem_repetir()
     {
         var agendamento = Agendar(a =>
         {
             a.Setores = [norte];
-            a.Irrigadores = [.. db.Irrigadores.Where(i => i.Id == "irrigador-02" || i.Id == "irrigador-03")];
+            a.Solos = Solos(2, 3);
         });
 
         await Executar();
@@ -103,10 +109,10 @@ public class ExecutorDeAgendamentosTestes : IDisposable
     }
 
     [Fact]
-    public async Task Irrigador_que_entrou_no_setor_depois_ja_participa()
+    public async Task Solo_que_entrou_no_setor_depois_ja_participa()
     {
         Agendar(a => a.Setores = [sul]);
-        db.Irrigadores.Add(Irrigador("irrigador-05", sul.Id));
+        Cadastrar(5, sul.Id);
         db.SaveChanges();
 
         await Executar();
@@ -124,6 +130,21 @@ public class ExecutorDeAgendamentosTestes : IDisposable
         await Executar();
 
         Assert.Equal(["irrigador-02"], Comandados());
+    }
+
+    [Fact]
+    public async Task Solo_sem_irrigador_fica_de_fora_e_vale_o_irrigador_que_ele_tem_na_hora()
+    {
+        Agendar(a => a.Solos = Solos(1, 2));
+        db.Irrigadores.Single(i => i.Id == "irrigador-01").SoloId = null;
+        db.Irrigadores.Single(i => i.Id == "irrigador-02").SoloId = null;
+        db.SaveChanges();
+        db.Irrigadores.Single(i => i.Id == "irrigador-03").SoloId = 2; // mudou da Linha 3 para a 2
+        db.SaveChanges();
+
+        await Executar();
+
+        Assert.Equal(["irrigador-03"], Comandados());
     }
 
     [Fact]
@@ -149,11 +170,11 @@ public class ExecutorDeAgendamentosTestes : IDisposable
         Agendar(a =>
         {
             a.PularSeNaoPrecisar = true;
-            a.Irrigadores = [.. db.Irrigadores.Where(i => i.Id == "irrigador-01")];
+            a.Solos = Solos(1);
         });
         db.Sensores.Add(new Sensor
         {
-            Id = "sensor-01", IrrigadorId = "irrigador-01", Online = true, CriadoEm = Agora,
+            Id = "sensor-01", SoloId = 1, Online = true, CriadoEm = Agora,
             UltimaUmidade = 55, UltimaLeituraEm = Agora.AddSeconds(-5)
         });
         db.SaveChanges();
@@ -170,7 +191,7 @@ public class ExecutorDeAgendamentosTestes : IDisposable
     public async Task Dois_agendamentos_no_mesmo_horario_ligam_o_irrigador_uma_vez()
     {
         Agendar(a => a.Setores = [norte]);
-        Agendar(a => a.Irrigadores = [.. db.Irrigadores.Where(i => i.Id == "irrigador-01")]);
+        Agendar(a => a.Solos = Solos(1));
 
         await Executar();
 

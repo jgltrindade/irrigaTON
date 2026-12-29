@@ -107,6 +107,11 @@ section > h2 {
   flex-basis: 100%;
 }
 
+.sem-efeito {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+}
+
 .agenda {
   list-style: none;
   margin: 0 0 0.75rem;
@@ -153,15 +158,7 @@ section > h2 {
   }
 }
 
-h1 .id {
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--tinta-suave);
-  margin-left: 0.35rem;
-}
-
-/* Os outros irrigadores do setor, para pular de um para outro */
+/* Os outros solos do setor, para pular de um para outro */
 .vizinhos {
   display: flex;
   flex-wrap: wrap;

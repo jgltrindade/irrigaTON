@@ -43,7 +43,7 @@ export interface LeituraDoSensor {
       </span>
       <div class="desenho">
         <app-cubo-de-terra [umidade]="umidade()" [regando]="bombaLigada()" [progresso]="progresso()" [detalhado]="true"
-                           [minima]="minima()" [critica]="critica()" [comLimites]="!soPh()"
+                           [minima]="minima()" [critica]="critica()" [comLimites]="!soPh()" [comIrrigador]="comIrrigador()"
                            [sensores]="grandezas()" [rotulo]="descricao()" />
       </div>
       </div>
@@ -115,6 +115,8 @@ export class MedidorDeSolo {
   /** Quanto da rega já passou, de 0 a 100; nulo quando não se sabe a duração. */
   readonly cheio = input<number | null>(null);
   readonly online = input(true);
+  /** Falso num solo que só mede. */
+  readonly comIrrigador = input(true);
   readonly legenda = input('umidade média do solo');
   readonly sensores = input<readonly LeituraDoSensor[]>([]);
 

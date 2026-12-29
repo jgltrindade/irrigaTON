@@ -49,7 +49,7 @@ public static class EndpointsDeAgendamentos
     }
 
     private static IQueryable<Agendamento> Completos(IrrigaTonDbContext db) =>
-        db.Agendamentos.Include(a => a.Irrigadores).Include(a => a.Setores).AsSplitQuery();
+        db.Agendamentos.Include(a => a.Solos).Include(a => a.Setores).AsSplitQuery();
 
     public static async Task<IResult> Criar(
         PedidoDeAgendamento pedido, IrrigaTonDbContext db, CanalDeEventos eventos, TimeProvider relogio,
@@ -89,19 +89,18 @@ public static class EndpointsDeAgendamentos
         if (erros.Count > 0) return Results.ValidationProblem(erros);
 
         // Poucos itens: filtra na memória, sem depender de como o provedor traduz listas
-        var pedidosDeIrrigador = pedido.IrrigadorIds?.ToHashSet() ?? [];
+        var pedidosDeSolo = pedido.SoloIds?.ToHashSet() ?? [];
         var pedidosDeSetor = pedido.SetorIds?.ToHashSet() ?? [];
-        var irrigadores = (await db.Irrigadores.Where(i => i.RemovidoEm == null).ToListAsync(ct))
-            .Where(i => pedidosDeIrrigador.Contains(i.Id)).ToList();
+        var solos = (await db.Solos.ToListAsync(ct)).Where(s => pedidosDeSolo.Contains(s.Id)).ToList();
         var setores = (await db.Setores.ToListAsync(ct)).Where(s => pedidosDeSetor.Contains(s.Id)).ToList();
 
-        if (irrigadores.Count != pedidosDeIrrigador.Count || setores.Count != pedidosDeSetor.Count)
+        if (solos.Count != pedidosDeSolo.Count || setores.Count != pedidosDeSetor.Count)
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["alvos"] = ["Algum irrigador ou setor escolhido não existe mais."]
+                ["alvos"] = ["Algum solo ou setor escolhido não existe mais."]
             });
 
-        pedido.Aplicar(agendamento, irrigadores, setores);
+        pedido.Aplicar(agendamento, solos, setores);
         agendamento.ProximaExecucaoEm = Calendario.Proxima(agendamento, agora, opcoes.Fuso());
         return null;
     }

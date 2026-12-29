@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarNumero } from '../dados/formatos';
 import { MediaDosSensores, irrigadorLigado, phMedio, umidadeMedia } from '../dados/mesclagem';
-import { FaixaDePh, Irrigador, Sensor } from '../dados/modelos';
+import { FaixaDePh, Irrigador, Sensor, Solo } from '../dados/modelos';
 import { BolhasDaAgua } from './bolhas-da-agua';
 import { BotoesDeRega } from './botoes-de-rega';
 import { CuboDeTerra } from './cubo-de-terra';
@@ -12,8 +12,8 @@ import { SuperficieDaAgua } from './superficie-da-agua';
 import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando, situacaoDaUmidade, situacaoDoPh } from './situacao';
 
 /**
- * Um irrigador na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
- * umidade; embaixo, o nome, o número e os botões de rega. Enquanto rega, o irrigador desce sobre o cubo
+ * Um solo na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
+ * umidade; embaixo, o nome, as medidas e os botões de rega do irrigador dele, se tiver um. Enquanto rega, o irrigador desce sobre o cubo
  * e o palco dele vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
  * desliga. A água fica só no palco; os dados e os botões não mudam de cor.
  *
@@ -21,11 +21,11 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
  * uma com a sua situação. Com uma só, uma nota ocupa a outra metade. Sem umidade, o cubo fica sem o nível de água.
  */
 @Component({
-  selector: 'app-cartao-de-irrigador',
+  selector: 'app-cartao-de-solo',
   imports: [BolhasDaAgua, BotoesDeRega, CuboDeTerra, IconeDeEstado, RouterLink, SuperficieDaAgua],
   template: `
     <article [class]="classes()" [style.--cheio]="cheio()">
-      <a class="topo" [routerLink]="['/irrigadores', irrigador().id]">
+      <a class="topo" [routerLink]="['/solos', solo().id]">
         <!-- O cubo é enfeite: o número ao lado do nome diz a mesma coisa -->
         <span class="palco">
           <span class="agua" aria-hidden="true">
@@ -35,7 +35,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
           <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()" />
         </span>
         <span class="cabeca">
-          <span class="nome">{{ nome() }}</span>
+          <span class="nome">{{ solo().nome }}</span>
           @if (estado(); as e) {
             <span [class]="'ficha ficha-' + e.tom">
               @if (e.tom === 'andamento') { <span class="sr-only">Regando. </span> }{{ e.texto }}
@@ -59,10 +59,16 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       </a>
 
       <div class="acao">
-        <app-botoes-de-rega [irrigadorId]="irrigador().id" [nome]="nome()" [online]="irrigador().online"
-                            [comEstado]="false" />
-        <!-- A linha fica reservada, para o bloco não crescer quando o retorno aparece -->
-        <p [class]="'retorno tom-' + (retorno()?.tom ?? 'neutro')" role="status">{{ retorno()?.texto }}</p>
+        @if (irrigador(); as i) {
+          <app-botoes-de-rega [irrigadorId]="i.id" [nome]="solo().nome" [online]="i.online" [comEstado]="false" />
+          <!-- A linha fica reservada, para o bloco não crescer quando o retorno aparece -->
+          <p [class]="'retorno tom-' + (retorno()?.tom ?? 'neutro')" role="status">{{ retorno()?.texto }}</p>
+        } @else {
+          <p class="sem-irrigador">
+            Sem irrigador.
+            <a routerLink="/cadastro" [queryParams]="{ solo: solo().id }" [attr.aria-label]="'Associar um irrigador a ' + solo().nome">Associar</a>
+          </p>
+        }
       </div>
     </article>
   `,
@@ -237,6 +243,15 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
     .offline .medidas, .offline .palco, .offline .nome { opacity: 0.55; }
 
     .acao { padding: 0.25rem 1.2rem 0.9rem; }
+    .sem-irrigador {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 2.25rem;
+      font-size: 0.875rem;
+      color: var(--tinta-suave);
+    }
+    .sem-irrigador a { font-weight: 700; }
     .retorno { margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
     .tom-bom { color: var(--bom); }
     .tom-critico { color: var(--critico); }
@@ -253,22 +268,23 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
     }
   `,
 })
-export class CartaoDeIrrigador {
+export class CartaoDeSolo {
   private readonly store = inject(FazendaStore);
 
-  readonly irrigador = input.required<Irrigador>();
-  readonly sensoresDoIrrigador = input.required<readonly Sensor[]>();
+  readonly solo = input.required<Solo>();
+  /** Nulo num solo que só mede. */
+  readonly irrigador = input<Irrigador | null>(null);
+  readonly sensoresDoSolo = input.required<readonly Sensor[]>();
   readonly agora = input.required<number>();
   readonly validadeMs = input(120_000);
   readonly minima = input(30);
   readonly critica = input(15);
   readonly faixaDePh = input<FaixaDePh>({ minimo: 5.5, maximo: 6.5 });
-  /** A pendência mais grave deste irrigador, se houver. */
+  /** A pendência mais grave deste solo, se houver. */
   readonly pendencia = input<'critico' | 'atencao' | null>(null);
 
-  protected readonly nome = computed(() => this.irrigador().nome || this.irrigador().id);
-  protected readonly umidade = computed(() => umidadeMedia(this.sensoresDoIrrigador(), this.agora(), this.validadeMs()));
-  protected readonly ph = computed(() => phMedio(this.sensoresDoIrrigador(), this.agora(), this.validadeMs()));
+  protected readonly umidade = computed(() => umidadeMedia(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
+  protected readonly ph = computed(() => phMedio(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
 
   /** O que o solo tem de sensor, na ordem: umidade e pH. */
   protected readonly medidas = computed(() => {
@@ -297,25 +313,37 @@ export class CartaoDeIrrigador {
     const [umidade, ph] = [this.umidade(), this.ph()];
     if (umidade.total && ph.total) return null;
     if (umidade.total) return descreverSensores(umidade);
+    if (!this.irrigador()) return ph.total ? 'Sem sensor de umidade.' : 'Nenhum sensor associado.';
     return ph.total
       ? 'Sem sensor de umidade: a regra não rega.'
       : 'Nenhum sensor associado: só rega por agendamento ou por você.';
   });
 
-  protected readonly regando = computed(() => irrigadorLigado(this.irrigador(), this.agora()));
-  protected readonly estado = computed(() => estadoDoIrrigador(this.irrigador(), this.umidade().total > 0, this.agora()));
-  protected readonly retorno = computed(() =>
-    retornoDoComando(this.store.ultimoComando().get(this.irrigador().id), this.agora()));
+  protected readonly regando = computed(() => {
+    const i = this.irrigador();
+    return i !== null && irrigadorLigado(i, this.agora());
+  });
+  protected readonly estado = computed(() => {
+    const i = this.irrigador();
+    return i && estadoDoIrrigador(i, this.umidade().total > 0, this.agora());
+  });
+  private readonly ultimoComando = computed(() => {
+    const i = this.irrigador();
+    return i ? this.store.ultimoComando().get(i.id) : undefined;
+  });
+  protected readonly retorno = computed(() => retornoDoComando(this.ultimoComando(), this.agora()));
 
   protected readonly classes = computed(() => [
     this.regando() ? 'regando' : '',
-    this.irrigador().online ? '' : 'offline',
+    this.irrigador()?.online === false ? 'offline' : '',
     this.pendencia() ? `pede-${this.pendencia()}` : '',
   ].join(' '));
 
   /** Quanto da rega já passou, de 0 a 1; nulo quando não se sabe a duração. */
-  protected readonly progresso = computed(() =>
-    progressoDaRega(this.irrigador(), this.store.ultimoComando().get(this.irrigador().id), this.agora()));
+  protected readonly progresso = computed(() => {
+    const i = this.irrigador();
+    return i && progressoDaRega(i, this.ultimoComando(), this.agora());
+  });
 
   /**
    * Quanto a caixa está cheia, de 0 a 100: a parte da rega que já passou.

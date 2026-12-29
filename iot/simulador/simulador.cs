@@ -12,7 +12,7 @@
 // Ids: irrigador-01, irrigador-02... sensor-01, sensor-02... (umidade) e ph-01, ph-02... (pH)
 // Na área do irrigador 1 ficam os primeiros sensores (com --sensores 2: sensor-01 e sensor-02), e assim por diante.
 // O sensor de pH leva o número do irrigador da área: ph-04 fica na do irrigador-04.
-// A API não sabe disso: quem diz qual sensor é de qual irrigador é o cadastro.
+// A API não sabe disso: quem diz o que está em cada solo é o cadastro.
 //
 // Tópicos:
 //   irrigacao/sensores/{id}/telemetria       sensor -> backend   leituras
