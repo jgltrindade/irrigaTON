@@ -6,6 +6,8 @@ import { CORES, DEGRAUS } from './do-relogio-a-capsula';
 
 const LARGURA = 44;
 const ALTURA = 260;
+/** Quanto a lateral aparece embaixo do corpo. */
+const LATERAL = 4;
 /** Quanto as ondas passam dos lados, para o deslize das camadas não mostrar o fim delas. */
 const SOBRA = 16;
 
@@ -35,8 +37,8 @@ const ESTRELAS = [[[31, 128], [14, 168], [30, 206], [34, 34]], [[13, 134], [29, 
 let proximo = 0;
 
 /**
- * As próximas 12 horas em cápsulas de vidro, uma por hora: o sol sobe e desce no céu e a chuva enche a dela.
- * A profundidade vem da lateral, do brilho e das camadas do céu, que andam em velocidades diferentes ao rolar.
+ * As próximas 12 horas em cápsulas, uma por hora: o sol sobe e desce no céu e a chuva enche a dela.
+ * A profundidade vem da lateral, da borda na sombra e das camadas do céu, que andam em velocidades diferentes ao rolar.
  */
 @Component({
   selector: 'app-capsulas-do-tempo',
@@ -45,16 +47,16 @@ let proximo = 0;
     <ol tabindex="0" aria-label="O tempo hora a hora" (scroll)="deslizar($event)">
       @for (c of capsulas(); track c.inicio) {
         <li [class.agora]="$first" [style.--i]="$index">
-          <svg class="capsula" viewBox="0 0 44 266" role="img" [attr.aria-label]="c.descricao">
+          <svg class="capsula" viewBox="0 0 44 264" role="img" [attr.aria-label]="c.descricao">
             <clipPath [attr.id]="id + c.inicio"><rect width="44" height="260" rx="22" /></clipPath>
-            <rect y="6" width="44" height="260" rx="22" [attr.fill]="c.cores.lateral" />
+            <rect y="4" width="44" height="260" rx="22" [attr.fill]="c.cores.lateral" />
             <g [attr.clip-path]="'url(#' + id + c.inicio + ')'">
               <rect width="44" height="260" [attr.fill]="c.cores.ceu[0]" />
               @if (c.aoLonge; as n) { <g class="longe"><g app-desenho-do-tempo="nuvem" opacity="0.75" [attr.transform]="'translate(' + n[0] + ' ' + n[1] + ') scale(0.6)'" /></g> }
 
-              <g class="longe"><path class="sombra" transform="translate(0 -5)" [attr.d]="c.ondas[0]" /><path [attr.fill]="c.cores.ceu[1]" [attr.d]="c.ondas[0]" /></g>
+              <g class="longe"><path [attr.fill]="c.cores.ceu[1]" [attr.d]="c.ondas[0]" /></g>
               @if (c.astro; as a) { <g class="astro"><g [app-desenho-do-tempo]="a.desenho" [attr.transform]="'translate(22 ' + a.y + ')'" /></g> }
-              <g class="meio"><path class="sombra" transform="translate(0 -5)" [attr.d]="c.ondas[1]" /><path [attr.fill]="c.poente ? '#fff2da' : c.cores.ceu[2]" [attr.d]="c.ondas[1]" /></g>
+              <g class="meio"><path [attr.fill]="c.cores.ceu[2]" [attr.d]="c.ondas[1]" /></g>
               @for (e of c.estrelas; track $index) { <circle class="estrela" [attr.cx]="e[0]" [attr.cy]="e[1]" [attr.r]="$index % 2 ? 1.1 : 1.6" /> }
 
               @if (c.tempo === 'chuva') { <svg y="50" width="44" height="210"><g class="caindo"><path [attr.d]="gotas" /></g></svg> }
@@ -64,17 +66,15 @@ let proximo = 0;
               @if (c.agua; as a) {
                 <g class="agua">
                   <path class="sombra" transform="translate(0 -5)" [attr.d]="a.fundo" />
-                  <g class="onda ao-contrario"><path fill="#8cc0ff" [attr.d]="a.fundo" /></g>
+                  <g class="onda ao-contrario"><path fill="#69a9ff" [attr.d]="a.fundo" /></g>
                   <g class="onda"><path fill="#2471db" [attr.d]="a.frente" /></g>
                   <text x="22" y="240">{{ a.mm }}</text>
                 </g>
               }
 
-              <!-- O vidro: a borda de baixo e da direita na sombra, e o brilho em cima, à esquerda -->
+              <!-- A borda de baixo e da direita, na sombra -->
               <path class="curva" fill-rule="evenodd" d="M-9-9H60V280H-9ZM-5 17a22 22 0 0 1 44 0V233a22 22 0 0 1-44 0Z" />
-              <rect class="brilho" x="6.5" y="21" width="4.5" height="58" rx="2.25" /><rect class="brilho" x="6.5" y="85" width="4.5" height="9" rx="2.25" />
             </g>
-            @if ($first) { <rect class="contorno" x="1.25" y="1.25" width="41.5" height="257.5" rx="20.75" /> }
           </svg>
           <span aria-hidden="true">{{ $first ? 'agora' : c.hora }}</span>
           <svg class="gota" [class.rega]="c.rega" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg>
@@ -92,7 +92,11 @@ let proximo = 0;
     ol::-webkit-scrollbar { display: none; }
     ol:focus-visible { outline-offset: -2px; }
     li { flex: none; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; height: 100%; }
-    .capsula { display: block; height: 100%; min-height: 0; aspect-ratio: 44 / 266; }
+    /* A de agora se destaca no tamanho: as outras são um pouco menores, com o pé na mesma linha */
+    .capsula { display: block; align-self: end; height: 91%; min-height: 0; aspect-ratio: 44 / 264; }
+    .agora .capsula { height: 100%; }
+    /* O sol com o mesmo halo branco do anel */
+    .astro { --halo-do-sol: #fff; --forca-do-halo: 0.75; }
     span { margin-top: 0.25rem; font-size: 0.8125rem; font-weight: 700; line-height: 1.3; color: var(--tinta-suave); }
     .agora span { font-weight: 800; color: var(--tinta); }
     .gota { width: 0.8rem; height: 0.8rem; margin-top: 0.125rem; fill: none; }
@@ -100,9 +104,7 @@ let proximo = 0;
 
     .estrela { fill: #dfe8ff; }
     .sombra { fill: #0b2447; fill-opacity: 0.1; }
-    .curva { fill: #0b2447; fill-opacity: 0.2; }
-    .brilho { fill: #fff; fill-opacity: 0.55; }
-    .contorno { fill: none; stroke: var(--tinta); stroke-width: 2.5; }
+    .curva { fill: #0b2447; fill-opacity: 0.09; }
     .caindo { fill: none; stroke: var(--gota); stroke-width: 2.6; stroke-linecap: round; }
     text { font: 800 13px var(--fonte); fill: #fff; text-anchor: middle; }
 
@@ -153,11 +155,10 @@ export class CapsulasDoTempo {
       ondas: DEGRAUS.map((d, n) => onda(d * ALTURA, 3.5, 88, i * LARGURA + n * 30)),
       // Sem as que cairiam em cima da lua
       estrelas: tempo === 'noite' ? ESTRELAS[i % 3].filter(([x, y]) => Math.hypot(x - LARGURA / 2, y - astro!.y) > 18) : [],
-      poente: !!astro && astro.desenho === 'sol' && astro.y > 118,
-      aoLonge: tempo === 'sol' || tempo === 'nublado' ? NUVENS_AO_LONGE[i % 4] : null,
+      aoLonge: tempo === 'nublado' ? NUVENS_AO_LONGE[i % 4] : null,
       dePerto: {
         sol: i % 2 ? [nuvem(px, py, 0.7)] : [],
-        parcial: [nuvem(29, (astro?.y ?? 0) + 15, 0.85), nuvem(px, py, 0.6)],
+        parcial: [nuvem(29, (astro?.y ?? 0) + 15, 0.85)],
         nublado: [nuvem(30, 66, 1), nuvem(12, 118, 1.1, 'nublado')],
         chuva: [nuvem(22, 48, 1.05, 'nublado')],
         noite: [],
@@ -172,7 +173,7 @@ export class CapsulasDoTempo {
   caixas(): DOMRect[] {
     return [...this.raiz.nativeElement.querySelectorAll('.capsula')].map((c) => {
       const { x, y, width, height } = c.getBoundingClientRect();
-      return new DOMRect(x, y, width, (height * ALTURA) / (ALTURA + 6));
+      return new DOMRect(x, y, width, (height * ALTURA) / (ALTURA + LATERAL));
     });
   }
 
