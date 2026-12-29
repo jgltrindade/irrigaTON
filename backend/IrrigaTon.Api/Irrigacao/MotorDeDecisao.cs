@@ -19,12 +19,12 @@ public enum MotivoDaDecisao
     Agendado
 }
 
-/// <summary>A última leitura válida de um sensor associado ao irrigador.</summary>
+/// <summary>A última leitura válida de um sensor de umidade associado ao irrigador.</summary>
 public record LeituraDoSensor(string SensorId, bool Online, double Umidade, DateTime MedidaEm);
 
 /// <param name="Online">Se o irrigador está online.</param>
 /// <param name="Ligado">Se o irrigador está regando agora.</param>
-/// <param name="Sensores">Um item por sensor associado, com a última leitura válida dele (nulo se não houver).</param>
+/// <param name="Sensores">Um item por sensor de umidade associado, com a última leitura válida dele (nulo se não houver).</param>
 /// <param name="UltimaRegaEm">Quando foi criado o último comando de ligar que deu certo ou está a caminho.</param>
 public record EstadoDoIrrigador(
     bool Online, bool Ligado, IReadOnlyList<LeituraDoSensor?> Sensores, DateTime? UltimaRegaEm);
@@ -51,7 +51,7 @@ public static class MotorDeDecisao
             return Nao(MotivoDaDecisao.IrrigadorLigado, "o irrigador já está regando");
 
         if (irrigador.Sensores.Count == 0)
-            return Nao(MotivoDaDecisao.SemSensores, "nenhum sensor associado: só rega por agendamento ou comando manual");
+            return Nao(MotivoDaDecisao.SemSensores, "nenhum sensor de umidade associado: só rega por agendamento ou comando manual");
 
         var umidade = Media(irrigador, regras, agora);
         if (umidade is null)
@@ -105,7 +105,7 @@ public static class MotorDeDecisao
 
         if (umidade is null)
             return Sim(MotivoDaDecisao.Agendado,
-                "rega agendada: sem leitura recente dos sensores para dizer que não precisa", duracaoSegundos, null);
+                "rega agendada: sem leitura recente de umidade para dizer que não precisa", duracaoSegundos, null);
 
         if (umidade.Valor >= regras.UmidadeMinima)
             return Nao(MotivoDaDecisao.UmidadeAdequada,
@@ -144,7 +144,7 @@ public static class MotorDeDecisao
     private static Veredito Sim(MotivoDaDecisao motivo, string descricao, int duracao, Umidade? umidade) =>
         new(true, motivo, descricao, duracao, umidade?.Valor, umidade?.Sensores ?? 0);
 
-    private static string Sensores(int quantos) => quantos == 1 ? "1 sensor associado" : $"{quantos} sensores associados";
+    private static string Sensores(int quantos) => quantos == 1 ? "1 sensor de umidade associado" : $"{quantos} sensores de umidade associados";
 
     // Vírgula decimal, como o painel mostra; fixo aqui para não depender da cultura do servidor
     private static readonly NumberFormatInfo Virgula = new() { NumberDecimalSeparator = "," };

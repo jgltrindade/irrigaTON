@@ -29,11 +29,14 @@
           [bombaLigada]="ligado()"
           [cheio]="cheio()"
           [online]="irrigador.online"
-          [legenda]="descricaoDosSensores().toLowerCase()"
+          [legenda]="descreverSensores(umidade()).toLowerCase()"
           [sensores]="leituras()"
+          [ph]="ph().valor"
+          [faixaDePh]="store.faixaDePh()"
+          [legendaDoPh]="descreverSensores(ph()).toLowerCase()"
         >
           @if (sensores().length === 0) {
-            <p class="suave">Nenhum sensor associado. Sem sensor, a regra não rega este irrigador.</p>
+            <p class="suave">Nenhum sensor associado. Sem sensor de umidade, a regra não rega este irrigador.</p>
           }
           <a class="associar" routerLink="/aparelhos">Associar ou desassociar sensores</a>
         </app-medidor-de-solo>
@@ -90,7 +93,9 @@
                 Regar sozinho quando o solo secar
               </label>
               <small>
-                @if (irrigador.regaAutomatica) {
+                @if (irrigador.regaAutomatica && umidade().total === 0) {
+                  Sem sensor de umidade, a regra não tem como decidir: só os agendamentos e você ligam este irrigador.
+                } @else if (irrigador.regaAutomatica) {
                   Abaixo de {{ regras?.umidadeMinima ?? 30 }}%, a regra rega por {{ regras?.duracaoDaRegaSegundos ?? 10 }} s,
                   a não ser que venha chuva.
                 } @else {
@@ -105,13 +110,26 @@
 
       <section class="historico" aria-labelledby="titulo-historico">
         <h2 id="titulo-historico">Últimos 30 minutos</h2>
-        <app-grafico-de-umidade
-          [pontos]="store.serie()"
-          [rega]="rega()"
-          [agora]="agora()"
-          [minima]="regras?.umidadeMinima ?? 30"
-          [critica]="regras?.umidadeCritica ?? 15"
-        />
+        @if (!soPh()) {
+          @if (ph().total) { <h3>Umidade</h3> }
+          <app-grafico-do-solo
+            [pontos]="store.series.Umidade()"
+            [rega]="rega()"
+            [agora]="agora()"
+            [minima]="regras?.umidadeMinima ?? 30"
+            [critica]="regras?.umidadeCritica ?? 15"
+          />
+        }
+        @if (ph().total) {
+          <h3>pH</h3>
+          <app-grafico-do-solo
+            mede="Ph"
+            [pontos]="store.series.Ph()"
+            [rega]="rega()"
+            [agora]="agora()"
+            [faixaDePh]="store.faixaDePh()"
+          />
+        }
       </section>
 
       <div class="lateral">

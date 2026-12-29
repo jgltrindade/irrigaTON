@@ -64,14 +64,16 @@ dotnet run iot/simulador/simulador.cs -- --irrigadores 6 --sensores 3 --umidade 
 
 | Opção | Padrão | O que faz |
 | --- | --- | --- |
-| `--irrigadores` | `4` | Quantos irrigadores |
-| `--sensores` | `2` | Quantos sensores na área de cada irrigador |
+| `--irrigadores` | `5` | Quantos irrigadores |
+| `--sensores` | `2` | Quantos sensores de umidade na área de cada irrigador |
+| `--ph` | `4,5` | Em quais áreas há um sensor de pH. `""` para nenhuma |
+| `--sem-umidade` | `5` | Quais áreas ficam sem sensores de umidade. `""` para nenhuma |
 | `--umidade` | `45` | Umidade inicial, em %, com variação entre as áreas |
 | `--intervalo` | `5` | Segundos entre as leituras |
 | `--falhas` | `0.05` | Chance de falha por leitura, de 0 a 1 |
 | `--host`, `--porta` | `localhost`, `1883` | O broker |
 
-Cada irrigador molha uma área, e os sensores da área medem a umidade dela. Com `--sensores 2`, `sensor-01` e `sensor-02` ficam na área do `irrigador-01`. A API não sabe disso: quem diz qual sensor é de qual irrigador é o cadastro. Trocar a associação no painel muda a média, não a física.
+Cada irrigador molha uma área, e os sensores da área medem a umidade ou o pH dela. Com `--sensores 2`, `sensor-01` e `sensor-02` ficam na área do `irrigador-01`, e `ph-04` fica na do `irrigador-04`. A API não sabe disso: quem diz qual sensor é de qual irrigador é o cadastro. Trocar a associação no painel muda a média, não a física.
 
 ## Painel fora do Docker
 
@@ -114,7 +116,7 @@ cd frontend
 npx ng test --watch=false
 ```
 
-Cobrem as contas feitas na tela: a média dos sensores, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências e quanto da rega já passou. O `fazenda.store.spec.ts` usa uma API e um `EventSource` falsos para checar que os eventos que chegam durante a carga esperam por ela. O `demo/fazenda-simulada.spec.ts` confere a fazenda da demonstração: o histórico ao abrir, um comando até a confirmação, os erros e os horários dos agendamentos.
+Cobrem as contas feitas na tela: as médias de umidade e de pH, a série que anda com as leituras, os trechos de rega tirados dos comandos, as pendências e quanto da rega já passou. O `fazenda.store.spec.ts` usa uma API e um `EventSource` falsos para checar que os eventos que chegam durante a carga esperam por ela. O `demo/fazenda-simulada.spec.ts` confere a fazenda da demonstração: o histórico ao abrir, um comando até a confirmação, os erros e os horários dos agendamentos.
 
 ## Migrações
 

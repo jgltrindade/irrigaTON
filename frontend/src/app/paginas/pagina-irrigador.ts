@@ -2,7 +2,7 @@ import { Component, OnDestroy, computed, effect, inject, input, signal, untracke
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { BotoesDeRega } from '../componentes/botoes-de-rega';
-import { GraficoDeUmidade } from '../componentes/grafico-de-umidade';
+import { GraficoDoSolo } from '../componentes/grafico-do-solo';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ListaDeDecisoes } from '../componentes/lista-de-decisoes';
 import { LeituraDoSensor, MedidorDeSolo } from '../componentes/medidor-de-solo';
@@ -11,14 +11,15 @@ import { descreverSensores, progressoDaRega, retornoDoComando } from '../compone
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarHoraCurta, formatarNumero, formatarQuando, haQuantoTempo } from '../dados/formatos';
-import { descreverQuando, irrigadorLigado, trechosDeRega, umidadeMedia } from '../dados/mesclagem';
-import { Sensor } from '../dados/modelos';
+import {
+  descreverQuando, irrigadorLigado, leituraValida, phMedio, trechosDeRega, ultimoValor, umidadeMedia,
+} from '../dados/mesclagem';
 import { Relogio } from '../dados/relogio';
 
-/** Um irrigador de perto: a umidade média dos seus sensores, o histórico e o controle. */
+/** Um irrigador de perto: a umidade média e o pH dos seus sensores, o histórico e o controle. */
 @Component({
   selector: 'app-pagina-irrigador',
-  imports: [BotoesDeRega, FormsModule, GraficoDeUmidade, IconeDeEstado, ListaDeDecisoes, MedidorDeSolo, RouterLink, TabelaDeComandos],
+  imports: [BotoesDeRega, FormsModule, GraficoDoSolo, IconeDeEstado, ListaDeDecisoes, MedidorDeSolo, RouterLink, TabelaDeComandos],
   templateUrl: './pagina-irrigador.html',
   styleUrl: './pagina-irrigador.css',
 })
@@ -38,16 +39,19 @@ export class PaginaIrrigador implements OnDestroy {
   protected readonly irrigador = computed(() => this.store.irrigadores().find((i) => i.id === this.id()) ?? null);
   protected readonly sensores = computed(() => this.store.sensoresPorIrrigador().get(this.id()) ?? []);
   protected readonly umidade = computed(() => umidadeMedia(this.sensores(), this.agora(), this.store.validadeMs()));
-  protected readonly descricaoDosSensores = computed(() => descreverSensores(this.umidade()));
+  protected readonly ph = computed(() => phMedio(this.sensores(), this.agora(), this.store.validadeMs()));
+  protected readonly soPh = computed(() => this.umidade().total === 0 && this.ph().total > 0);
+  protected readonly descreverSensores = descreverSensores;
 
   /** Cada sensor para a lista embaixo do cubo, com o mesmo número que ele tem no desenho. */
   protected readonly leituras = computed(() => this.sensores().map((s): LeituraDoSensor => {
-    const valida = this.leituraValida(s);
+    const valida = leituraValida(s, this.agora(), this.store.validadeMs());
     const detalhe = !s.online ? 'offline' : !valida ? 'fora da média' : this.haQuanto(s.ultimaLeituraEm, this.agora());
     return {
       id: s.id,
       nome: s.nome || s.id,
-      umidade: s.ultimaUmidade,
+      mede: s.mede,
+      valor: ultimoValor(s),
       detalhe,
       fora: !valida,
       explicacao: !s.online ? 'Offline: fica fora da média.'
@@ -114,11 +118,6 @@ export class PaginaIrrigador implements OnDestroy {
 
   ngOnDestroy() {
     this.store.fecharIrrigador();
-  }
-
-  protected leituraValida(s: Sensor) {
-    return s.online && s.ultimaLeituraEm !== null && s.ultimaUmidade !== null &&
-      this.agora() - Date.parse(s.ultimaLeituraEm) <= this.store.validadeMs();
   }
 
   protected async alternarRegra(evento: Event) {

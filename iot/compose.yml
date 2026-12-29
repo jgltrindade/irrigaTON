@@ -20,7 +20,7 @@ services:
     depends_on: [mosquitto]
     # Ctrl+C no simulador: ele avisa "offline" antes de sair
     stop_signal: SIGINT
-    command: ["--host", "mosquitto", "--irrigadores", "${SIMULADOR_IRRIGADORES:-4}", "--sensores", "${SIMULADOR_SENSORES:-2}", "--umidade", "${SIMULADOR_UMIDADE:-45}", "--intervalo", "${SIMULADOR_INTERVALO:-5}", "--falhas", "${SIMULADOR_FALHAS:-0.05}"]
+    command: ["--host", "mosquitto", "--irrigadores", "${SIMULADOR_IRRIGADORES:-5}", "--sensores", "${SIMULADOR_SENSORES:-2}", "--ph", "${SIMULADOR_PH-4,5}", "--sem-umidade", "${SIMULADOR_SEM_UMIDADE-5}", "--umidade", "${SIMULADOR_UMIDADE:-45}", "--intervalo", "${SIMULADOR_INTERVALO:-5}", "--falhas", "${SIMULADOR_FALHAS:-0.05}"]
     networks: [iot]
 
 networks:

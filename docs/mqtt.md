@@ -48,12 +48,15 @@ A API assina os cinco tópicos que chegam a ela com o curinga `+` no lugar do id
 | `messageId` | GUID | Gerado pelo aparelho, um por leitura. Uma leitura repetida com o mesmo `messageId` é descartada |
 | `deviceId` | texto | Precisa ser igual ao `{id}` do tópico. Se não for, a mensagem é ignorada |
 | `timestamp` | ISO 8601 | Quando o sensor **mediu**. Um aparelho que guardou leituras durante uma queda manda os horários originais |
-| `umidadeSolo` | número | Em %, de 0 a 100 |
+| `umidadeSolo` | número | Em %, de 0 a 100. Só nos sensores de umidade |
+| `ph` | número | De 0 a 14. Só nos sensores de pH, no lugar de `umidadeSolo` |
 | `temperatura` | número | Em °C, de -20 a 60 |
 
-Todos os campos são obrigatórios. Um campo faltando invalida a mensagem inteira; ele não vira zero.
+Cada sensor mede uma coisa só: a mensagem traz `umidadeSolo` **ou** `ph`, nunca os dois. Um aparelho que meça os dois entra como dois sensores, cada um com o seu id.
 
-Uma leitura fora das faixas, ou com horário mais de 5 min no futuro, é **gravada mesmo assim**, com o motivo em `motivoInvalida`. Ela fica fora da regra e das consultas, a não ser que se peça `?incluirInvalidas=true`. Assim dá para investigar um sensor com defeito.
+Os outros campos são obrigatórios. Um campo faltando invalida a mensagem inteira; ele não vira zero.
+
+Uma leitura fora das faixas, da grandeza que o sensor não mede, ou com horário mais de 5 min no futuro, é **gravada mesmo assim**, com o motivo em `motivoInvalida`. Ela fica fora da regra e das consultas, a não ser que se peça `?incluirInvalidas=true`. Assim dá para investigar um sensor com defeito.
 
 ### Estado do irrigador
 
@@ -89,7 +92,7 @@ Uma recusa leva o motivo em `erro`, por exemplo `"duracaoSegundos deve ficar ent
 
 ## Aparelhos novos e removidos
 
-- **Novo:** um id que a API não conhece e manda qualquer mensagem é cadastrado sozinho, sem setor e sem associação. O tipo vem do tópico (`sensores` ou `irrigadores`). Para entrar na média de um irrigador, um sensor novo precisa ser associado no painel, em Aparelhos.
+- **Novo:** um id que a API não conhece e manda qualquer mensagem é cadastrado sozinho, sem setor e sem associação. O tipo vem do tópico (`sensores` ou `irrigadores`), e o que um sensor mede vem da primeira leitura dele. Para entrar na média de um irrigador, um sensor novo precisa ser associado no painel, em Aparelhos.
 - **Removido:** as mensagens de um aparelho removido são ignoradas. Cadastrar de novo o mesmo id pela API traz o aparelho de volta, com o histórico.
 - **Mesmo id, outro tipo:** cadastrar pela API como irrigador um id que já é de um sensor, ou o contrário, é recusado com `409`.
 

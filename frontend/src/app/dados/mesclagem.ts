@@ -1,5 +1,5 @@
 // Regras do painel em funções puras: recebem os dados e devolvem outros, sem tocar em nada.
-import { Agendamento, Comando, Decisao, Irrigador, Leitura, PontoDeUmidade, Sensor } from './modelos';
+import { Agendamento, Comando, Decisao, Grandeza, Irrigador, Leitura, PontoDaSerie, Sensor } from './modelos';
 
 export const JANELA_MS = 30 * 60 * 1000; // o gráfico mostra os últimos 30 minutos
 
@@ -26,44 +26,63 @@ export function irrigadorLigado(irrigador: Irrigador, agora: number): boolean {
   return irrigador.ligado && (irrigador.desligaEm === null || Date.parse(irrigador.desligaEm) > agora);
 }
 
-export interface UmidadeDoIrrigador {
+/** A média dos sensores de um irrigador que medem a mesma coisa. */
+export interface MediaDosSensores {
   /** Média dos sensores válidos; nula quando nenhum tem leitura recente. */
   valor: number | null;
   usados: number;
+  /** Quantos sensores medem isto; zero quando o solo não tem este tipo de sensor. */
   total: number;
 }
 
-/** A mesma conta da regra: média dos sensores online com leitura recente. */
-export function umidadeMedia(sensores: readonly Sensor[], agora: number, validadeMs: number): UmidadeDoIrrigador {
-  const validos = sensores.filter(
-    (s) => s.online && s.ultimaUmidade !== null && s.ultimaLeituraEm !== null &&
-      agora - Date.parse(s.ultimaLeituraEm) <= validadeMs,
-  );
-  const valor = validos.length === 0
-    ? null
-    : Math.round((validos.reduce((soma, s) => soma + s.ultimaUmidade!, 0) / validos.length) * 10) / 10;
-  return { valor, usados: validos.length, total: sensores.length };
+/** A última leitura de um sensor, na grandeza que ele mede. */
+export const ultimoValor = (s: Sensor): number | null => (s.mede === 'Ph' ? s.ultimoPh : s.ultimaUmidade);
+
+/** Entra na média: online e com leitura recente. */
+export function leituraValida(s: Sensor, agora: number, validadeMs: number): boolean {
+  return s.online && ultimoValor(s) !== null && s.ultimaLeituraEm !== null &&
+    agora - Date.parse(s.ultimaLeituraEm) <= validadeMs;
 }
 
+function mediaDe(mede: Grandeza, sensores: readonly Sensor[], agora: number, validadeMs: number): MediaDosSensores {
+  const todos = sensores.filter((s) => s.mede === mede);
+  const validos = todos.filter((s) => leituraValida(s, agora, validadeMs));
+  const valor = validos.length === 0
+    ? null
+    : Math.round((validos.reduce((soma, s) => soma + ultimoValor(s)!, 0) / validos.length) * 10) / 10;
+  return { valor, usados: validos.length, total: todos.length };
+}
+
+/** A mesma conta da regra: média dos sensores de umidade online com leitura recente. */
+export const umidadeMedia = (sensores: readonly Sensor[], agora: number, validadeMs: number) =>
+  mediaDe('Umidade', sensores, agora, validadeMs);
+
+/** A média dos sensores de pH. Não depende dos de umidade, e a regra não usa. */
+export const phMedio = (sensores: readonly Sensor[], agora: number, validadeMs: number) =>
+  mediaDe('Ph', sensores, agora, validadeMs);
+
 /** A última leitura de cada sensor, para a série andar com as leituras ao vivo. */
-export type UltimasLeituras = Record<string, { em: number; umidade: number }>;
+export type UltimasLeituras = Record<string, { em: number; valor: number }>;
 
 /**
- * Junta uma leitura ao vivo na série de umidade média do irrigador, como a API calcula:
+ * Junta uma leitura ao vivo na série de umidade ou de pH do irrigador, como a API calcula:
  * em cada leitura, a média da última leitura de cada sensor que ainda vale.
- * Leituras atrasadas não mexem na série (entram quando a página recarregar).
+ * Leituras da outra grandeza não entram. Leituras atrasadas não mexem na série (entram quando a página recarregar).
  */
 export function avancarSerie(
-  serie: PontoDeUmidade[], ultimas: UltimasLeituras, leitura: Leitura, validadeMs: number, agora: number,
-): { serie: PontoDeUmidade[]; ultimas: UltimasLeituras } {
+  mede: Grandeza, serie: PontoDaSerie[], ultimas: UltimasLeituras, leitura: Leitura, validadeMs: number, agora: number,
+): { serie: PontoDaSerie[]; ultimas: UltimasLeituras } {
   const em = Date.parse(leitura.medidaEm);
   const fim = serie.at(-1);
-  if (leitura.motivoInvalida !== null || (fim && em < Date.parse(fim.em))) return { serie, ultimas };
+  const valor = mede === 'Ph' ? leitura.ph : leitura.umidadeSolo;
+  if (valor === null || leitura.motivoInvalida !== null || (fim && em < Date.parse(fim.em))) return { serie, ultimas };
 
-  const novas = { ...ultimas, [leitura.sensorId]: { em, umidade: leitura.umidadeSolo } };
+  const novas = { ...ultimas, [leitura.sensorId]: { em, valor } };
   const validas = Object.values(novas).filter((u) => em - u.em <= validadeMs);
-  const media = validas.reduce((soma, u) => soma + u.umidade, 0) / validas.length;
-  const ponto = { em: leitura.medidaEm, umidade: Math.round(media * 10) / 10, sensores: validas.length };
+  const media = validas.reduce((soma, u) => soma + u.valor, 0) / validas.length;
+  // O pH anda devagar: com uma casa só, a linha viraria uma escada
+  const casas = mede === 'Ph' ? 100 : 10;
+  const ponto = { em: leitura.medidaEm, valor: Math.round(media * casas) / casas, sensores: validas.length };
 
   const inicio = agora - JANELA_MS;
   return { serie: [...serie.filter((p) => Date.parse(p.em) >= inicio), ponto], ultimas: novas };

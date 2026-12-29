@@ -126,6 +126,25 @@ h2 {
   box-shadow: var(--sombra), inset 0 0 0 1px var(--linha);
 }
 
+/* No celular, as três opções dividem a largura do cartão, e a mais comprida usa duas linhas */
+@media (max-width: 480px) {
+  .tipo {
+    display: flex;
+    width: 100%;
+    gap: 0;
+    border-radius: 1.5rem;
+  }
+
+  .tipo button {
+    flex: 1 1 0;
+    padding: 0.35rem 0.4rem;
+    border-radius: 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+}
+
 /* ---- Sensores soltos: contorno inteiro de atenção, nunca uma barra de um lado só */
 
 .soltos {
@@ -371,6 +390,10 @@ a.id {
   font-size: 0.875rem;
 }
 
+.sensores > .nota {
+  flex-basis: 100%;
+}
+
 .sensor {
   display: inline-flex;
   align-items: center;
@@ -393,6 +416,10 @@ a.id {
 
 .sensor strong {
   font-weight: 800;
+}
+
+strong.de-ph {
+  color: var(--ph);
 }
 
 .sensor .quando {

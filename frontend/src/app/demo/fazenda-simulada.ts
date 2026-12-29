@@ -1,6 +1,6 @@
 import {
-  Acao, Agendamento, Comando, Configuracao, Decisao, Fazenda, Irrigador, Leitura, MotivoDaDecisao,
-  PedidoDeAgendamento, PontoDeUmidade, Previsao, Sensor, Setor,
+  Acao, Agendamento, Comando, Configuracao, Decisao, Fazenda, Grandeza, Irrigador, Leitura, MotivoDaDecisao,
+  PedidoDeAgendamento, Previsao, Sensor, Setor,
 } from '../dados/modelos';
 
 /**
@@ -38,6 +38,7 @@ const configuracao: Configuracao = {
     probabilidadeMinima: 60,
     intervaloDeAvaliacaoSegundos: 30,
   },
+  ph: { minimo: 5.5, maximo: 6.5 },
   duracaoMaximaSegundos: DURACAO_MAXIMA,
   fusoHorario: 'America/Sao_Paulo',
   intervaloMinimoMinutos: 5,
@@ -48,7 +49,12 @@ interface Area {
   umidade: number;
   /** O ritmo em que esta área seca: sol, tipo de solo, inclinação. */
   secagem: number;
+  ph: number;
+  /** Para onde o pH volta, depois que a água da rega o puxa um pouco para o neutro. */
+  phDoSolo: number;
 }
+
+const novaArea = (umidade: number, secagem: number, ph: number): Area => ({ umidade, secagem, ph, phDoSolo: ph });
 
 interface SensorSimulado {
   cadastro: Sensor;
@@ -67,7 +73,7 @@ interface Lugar {
 
 interface Lido {
   em: number;
-  umidade: number;
+  valor: number;
 }
 
 interface Tarefa {
@@ -90,6 +96,19 @@ const invalido = (erros: Record<string, string>): Resposta => ({
   corpo: { status: 400, errors: Object.fromEntries(Object.entries(erros).map(([campo, texto]) => [campo, [texto]])) },
 });
 const naoEncontrado = (oQue: string) => problema(404, `${oQue} não existe.`);
+
+/** Um sensor que ainda não leu nada. O desvio próprio e o solo de quem não tem irrigador dependem do que ele mede. */
+function novoSensor(c: Pick<Sensor, 'id' | 'nome' | 'mede' | 'setorId' | 'irrigadorId' | 'online' | 'criadoEm'>): SensorSimulado {
+  const desvios: Record<Grandeza, number> = { Umidade: 2.5, Ph: 0.05 };
+  return {
+    cadastro: {
+      ...c, tipo: 'Sensor', removidoEm: null,
+      ultimaLeituraEm: null, ultimaUmidade: null, ultimoPh: null, ultimaTemperatura: null,
+    },
+    desvio: ruido(desvios[c.mede]),
+    soloProprio: novaArea(36, 0.05, 6.2),
+  };
+}
 
 export class FazendaSimulada {
   private agora: number;
@@ -140,31 +159,34 @@ export class FazendaSimulada {
     ];
 
     // Linha 4 está com a regra desligada e seca devagar: mostra um solo pedindo água
-    const linhas: [string, string, number, number, number, boolean][] = [
-      ['irrigador-01', 'Linha 1', 1, 38, 0.9, true],
-      ['irrigador-02', 'Linha 2', 1, 31, 1.25, true],
-      ['irrigador-03', 'Linha 3', 2, 44, 0.75, true],
-      ['irrigador-04', 'Linha 4', 2, 26, 0.15, false],
+    const linhas: [string, string, number, number, number, number, boolean][] = [
+      ['irrigador-01', 'Linha 1', 1, 38, 0.9, 6.1, true],
+      ['irrigador-02', 'Linha 2', 1, 31, 1.25, 6.3, true],
+      ['irrigador-03', 'Linha 3', 2, 44, 0.75, 6, true],
+      ['irrigador-04', 'Linha 4', 2, 26, 0.15, 5.1, false],
+      ['irrigador-05', 'Linha 5', 2, 40, 0.6, 6.2, true],
     ];
-    for (const [id, nome, setorId, umidade, secagem, regaAutomatica] of linhas) {
+    for (const [id, nome, setorId, umidade, secagem, ph, regaAutomatica] of linhas) {
       this.irrigadores.push({
         id, tipo: 'Irrigador', nome, setorId, online: true, criadoEm, removidoEm: null,
         ligado: false, desligaEm: null, estadoInformadoEm: iso(t), regaAutomatica,
       });
-      this.areas.set(id, { umidade, secagem });
+      this.areas.set(id, novaArea(umidade, secagem, ph));
     }
 
     for (let n = 1; n <= 9; n++) {
       const irrigadorId = n <= 8 ? `irrigador-0${Math.ceil(n / 2)}` : null;
-      this.sensores.push({
-        cadastro: {
-          id: `sensor-0${n}`, tipo: 'Sensor', nome: `Sensor ${n}`, setorId: n <= 4 ? 1 : 2,
-          online: n !== 6, irrigadorId, criadoEm, removidoEm: null,
-          ultimaLeituraEm: null, ultimaUmidade: null, ultimaTemperatura: null,
-        },
-        desvio: ruido(2.5),
-        soloProprio: { umidade: 36, secagem: 0.05 },
-      });
+      this.sensores.push(novoSensor({
+        id: `sensor-0${n}`, nome: `Sensor ${n}`, mede: 'Umidade', setorId: n <= 4 ? 1 : 2,
+        online: n !== 6, irrigadorId, criadoEm,
+      }));
+    }
+    // Umidade e pH são independentes: as Linhas 1 a 3 só têm umidade, a 4 tem os dois e a 5 só tem pH
+    for (const n of [4, 5]) {
+      this.sensores.push(novoSensor({
+        id: `ph-0${n}`, nome: `Sensor pH ${n}`, mede: 'Ph', setorId: 2, online: true,
+        irrigadorId: `irrigador-0${n}`, criadoEm,
+      }));
     }
     // O sensor 6 caiu antes da demonstração começar: aparece offline e fora da média
     const caido = this.sensores[5].cadastro;
@@ -254,6 +276,8 @@ export class FazendaSimulada {
       const fimDaRega = i.ligado && i.desligaEm ? Math.min(Date.parse(i.desligaEm), t) : this.agora;
       const regando = Math.max(0, (fimDaRega - this.agora) / 1000);
       area.umidade = Math.min(100, Math.max(0, area.umidade - segundos * 0.05 * area.secagem * calor + regando * 1.5));
+      area.ph += (7 - area.ph) * (1 - Math.exp(-0.004 * regando));
+      area.ph += (area.phDoSolo - area.ph) * (1 - Math.exp(-0.002 * segundos));
     }
     for (const s of this.sensores) {
       s.soloProprio.umidade = Math.max(20, s.soloProprio.umidade - segundos * 0.05 * s.soloProprio.secagem);
@@ -268,14 +292,18 @@ export class FazendaSimulada {
       const solo = (c.irrigadorId && this.areas.get(c.irrigadorId)) || s.soloProprio;
       const leitura: Leitura = {
         id: this.proximoId.leitura++, sensorId: c.id, medidaEm: iso(t), recebidaEm: iso(t + 2),
-        umidadeSolo: arredondar(Math.min(100, Math.max(0, solo.umidade + s.desvio + ruido(0.6)))),
+        umidadeSolo: c.mede === 'Umidade' ? arredondar(Math.min(100, Math.max(0, solo.umidade + s.desvio + ruido(0.6)))) : null,
+        ph: c.mede === 'Ph' ? Math.round((solo.ph + s.desvio + ruido(0.03)) * 100) / 100 : null,
         temperatura: arredondar(temperatura(t) + ruido(0.4)), motivoInvalida: null,
       };
       const lista = this.leituras.get(c.id) ?? [];
-      lista.push({ em: t, umidade: leitura.umidadeSolo });
+      lista.push({ em: t, valor: (leitura.umidadeSolo ?? leitura.ph)! });
       while (lista.length && lista[0].em < t - HISTORICO_MS) lista.shift();
       this.leituras.set(c.id, lista);
-      Object.assign(c, { ultimaLeituraEm: leitura.medidaEm, ultimaUmidade: leitura.umidadeSolo, ultimaTemperatura: leitura.temperatura });
+      Object.assign(c, {
+        ultimaLeituraEm: leitura.medidaEm, ultimaUmidade: leitura.umidadeSolo, ultimoPh: leitura.ph,
+        ultimaTemperatura: leitura.temperatura,
+      });
       this.emitir('leitura', leitura);
       this.emitir('sensor', c);
     }
@@ -287,8 +315,17 @@ export class FazendaSimulada {
     return this.sensores.filter((s) => s.cadastro.irrigadorId === irrigadorId && !s.cadastro.removidoEm);
   }
 
+  private sensoresQueMedem(mede: Grandeza, irrigadorId: string) {
+    return this.sensoresDe(irrigadorId).filter((s) => s.cadastro.mede === mede);
+  }
+
+  /** Só os de umidade decidem a rega. */
+  private sensoresDeUmidade(irrigadorId: string) {
+    return this.sensoresQueMedem('Umidade', irrigadorId);
+  }
+
   private media(irrigadorId: string, t: number) {
-    const validas = this.sensoresDe(irrigadorId)
+    const validas = this.sensoresDeUmidade(irrigadorId)
       .map((s) => s.cadastro)
       .filter((s) => s.online && s.ultimaLeituraEm && t - Date.parse(s.ultimaLeituraEm) <= regras.leituraValidaPorMinutos * MINUTO)
       .map((s) => s.ultimaUmidade!);
@@ -314,11 +351,11 @@ export class FazendaSimulada {
   private decidir(i: Irrigador, t: number): Veredito {
     if (!i.online) return nao('AparelhoOffline', 'irrigador offline');
     if (i.ligado) return nao('IrrigadorLigado', 'o irrigador já está regando');
-    const quantos = this.sensoresDe(i.id).length;
-    if (!quantos) return nao('SemSensores', 'nenhum sensor associado: só rega por agendamento ou comando manual');
+    const quantos = this.sensoresDeUmidade(i.id).length;
+    if (!quantos) return nao('SemSensores', 'nenhum sensor de umidade associado: só rega por agendamento ou comando manual');
     const u = this.media(i.id, t);
     if (!u) {
-      return nao('SemLeituraRecente', `${quantos === 1 ? '1 sensor associado' : `${quantos} sensores associados`}, ` +
+      return nao('SemLeituraRecente', `${quantos === 1 ? '1 sensor de umidade associado' : `${quantos} sensores de umidade associados`}, ` +
         `nenhum com leitura válida nos últimos ${regras.leituraValidaPorMinutos} min`);
     }
     const ultimaRega = this.comandos.find((c) => c.irrigadorId === i.id && c.acao === 'Ligar' &&
@@ -337,7 +374,7 @@ export class FazendaSimulada {
     if (i.ligado) return nao('IrrigadorLigado', 'o irrigador já estava regando');
     const u = this.media(i.id, t);
     if (!pular) return sim('Agendado', 'rega agendada, sem consultar a regra', duracao, u);
-    if (!u) return sim('Agendado', 'rega agendada: sem leitura recente dos sensores para dizer que não precisa', duracao, null);
+    if (!u) return sim('Agendado', 'rega agendada: sem leitura recente de umidade para dizer que não precisa', duracao, null);
     if (u.valor >= regras.umidadeMinima) {
       return nao('UmidadeAdequada', `rega agendada pulada: ${u.texto} não está abaixo de ${regras.umidadeMinima}%`, u);
     }
@@ -452,7 +489,12 @@ export class FazendaSimulada {
       case 'GET decisoes': return ok(this.decisoes.slice(0, limite));
       case 'GET irrigadores/:id/comandos': return ok(this.comandos.filter((c) => c.irrigadorId === id).slice(0, limite));
       case 'GET irrigadores/:id/decisoes': return ok(this.decisoes.filter((d) => d.irrigadorId === id).slice(0, limite));
-      case 'GET irrigadores/:id/umidade': return ok(this.serie(id, Number(parametros['minutos'] ?? 30), t));
+      case 'GET irrigadores/:id/umidade': 
+        return ok(this.serie('Umidade', id, Number(parametros['minutos'] ?? 30), t)
+          .map(({ em, valor, sensores }) => ({ em, umidade: arredondar(valor), sensores })));
+      case 'GET irrigadores/:id/ph':
+        return ok(this.serie('Ph', id, Number(parametros['minutos'] ?? 30), t)
+          .map(({ em, valor, sensores }) => ({ em, ph: Math.round(valor * 100) / 100, sensores })));
 
       case 'POST irrigadores/:id/comandos': return this.comandoManual(id, dados, t);
       case 'POST setores/:id/comandos': return this.comandoDoSetor(Number(id), dados, t);
@@ -485,22 +527,22 @@ export class FazendaSimulada {
     };
   }
 
-  /** SerieDeUmidade.Calcular: a média dos sensores associados hoje, ponto a ponto. */
-  private serie(irrigadorId: string, minutos: number, t: number): PontoDeUmidade[] {
+  /** SerieDoSolo: a média dos sensores de umidade, ou dos de pH, associados hoje, ponto a ponto. */
+  private serie(mede: Grandeza, irrigadorId: string, minutos: number, t: number) {
     const desde = t - minutos * MINUTO;
     const validade = regras.leituraValidaPorMinutos * MINUTO;
-    const todas = this.sensoresDe(irrigadorId)
+    const todas = this.sensoresQueMedem(mede, irrigadorId)
       .flatMap((s) => (this.leituras.get(s.cadastro.id) ?? []).map((l) => ({ ...l, sensor: s.cadastro.id })))
       .sort((a, b) => a.em - b.em);
     const ultimas = new Map<string, Lido>();
-    const pontos: PontoDeUmidade[] = [];
+    const pontos: { em: string; valor: number; sensores: number }[] = [];
     for (const l of todas) {
       ultimas.set(l.sensor, l);
       if (l.em < desde) continue;
       const recentes = [...ultimas.values()].filter((u) => l.em - u.em <= validade);
       pontos.push({
         em: iso(l.em),
-        umidade: arredondar(recentes.reduce((a, u) => a + u.umidade, 0) / recentes.length),
+        valor: recentes.reduce((a, u) => a + u.valor, 0) / recentes.length,
         sensores: recentes.length,
       });
     }
@@ -604,7 +646,9 @@ export class FazendaSimulada {
       removidoEm: null, ligado: false, desligaEm: null, estadoInformadoEm: iso(t), regaAutomatica: dados['regaAutomatica'] !== false,
     };
     this.irrigadores = [...this.irrigadores.filter((i) => i.id !== irrigador.id), irrigador];
-    if (!this.areas.has(irrigador.id)) this.areas.set(irrigador.id, { umidade: 34 + ruido(6), secagem: 0.7 + Math.random() * 0.5 });
+    if (!this.areas.has(irrigador.id)) {
+      this.areas.set(irrigador.id, novaArea(34 + ruido(6), 0.7 + Math.random() * 0.5, 6 + ruido(0.6)));
+    }
     this.cadastroMudou();
     return { status: 201, corpo: { ...irrigador } };
   }
@@ -650,14 +694,10 @@ export class FazendaSimulada {
     if (nome === null) return invalido({ nome: 'Dê um nome de até 80 caracteres.' });
     const lugar = this.associacao(dados);
     if (lugar.erro) return lugar.erro;
-    const sensor: SensorSimulado = {
-      cadastro: {
-        id: id.id!, tipo: 'Sensor', nome, setorId: lugar.setorId ?? null, irrigadorId: lugar.irrigadorId ?? null,
-        online: true, criadoEm: iso(t), removidoEm: null, ultimaLeituraEm: null, ultimaUmidade: null, ultimaTemperatura: null,
-      },
-      desvio: ruido(2.5),
-      soloProprio: { umidade: 36, secagem: 0.05 },
-    };
+    const sensor = novoSensor({
+      id: id.id!, nome, mede: dados['mede'] === 'Ph' ? 'Ph' : 'Umidade', setorId: lugar.setorId ?? null,
+      irrigadorId: lugar.irrigadorId ?? null, online: true, criadoEm: iso(t),
+    });
     this.sensores = [...this.sensores.filter((s) => s.cadastro.id !== sensor.cadastro.id), sensor];
     this.cadastroMudou();
     return { status: 201, corpo: { ...sensor.cadastro } };

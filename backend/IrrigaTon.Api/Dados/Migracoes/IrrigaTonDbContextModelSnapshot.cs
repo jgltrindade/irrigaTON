@@ -265,6 +265,9 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<double?>("Ph")
+                        .HasColumnType("double");
+
                     b.Property<DateTime>("RecebidaEm")
                         .HasColumnType("datetime(6)");
 
@@ -276,7 +279,7 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<double>("Temperatura")
                         .HasColumnType("double");
 
-                    b.Property<double>("UmidadeSolo")
+                    b.Property<double?>("UmidadeSolo")
                         .HasColumnType("double");
 
                     b.HasKey("Id");
@@ -367,6 +370,11 @@ namespace IrrigaTon.Api.Dados.Migracoes
                     b.Property<string>("IrrigadorId")
                         .HasColumnType("varchar(64)");
 
+                    b.Property<string>("Mede")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<DateTime?>("UltimaLeituraEm")
                         .HasColumnType("datetime(6)");
 
@@ -374,6 +382,9 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .HasColumnType("double");
 
                     b.Property<double?>("UltimaUmidade")
+                        .HasColumnType("double");
+
+                    b.Property<double?>("UltimoPh")
                         .HasColumnType("double");
 
                     b.HasIndex("IrrigadorId");

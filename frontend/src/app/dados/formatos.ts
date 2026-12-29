@@ -1,4 +1,5 @@
 // Datas sempre no fuso da fazenda (o mesmo que os agendamentos usam), não no do navegador.
+import { Grandeza } from './modelos';
 
 const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
@@ -23,6 +24,9 @@ export function definirFuso(novo: string) {
 }
 
 export const formatarNumero = (valor: number) => numero.format(valor);
+/** "34,2%" ou "pH 6,2". */
+export const formatarMedida = (mede: Grandeza, valor: number) =>
+  mede === 'Ph' ? `pH ${formatarNumero(valor)}` : `${formatarNumero(valor)}%`;
 export const formatarHora = (data: string | number) => hora.format(new Date(data));
 export const formatarHoraCurta = (data: string | number) => horaCurta.format(new Date(data));
 

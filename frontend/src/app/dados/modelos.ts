@@ -15,11 +15,18 @@ interface Aparelho {
   removidoEm: string | null;
 }
 
+/** O que um sensor mede. Cada um mede uma coisa só; só os de umidade entram na regra. */
+export type Grandeza = 'Umidade' | 'Ph';
+
 export interface Sensor extends Aparelho {
   tipo: 'Sensor';
+  mede: Grandeza;
   irrigadorId: string | null;
   ultimaLeituraEm: string | null;
+  /** Em %, só nos sensores de umidade. */
   ultimaUmidade: number | null;
+  /** De 0 a 14, só nos sensores de pH. */
+  ultimoPh: number | null;
   ultimaTemperatura: number | null;
 }
 
@@ -42,15 +49,17 @@ export interface Leitura {
   sensorId: string;
   medidaEm: string;
   recebidaEm: string;
-  umidadeSolo: number;
+  umidadeSolo: number | null;
+  ph: number | null;
   temperatura: number;
   motivoInvalida: string | null;
 }
 
 /** Um ponto da umidade média de um irrigador. */
-export interface PontoDeUmidade {
+/** A média dos sensores de uma grandeza num momento: a umidade em %, ou o pH. */
+export interface PontoDaSerie {
   em: string;
-  umidade: number;
+  valor: number;
   sensores: number;
 }
 
@@ -140,6 +149,12 @@ export interface Previsao {
   probabilidadeMaxima: number | null;
 }
 
+/** A faixa em que o pH do solo está bom. */
+export interface FaixaDePh {
+  minimo: number;
+  maximo: number;
+}
+
 export interface Configuracao {
   irrigacao: {
     umidadeMinima: number;
@@ -151,6 +166,7 @@ export interface Configuracao {
     probabilidadeMinima: number;
     intervaloDeAvaliacaoSegundos: number;
   };
+  ph: FaixaDePh;
   duracaoMaximaSegundos: number;
   fusoHorario: string;
   intervaloMinimoMinutos: number;

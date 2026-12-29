@@ -14,9 +14,13 @@ function irrigador(id: string, extra: Partial<Irrigador> = {}): Irrigador {
 
 function sensor(id: string, irrigadorId: string | null, umidade: number, segundosAtras = 5): Sensor {
   return {
-    id, tipo: 'Sensor', nome: id, setorId: 1, online: true, criadoEm: iso(9999), removidoEm: null,
-    irrigadorId, ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimaTemperatura: 25,
+    id, tipo: 'Sensor', mede: 'Umidade', nome: id, setorId: 1, online: true, criadoEm: iso(9999), removidoEm: null,
+    irrigadorId, ultimaLeituraEm: iso(segundosAtras), ultimaUmidade: umidade, ultimoPh: null, ultimaTemperatura: 25,
   };
+}
+
+function sensorDePh(id: string, irrigadorId: string | null, ph: number, segundosAtras = 5): Sensor {
+  return { ...sensor(id, irrigadorId, 0, segundosAtras), mede: 'Ph', ultimaUmidade: null, ultimoPh: ph };
 }
 
 function comando(irrigadorId: string, segundosAtras: number, estado: Comando['estado']): Comando {
@@ -27,7 +31,7 @@ function comando(irrigadorId: string, segundosAtras: number, estado: Comando['es
 }
 
 function contexto(extra: Partial<Contexto>): Contexto {
-  return { irrigadores: [], sensores: [], comandos: [], agora, validadeMs: 120_000, minima: 30, critica: 15, ...extra };
+  return { irrigadores: [], sensores: [], comandos: [], agora, validadeMs: 120_000, minima: 30, critica: 15, faixaDePh: { minimo: 5.5, maximo: 6.5 }, ...extra };
 }
 
 const chaves = (c: Contexto) => calcularPendencias(c).map((p) => p.chave);
@@ -72,6 +76,32 @@ describe('calcularPendencias', () => {
         comando('c', 3600, 'Recusado'), // antigo demais
       ],
     }))).toEqual(['comando-a-30']);
+  });
+
+  it('só umidade, só pH ou os dois: nenhuma combinação é um problema', () => {
+    expect(chaves(contexto({
+      irrigadores: [irrigador('a'), irrigador('b'), irrigador('c')],
+      sensores: [sensor('s1', 'a', 40), sensorDePh('p1', 'b', 6), sensor('s2', 'c', 40), sensorDePh('p2', 'c', 6)],
+    }))).toEqual([]);
+  });
+
+  it('pH baixo ou alto pede cuidado, e as pontas da faixa ainda são boas', () => {
+    const pendencias = calcularPendencias(contexto({
+      irrigadores: [irrigador('a'), irrigador('b'), irrigador('c'), irrigador('d')],
+      sensores: [sensorDePh('p1', 'a', 5.1), sensorDePh('p2', 'b', 7.2), sensorDePh('p3', 'c', 5.5), sensorDePh('p4', 'd', 6.5)],
+    }));
+    expect(pendencias.map((p) => [p.chave, p.texto])).toEqual([['ph-a', 'a com pH baixo'], ['ph-b', 'b com pH alto']]);
+    expect(pendencias[0].detalhe).toContain('pH 5,1, abaixo da faixa de 5,5 a 6,5');
+  });
+
+  it('o sensor de pH parado não esconde a umidade parada, nem o contrário', () => {
+    expect(chaves(contexto({
+      irrigadores: [irrigador('a'), irrigador('b')],
+      sensores: [
+        sensor('s1', 'a', 40), sensorDePh('p1', 'a', 6, 400), // só o pH parou
+        sensor('s2', 'b', 40, 400), sensorDePh('p2', 'b', 6), // só a umidade parou
+      ],
+    }))).toEqual(['sensor-parado-p1', 'sem-leitura-b']);
   });
 
   it('sensores sem irrigador viram um aviso só', () => {

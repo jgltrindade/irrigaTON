@@ -44,6 +44,10 @@ public class RecebedorDeMensagensTestes : IDisposable
         $"irrigacao/sensores/{id}/telemetria",
         $$"""{"messageId":"{{Guid.NewGuid()}}","deviceId":"{{id}}","timestamp":"{{medidaEm:O}}","umidadeSolo":{{umidade.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"temperatura":25}""");
 
+    private Task TelemetriaDePh(string id, double ph, DateTime medidaEm) => Receber(
+        $"irrigacao/sensores/{id}/telemetria",
+        $$"""{"messageId":"{{Guid.NewGuid()}}","deviceId":"{{id}}","timestamp":"{{medidaEm:O}}","ph":{{ph.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"temperatura":25}""");
+
     private Comando Recarregar() => db.Comandos.AsNoTracking().Single(c => c.Id == comando.Id);
 
     private Sensor Sensor(string id) => db.Sensores.AsNoTracking().Single(s => s.Id == id);
@@ -107,6 +111,58 @@ public class RecebedorDeMensagensTestes : IDisposable
 
         Assert.Empty(db.Leituras);
         Assert.Equal(TipoDeAparelho.Irrigador, db.Aparelhos.AsNoTracking().Single(a => a.Id == "irrigador-01").Tipo);
+    }
+
+    // ---- Sensores de pH
+
+    [Fact]
+    public async Task Sensor_novo_que_manda_ph_vira_sensor_de_ph()
+    {
+        // Como um aparelho de verdade: primeiro avisa que está online, sem dizer o que mede
+        await Receber("irrigacao/sensores/ph-novo/status", "online");
+        await TelemetriaDePh("ph-novo", 6.2, Agora);
+
+        var sensor = Sensor("ph-novo");
+        Assert.Equal(Grandeza.Ph, sensor.Mede);
+        Assert.Equal(6.2, sensor.UltimoPh);
+        Assert.Null(sensor.UltimaUmidade);
+        Assert.Single(db.Leituras.AsNoTracking(), l => l.Ph == 6.2 && l.UmidadeSolo == null && l.MotivoInvalida == null);
+    }
+
+    [Fact]
+    public async Task Sensor_de_umidade_que_passa_a_mandar_ph_tem_a_leitura_invalidada()
+    {
+        await Telemetria("sensor-01", 33.5, Agora);
+        await TelemetriaDePh("sensor-01", 6.2, Agora.AddSeconds(5));
+
+        var sensor = Sensor("sensor-01");
+        Assert.Equal(Grandeza.Umidade, sensor.Mede);
+        Assert.Equal(33.5, sensor.UltimaUmidade);
+        Assert.Null(sensor.UltimoPh);
+        Assert.Equal("leitura de pH num sensor de umidade",
+            db.Leituras.AsNoTracking().Single(l => l.Ph != null).MotivoInvalida);
+    }
+
+    [Theory]
+    [InlineData(-0.1)]
+    [InlineData(14.1)]
+    public async Task Ph_fora_da_escala_e_gravado_mas_nao_vira_o_ultimo(double ph)
+    {
+        await TelemetriaDePh("ph-novo", ph, Agora);
+
+        Assert.Equal("pH fora de 0 a 14", db.Leituras.AsNoTracking().Single().MotivoInvalida);
+        Assert.Null(Sensor("ph-novo").UltimoPh);
+    }
+
+    [Theory]
+    [InlineData("""  "umidadeSolo":30,"ph":6,  """)] // cada sensor mede uma coisa só
+    [InlineData("")]
+    public async Task Telemetria_com_as_duas_grandezas_ou_nenhuma_e_ignorada(string campos)
+    {
+        await Receber("irrigacao/sensores/sensor-01/telemetria",
+            $$"""{"messageId":"{{Guid.NewGuid()}}","deviceId":"sensor-01","timestamp":"{{Agora:O}}",{{campos}}"temperatura":25}""");
+
+        Assert.Empty(db.Leituras);
     }
 
     // ---- Estado dos irrigadores

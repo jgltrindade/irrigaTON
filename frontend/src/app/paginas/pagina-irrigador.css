@@ -30,6 +30,8 @@ h1 {
 
 .solo { grid-area: solo; }
 .historico { grid-area: historico; }
+.historico h3 { margin-bottom: 0.5rem; font-size: 1rem; font-weight: 750; }
+.historico app-grafico-do-solo + h3 { margin-top: 1.5rem; }
 .lateral { grid-area: lateral; display: grid; gap: 1rem; position: sticky; top: calc(var(--altura-do-topo) + 0.5rem); }
 .comandos { grid-area: comandos; }
 .decisoes { grid-area: decisoes; }

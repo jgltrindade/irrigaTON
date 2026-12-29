@@ -1,33 +1,42 @@
 import { Component, ElementRef, afterNextRender, computed, input, signal, viewChild } from '@angular/core';
-import { formatarHora, formatarHoraCurta, formatarNumero } from '../dados/formatos';
+import { formatarHora, formatarHoraCurta, formatarMedida, formatarNumero } from '../dados/formatos';
 import { JANELA_MS } from '../dados/mesclagem';
-import { PontoDeUmidade } from '../dados/modelos';
+import { FaixaDePh, Grandeza, PontoDaSerie } from '../dados/modelos';
 
 const MARGEM = { topo: 12, direita: 92, base: 28, esquerda: 40 };
-const ALTURA = 280;
+const ALTURAS: Record<Grandeza, number> = { Umidade: 280, Ph: 220 };
 /** Sem leitura por mais que isto, a linha é interrompida: os sensores ficaram fora do ar. */
 const BURACO_MS = 30_000;
 
-/** Umidade média dos últimos 30 minutos, com os trechos de rega e os limites da regra. */
+/**
+ * A umidade média ou o pH dos últimos 30 minutos, com os trechos de rega. A umidade vai de 0 a 100%, com os
+ * limites da regra; o pH mostra só o pedaço da escala onde ele está, com a faixa boa ao fundo.
+ */
 @Component({
-  selector: 'app-grafico-de-umidade',
+  selector: 'app-grafico-do-solo',
+  host: { '[class.de-ph]': "mede() === 'Ph'" },
   template: `
     <div class="area" #area>
-      <svg [attr.width]="largura()" [attr.height]="ALTURA" role="img" [attr.aria-label]="resumo()"
+      <svg [attr.width]="largura()" [attr.height]="altura()" role="img" [attr.aria-label]="resumo()"
            (pointermove)="apontar($event)" (pointerleave)="indice.set(null)">
         <!-- grade e eixo Y -->
-        @for (v of [0, 25, 50, 75, 100]; track v) {
+        @for (v of marcasDeValor(); track v) {
           <line class="grade" [attr.x1]="M.esquerda" [attr.x2]="largura() - M.direita" [attr.y1]="y(v)" [attr.y2]="y(v)" />
-          <text class="eixo" [attr.x]="M.esquerda - 8" [attr.y]="y(v) + 4" text-anchor="end">{{ v }}%</text>
+          <text class="eixo" [attr.x]="M.esquerda - 8" [attr.y]="y(v) + 4" text-anchor="end">{{ numero(v) }}{{ mede() === 'Ph' ? '' : '%' }}</text>
+        }
+
+        @if (mede() === 'Ph') {
+          <rect class="faixa-boa" [attr.x]="M.esquerda" [attr.y]="y(faixaDePh().maximo)"
+                [attr.width]="largura() - M.direita - M.esquerda" [attr.height]="y(faixaDePh().minimo) - y(faixaDePh().maximo)" />
         }
 
         <!-- trechos com o irrigador regando -->
         @for (t of trechos(); track t.inicio) {
           <rect class="rega" [attr.x]="x(Math.max(t.inicio, inicio()))" [attr.y]="M.topo"
-                [attr.width]="Math.max(3, x(t.fim) - x(Math.max(t.inicio, inicio())))" [attr.height]="ALTURA - M.topo - M.base" />
+                [attr.width]="Math.max(3, x(t.fim) - x(Math.max(t.inicio, inicio())))" [attr.height]="altura() - M.topo - M.base" />
         }
 
-        <!-- limites da regra, com o nome na ponta -->
+        <!-- limites da regra ou da faixa boa, com o nome na ponta -->
         @for (l of limites(); track l.texto) {
           <line class="limite" [attr.x1]="M.esquerda" [attr.x2]="largura() - M.direita" [attr.y1]="y(l.valor)" [attr.y2]="y(l.valor)" />
           <text class="rotulo-limite" [attr.x]="largura() - M.direita + 8" [attr.y]="y(l.valor) + 4">{{ l.texto }}</text>
@@ -35,18 +44,18 @@ const BURACO_MS = 30_000;
 
         <!-- eixo X -->
         @for (t of marcasDeTempo(); track t) {
-          <text class="eixo" [attr.x]="x(t)" [attr.y]="ALTURA - 8" text-anchor="middle">{{ horaCurta(t) }}</text>
+          <text class="eixo" [attr.x]="x(t)" [attr.y]="altura() - 8" text-anchor="middle">{{ horaCurta(t) }}</text>
         }
 
         <path class="linha" [attr.d]="caminho()" />
 
         @if (pontoAtual(); as p) {
           <circle class="ponto-atual" [attr.cx]="p.x" [attr.cy]="p.y" r="5" />
-          <text class="rotulo-atual" [attr.x]="p.x + 10" [attr.y]="p.rotuloY + 4">{{ numero(p.valor) }}%</text>
+          <text class="rotulo-atual" [attr.x]="p.x + 10" [attr.y]="p.rotuloY + 4">{{ medida(mede(), p.valor) }}</text>
         }
 
         @if (destaque(); as d) {
-          <line class="mira" [attr.x1]="d.x" [attr.x2]="d.x" [attr.y1]="M.topo" [attr.y2]="ALTURA - M.base" />
+          <line class="mira" [attr.x1]="d.x" [attr.x2]="d.x" [attr.y1]="M.topo" [attr.y2]="altura() - M.base" />
           <circle class="ponto" [attr.cx]="d.x" [attr.cy]="d.y" r="5" />
         }
       </svg>
@@ -54,7 +63,7 @@ const BURACO_MS = 30_000;
       @if (destaque(); as d) {
         <div class="dica" [style.left.px]="d.x" [style.top.px]="d.y" [class.a-esquerda]="d.x > largura() / 2">
           <strong>{{ hora(d.ponto.em) }}</strong>
-          <span>Umidade média {{ numero(d.ponto.umidade) }}%</span>
+          <span>{{ mede() === 'Ph' ? medida('Ph', d.ponto.valor) : 'Umidade média ' + medida('Umidade', d.ponto.valor) }}</span>
           <span>{{ d.ponto.sensores === 1 ? '1 sensor' : d.ponto.sensores + ' sensores' }} na média</span>
           <span>{{ regando(d.ponto) ? 'Regando' : 'Sem rega' }}</span>
         </div>
@@ -62,19 +71,20 @@ const BURACO_MS = 30_000;
     </div>
 
     <p class="chave">
-      <span class="amostra-linha" aria-hidden="true"></span> umidade média do solo
+      <span class="amostra-linha" aria-hidden="true"></span> {{ mede() === 'Ph' ? 'pH do solo' : 'umidade média do solo' }}
+      @if (mede() === 'Ph') { <span class="amostra-faixa" aria-hidden="true"></span> faixa boa }
       <span class="amostra-rega" aria-hidden="true"></span> regando
     </p>
 
     <details>
-      <summary>Ver os últimos pontos em tabela</summary>
+      <summary>Ver os últimos pontos {{ mede() === 'Ph' ? 'de pH' : 'de umidade' }} em tabela</summary>
       <table>
-        <thead><tr><th scope="col">Hora</th><th scope="col">Umidade média</th><th scope="col">Sensores</th><th scope="col">Rega</th></tr></thead>
+        <thead><tr><th scope="col">Hora</th><th scope="col">{{ mede() === 'Ph' ? 'pH' : 'Umidade média' }}</th><th scope="col">Sensores</th><th scope="col">Rega</th></tr></thead>
         <tbody>
           @for (p of ultimos(); track p.em) {
             <tr>
               <td>{{ hora(p.em) }}</td>
-              <td>{{ numero(p.umidade) }}%</td>
+              <td>{{ mede() === 'Ph' ? numero(p.valor) : medida('Umidade', p.valor) }}</td>
               <td>{{ p.sensores }}</td>
               <td>{{ regando(p) ? 'regando' : 'sem rega' }}</td>
             </tr>
@@ -85,21 +95,23 @@ const BURACO_MS = 30_000;
       </table>
     </details>
   `,
-  styleUrl: './grafico-de-umidade.css',
+  styleUrl: './grafico-do-solo.css',
 })
-export class GraficoDeUmidade {
+export class GraficoDoSolo {
   protected readonly M = MARGEM;
-  protected readonly ALTURA = ALTURA;
   protected readonly Math = Math;
   protected readonly hora = formatarHora;
   protected readonly horaCurta = formatarHoraCurta;
   protected readonly numero = formatarNumero;
+  protected readonly medida = formatarMedida;
 
-  readonly pontos = input.required<PontoDeUmidade[]>();
+  readonly mede = input<Grandeza>('Umidade');
+  readonly pontos = input.required<PontoDaSerie[]>();
   readonly rega = input<{ inicio: number; fim: number }[]>([]);
   readonly agora = input.required<number>();
   readonly minima = input(30);
   readonly critica = input(15);
+  readonly faixaDePh = input<FaixaDePh>({ minimo: 5.5, maximo: 6.5 });
 
   private readonly area = viewChild.required<ElementRef<HTMLElement>>('area');
   protected readonly largura = signal(640);
@@ -108,10 +120,27 @@ export class GraficoDeUmidade {
   constructor() {
     afterNextRender(() => {
       const elemento = this.area().nativeElement;
-      new ResizeObserver(([e]) => this.largura.set(Math.max(320, Math.floor(e.contentRect.width))))
+      new ResizeObserver(([e]) => this.largura.set(Math.max(240, Math.floor(e.contentRect.width))))
         .observe(elemento);
     });
   }
+
+  protected readonly altura = computed(() => ALTURAS[this.mede()]);
+
+  /** O que o eixo Y mostra. No pH, a faixa boa e os pontos, com folga até o próximo número inteiro. */
+  private readonly eixo = computed(() => {
+    if (this.mede() === 'Umidade') return { de: 0, ate: 100, passo: 25 };
+    const valores = this.pontos().map((p) => p.valor);
+    const { minimo, maximo } = this.faixaDePh();
+    const de = Math.max(0, Math.floor(Math.min(minimo, ...valores) - 0.25));
+    const ate = Math.min(14, Math.ceil(Math.max(maximo, ...valores) + 0.25));
+    return { de, ate, passo: ate - de <= 3 ? 0.5 : ate - de <= 6 ? 1 : 2 };
+  });
+
+  protected readonly marcasDeValor = computed(() => {
+    const { de, ate, passo } = this.eixo();
+    return Array.from({ length: Math.floor((ate - de) / passo) + 1 }, (_, i) => de + i * passo);
+  });
 
   protected readonly inicio = computed(() => this.agora() - JANELA_MS);
 
@@ -121,20 +150,26 @@ export class GraficoDeUmidade {
   }
 
   protected y(v: number) {
-    return MARGEM.topo + (1 - v / 100) * (ALTURA - MARGEM.topo - MARGEM.base);
+    const { de, ate } = this.eixo();
+    return MARGEM.topo + (1 - (v - de) / (ate - de)) * (this.altura() - MARGEM.topo - MARGEM.base);
   }
 
   protected readonly trechos = computed(() => this.rega().filter((t) => t.fim >= this.inicio()));
 
-  protected regando(p: PontoDeUmidade) {
+  protected regando(p: PontoDaSerie) {
     const t = Date.parse(p.em);
     return this.trechos().some((r) => t >= r.inicio && t <= r.fim);
   }
 
-  protected readonly limites = computed(() => [
-    { valor: this.minima(), texto: `mínima ${this.minima()}%` },
-    { valor: this.critica(), texto: `crítica ${this.critica()}%` },
-  ]);
+  protected readonly limites = computed(() => this.mede() === 'Ph'
+    ? [
+        { valor: this.faixaDePh().maximo, texto: `máximo ${formatarNumero(this.faixaDePh().maximo)}` },
+        { valor: this.faixaDePh().minimo, texto: `mínimo ${formatarNumero(this.faixaDePh().minimo)}` },
+      ]
+    : [
+        { valor: this.minima(), texto: `mínima ${this.minima()}%` },
+        { valor: this.critica(), texto: `crítica ${this.critica()}%` },
+      ]);
 
   /** Uma marca a cada 5 minutos, em horários redondos. */
   protected readonly marcasDeTempo = computed(() => {
@@ -151,7 +186,7 @@ export class GraficoDeUmidade {
       const t = Date.parse(p.em);
       if (t < this.inicio()) continue;
       const comando = anterior === null || t - anterior > BURACO_MS ? 'M' : 'L';
-      d += `${comando}${this.x(t).toFixed(1)},${this.y(p.umidade).toFixed(1)}`;
+      d += `${comando}${this.x(t).toFixed(1)},${this.y(p.valor).toFixed(1)}`;
       anterior = t;
     }
     return d;
@@ -160,31 +195,33 @@ export class GraficoDeUmidade {
   protected readonly pontoAtual = computed(() => {
     const ultimo = this.pontos().at(-1);
     if (!ultimo || this.indice() !== null) return null;
-    const y = this.y(ultimo.umidade);
+    const y = this.y(ultimo.valor);
     // O rótulo do valor fica na mesma coluna dos rótulos dos limites: se cair em cima de um, desvia
     let rotuloY = y;
     for (const l of this.limites()) {
       const yl = this.y(l.valor);
       if (Math.abs(rotuloY - yl) < 15) rotuloY = rotuloY <= yl ? yl - 15 : yl + 15;
     }
-    return { x: this.x(Date.parse(ultimo.em)), y, rotuloY, valor: ultimo.umidade };
+    return { x: this.x(Date.parse(ultimo.em)), y, rotuloY, valor: ultimo.valor };
   });
 
   protected readonly destaque = computed(() => {
     const i = this.indice();
     const ponto = i === null ? undefined : this.pontos()[i];
     if (!ponto) return null;
-    return { ponto, x: this.x(Date.parse(ponto.em)), y: this.y(ponto.umidade) };
+    return { ponto, x: this.x(Date.parse(ponto.em)), y: this.y(ponto.valor) };
   });
 
   protected readonly ultimos = computed(() => this.pontos().slice(-20).reverse());
 
   protected readonly resumo = computed(() => {
     const l = this.pontos();
-    if (l.length === 0) return 'Gráfico de umidade: nenhuma leitura nos últimos 30 minutos.';
-    const valores = l.map((x) => x.umidade);
-    return `Gráfico da umidade média dos últimos 30 minutos: de ${formatarNumero(Math.min(...valores))}% a ` +
-      `${formatarNumero(Math.max(...valores))}%, agora ${formatarNumero(valores.at(-1)!)}%. ` +
+    const mede = this.mede();
+    if (l.length === 0) return `Gráfico de ${mede === 'Ph' ? 'pH' : 'umidade'}: nenhuma leitura nos últimos 30 minutos.`;
+    const valores = l.map((x) => x.valor);
+    const dizer = (v: number) => (mede === 'Ph' ? formatarNumero(v) : formatarMedida(mede, v));
+    return `Gráfico ${mede === 'Ph' ? 'do pH' : 'da umidade média'} dos últimos 30 minutos: de ${dizer(Math.min(...valores))} a ` +
+      `${dizer(Math.max(...valores))}, agora ${dizer(valores.at(-1)!)}. ` +
       `${this.trechos().length} rega(s) no período.`;
   });
 

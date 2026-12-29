@@ -1,18 +1,31 @@
 import { daquiAQuanto } from '../dados/formatos';
-import { UmidadeDoIrrigador, irrigadorLigado } from '../dados/mesclagem';
-import { Comando, Irrigador } from '../dados/modelos';
+import { MediaDosSensores, irrigadorLigado } from '../dados/mesclagem';
+import { Comando, FaixaDePh, Irrigador } from '../dados/modelos';
 import { formatarDuracao } from './botoes-de-rega';
 import { Tom } from './icone-de-estado';
 
-/** Como o irrigador está agora, numa etiqueta: a mesma ordem de prioridade da regra. */
+/** O pH do solo em palavras. */
+export function situacaoDoPh(valor: number | null, faixa: FaixaDePh): { tom: Tom; texto: string } {
+  if (valor === null) return { tom: 'neutro', texto: 'Sem leitura recente' };
+  if (valor < faixa.minimo) return { tom: 'atencao', texto: 'pH baixo' };
+  if (valor > faixa.maximo) return { tom: 'atencao', texto: 'pH alto' };
+  return { tom: 'bom', texto: 'pH adequado' };
+}
+
+/**
+ * Como o irrigador está agora, numa etiqueta: a mesma ordem de prioridade da regra.
+ * Um solo que só tem sensor de pH fala do pH.
+ */
 export function situacaoDoIrrigador(
-  irrigador: Irrigador, umidade: UmidadeDoIrrigador, agora: number, minima: number, critica: number,
+  irrigador: Irrigador, umidade: MediaDosSensores, ph: MediaDosSensores, agora: number,
+  minima: number, critica: number, faixa: FaixaDePh,
 ): { tom: Tom; texto: string } {
   if (!irrigador.online) return { tom: 'critico', texto: 'Offline' };
   if (irrigadorLigado(irrigador, agora)) {
     const fim = irrigador.desligaEm ? `, desliga ${daquiAQuanto(irrigador.desligaEm, agora)}` : '';
     return { tom: 'andamento', texto: `Regando${fim}` };
   }
+  if (umidade.total === 0 && ph.total > 0) return situacaoDoPh(ph.valor, faixa);
   if (umidade.total === 0) return { tom: 'atencao', texto: 'Sem sensores' };
   if (umidade.valor === null) return { tom: 'neutro', texto: 'Sem leitura recente' };
   if (umidade.valor < critica) return { tom: 'critico', texto: 'Umidade crítica' };
@@ -21,10 +34,19 @@ export function situacaoDoIrrigador(
 }
 
 /** "Média de 2 sensores", "1 de 3 sensores com leitura", "Nenhum sensor associado". */
-export function descreverSensores(u: UmidadeDoIrrigador): string {
+export function descreverSensores(u: MediaDosSensores): string {
   if (u.total === 0) return 'Nenhum sensor associado';
   if (u.usados === u.total) return u.total === 1 ? 'Leitura de 1 sensor' : `Média de ${u.total} sensores`;
   return `${u.usados} de ${u.total} sensores com leitura`;
+}
+
+/** Os dois tipos numa linha só: "2 sensores de umidade e 1 de pH", "1 sensor de pH". Com um tipo de umidade só, como acima. */
+export function descreverSensoresDoSolo(umidade: MediaDosSensores, ph: MediaDosSensores): string {
+  if (ph.total === 0) return descreverSensores(umidade);
+  const contar = (m: MediaDosSensores) => (m.usados === m.total ? `${m.total}` : `${m.usados} de ${m.total}`);
+  const nome = (m: MediaDosSensores) => (m.total === 1 ? 'sensor' : 'sensores');
+  if (umidade.total === 0) return `${contar(ph)} ${nome(ph)} de pH`;
+  return `${contar(umidade)} ${nome(umidade)} de umidade e ${contar(ph)} de pH`;
 }
 
 const QUEM = { Manual: 'Você pediu', Regra: 'A regra pediu', Agendamento: 'Um agendamento pediu' } as const;

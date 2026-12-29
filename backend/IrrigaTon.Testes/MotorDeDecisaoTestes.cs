@@ -190,7 +190,7 @@ public class MotorDeDecisaoTestes
 
         Assert.False(v.Regar);
         Assert.Equal(MotivoDaDecisao.SemLeituraRecente, v.Motivo);
-        Assert.StartsWith("2 sensores associados, nenhum", v.Descricao);
+        Assert.StartsWith("2 sensores de umidade associados, nenhum", v.Descricao);
     }
 
     // ---- Agendamentos

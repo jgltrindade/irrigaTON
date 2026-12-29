@@ -5,15 +5,16 @@ import { RouterLink } from '@angular/router';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { FazendaStore } from '../dados/fazenda.store';
-import { formatarNumero, haQuantoTempo, plural } from '../dados/formatos';
-import { Irrigador, Sensor, Setor } from '../dados/modelos';
+import { formatarMedida, haQuantoTempo, plural } from '../dados/formatos';
+import { ultimoValor } from '../dados/mesclagem';
+import { Grandeza, Irrigador, Sensor, Setor } from '../dados/modelos';
 import { Relogio } from '../dados/relogio';
 
 /** O que está aberto para edição: "setor:3", "irrigador:irrigador-01" ou "sensor:sensor-04". */
 type Edicao = `setor:${number}` | `irrigador:${string}` | `sensor:${string}`;
 
-/** O painel de cadastro aberto no topo. */
-type Cadastro = 'setor' | 'irrigador' | 'sensor';
+/** O painel de cadastro aberto no topo. Um sensor é cadastrado já dizendo o que ele mede. */
+type Cadastro = 'setor' | 'irrigador' | Grandeza;
 
 interface Grupo {
   /** O id do setor, ou "sem" para os irrigadores sem setor */
@@ -38,7 +39,8 @@ export class PaginaAparelhos {
   protected readonly store = inject(FazendaStore);
   protected readonly agora = inject(Relogio).agora;
 
-  protected readonly numero = formatarNumero;
+  protected readonly medida = formatarMedida;
+  protected readonly valor = ultimoValor;
   protected readonly haQuanto = haQuantoTempo;
   protected readonly plural = plural;
 
@@ -88,7 +90,14 @@ export class PaginaAparelhos {
   });
 
   protected sensoresDo(irrigador: string): Sensor[] {
-    return [...(this.store.sensoresPorIrrigador().get(irrigador) ?? [])].sort(this.porId);
+    const sensores = [...(this.store.sensoresPorIrrigador().get(irrigador) ?? [])].sort(this.porId);
+    return [...sensores.filter((s) => s.mede === 'Umidade'), ...sensores.filter((s) => s.mede === 'Ph')];
+  }
+
+  /** Só tem sensores de pH: a regra automática não tem com o que decidir. */
+  protected soPh(irrigador: string) {
+    const sensores = this.store.sensoresPorIrrigador().get(irrigador) ?? [];
+    return sensores.length > 0 && sensores.every((s) => s.mede === 'Ph');
   }
 
   /** Para associar a um irrigador: os soltos primeiro, depois os que mudariam de irrigador. */
@@ -208,8 +217,8 @@ export class PaginaAparelhos {
 
   // ---- Sensores
 
-  protected async cadastrarSensor() {
-    const pedido = { ...this.novoSensor, id: this.novoSensor.id.trim(), nome: this.novoSensor.nome.trim() };
+  protected async cadastrarSensor(mede: Grandeza) {
+    const pedido = { ...this.novoSensor, mede, id: this.novoSensor.id.trim(), nome: this.novoSensor.nome.trim() };
     if (await this.fazer(async () => this.store.atualizarLocal(await this.api.cadastrarSensor(pedido)),
       `Sensor ${pedido.nome || pedido.id} cadastrado.`))
       this.novoSensor = { id: '', nome: '', setorId: this.novoSensor.setorId, irrigadorId: this.novoSensor.irrigadorId };

@@ -2,20 +2,23 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarNumero } from '../dados/formatos';
-import { irrigadorLigado, umidadeMedia } from '../dados/mesclagem';
-import { Irrigador, Sensor } from '../dados/modelos';
+import { irrigadorLigado, phMedio, umidadeMedia } from '../dados/mesclagem';
+import { FaixaDePh, Irrigador, Sensor } from '../dados/modelos';
 import { BolhasDaAgua } from './bolhas-da-agua';
 import { BotoesDeRega } from './botoes-de-rega';
 import { CuboDeTerra } from './cubo-de-terra';
 import { IconeDeEstado } from './icone-de-estado';
 import { SuperficieDaAgua } from './superficie-da-agua';
-import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigador } from './situacao';
+import { descreverSensoresDoSolo, progressoDaRega, retornoDoComando, situacaoDoIrrigador, situacaoDoPh } from './situacao';
 
 /**
  * Um irrigador na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
  * umidade; embaixo, o nome, o número e os botões de rega. Enquanto rega, o irrigador desce sobre o cubo
  * e o palco dele vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
  * desliga. A água fica só no palco; os dados e os botões não mudam de cor.
+ *
+ * Um solo pode ter sensores de umidade, de pH ou dos dois. Com os dois, o número grande é a umidade e o pH
+ * vem embaixo; só com pH, o número grande é o pH e o cubo fica sem o nível de água.
  */
 @Component({
   selector: 'app-cartao-de-irrigador',
@@ -32,9 +35,21 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
           <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()" />
         </span>
         <span class="nome">{{ nome() }}</span>
-        <span class="valor">
-          {{ umidade().valor === null ? '—' : numero(umidade().valor!) + '%' }}<span class="sr-only"> de umidade</span>
-        </span>
+        @if (soPh()) {
+          <span class="valor"><small>pH</small> {{ ph().valor === null ? '—' : numero(ph().valor!) }}</span>
+        } @else {
+          <span class="valor">
+            {{ umidade().valor === null ? '—' : numero(umidade().valor!) + '%' }}<span class="sr-only"> de umidade</span>
+          </span>
+          @if (ph().total) {
+            <span class="ph">
+              <span>pH <b>{{ ph().valor === null ? '—' : numero(ph().valor!) }}</b></span>
+              @if (situacaoPh().tom === 'atencao') {
+                <span class="tom-atencao">{{ situacaoPh().texto }}</span>
+              }
+            </span>
+          }
+        }
         <span [class]="'situacao tom-' + situacao().tom">
           @if (situacao().tom !== 'andamento' && situacao().tom !== 'bom') {
             <app-icone-de-estado [tom]="situacao().tom" />
@@ -43,7 +58,8 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
         </span>
         <span class="detalhe">
           {{ sensores() }}
-          @if (!irrigador().regaAutomatica) { <span class="ficha">Regra desligada</span> }
+          @if (soPh()) { <span class="ficha neutra">Sem umidade, a regra não rega</span> }
+          @else if (!irrigador().regaAutomatica) { <span class="ficha">Regra desligada</span> }
         </span>
       </a>
 
@@ -157,6 +173,23 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       line-height: 1.1;
     }
 
+    .valor small { font-size: 0.6em; letter-spacing: 0; color: var(--ph); }
+
+    /* O pH ao lado dos sensores, e a palavra embaixo quando o solo pede cuidado */
+    .ph {
+      grid-column: 2;
+      grid-row: 4;
+      justify-self: end;
+      align-self: start;
+      margin-top: 0.1rem;
+      display: grid;
+      justify-items: end;
+      font-weight: 700;
+      color: var(--ph);
+    }
+    .ph b { color: var(--tinta); font-weight: 800; }
+    .ph .tom-atencao { font-size: 0.8125rem; }
+
     .nome {
       grid-column: 1;
       grid-row: 2;
@@ -180,7 +213,7 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     .situacao.tom-critico { color: var(--critico); }
 
     .detalhe {
-      grid-column: 1 / -1;
+      grid-column: 1;
       grid-row: 4;
       margin-top: 0.2rem;
       display: flex;
@@ -198,7 +231,12 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       font-weight: 700;
     }
 
-    .offline .valor, .offline .palco, .offline .nome { opacity: 0.55; }
+    .ficha.neutra { background: var(--painel-2); color: var(--tinta-suave); }
+
+    /* Sem o pH do lado, os sensores usam a largura toda */
+    .topo:not(:has(.ph)) .detalhe { grid-column: 1 / -1; }
+
+    .offline .valor, .offline .ph, .offline .palco, .offline .nome { opacity: 0.55; }
 
     .acao { padding: 0.25rem 1.2rem 0.9rem; }
     .retorno { margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
@@ -226,6 +264,7 @@ export class CartaoDeIrrigador {
   readonly validadeMs = input(120_000);
   readonly minima = input(30);
   readonly critica = input(15);
+  readonly faixaDePh = input<FaixaDePh>({ minimo: 5.5, maximo: 6.5 });
   /** A pendência mais grave deste irrigador, se houver. */
   readonly pendencia = input<'critico' | 'atencao' | null>(null);
 
@@ -233,10 +272,15 @@ export class CartaoDeIrrigador {
 
   protected readonly nome = computed(() => this.irrigador().nome || this.irrigador().id);
   protected readonly umidade = computed(() => umidadeMedia(this.sensoresDoIrrigador(), this.agora(), this.validadeMs()));
+  protected readonly ph = computed(() => phMedio(this.sensoresDoIrrigador(), this.agora(), this.validadeMs()));
+  /** O solo só tem sensores de pH: nada de umidade a mostrar. */
+  protected readonly soPh = computed(() => this.umidade().total === 0 && this.ph().total > 0);
+  protected readonly situacaoPh = computed(() => situacaoDoPh(this.ph().valor, this.faixaDePh()));
   protected readonly regando = computed(() => irrigadorLigado(this.irrigador(), this.agora()));
   protected readonly situacao = computed(() =>
-    situacaoDoIrrigador(this.irrigador(), this.umidade(), this.agora(), this.minima(), this.critica()));
-  protected readonly sensores = computed(() => descreverSensores(this.umidade()));
+    situacaoDoIrrigador(
+      this.irrigador(), this.umidade(), this.ph(), this.agora(), this.minima(), this.critica(), this.faixaDePh()));
+  protected readonly sensores = computed(() => descreverSensoresDoSolo(this.umidade(), this.ph()));
   protected readonly retorno = computed(() =>
     retornoDoComando(this.store.ultimoComando().get(this.irrigador().id), this.agora()));
 

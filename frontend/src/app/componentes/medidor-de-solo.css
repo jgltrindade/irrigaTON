@@ -94,6 +94,41 @@ figcaption {
   color: var(--tinta-suave);
 }
 
+/* O pH: sozinho, no lugar do número principal; junto da umidade, menor e separado por uma linha */
+.ph {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.ph .valor small {
+  font-size: 0.5em;
+  letter-spacing: 0;
+  color: var(--ph);
+}
+
+.ph.junto {
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--linha);
+}
+
+.ph.junto .leitura {
+  align-items: center;
+}
+
+.ph.junto .valor {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.ph.junto .valor small {
+  font-size: 1.125rem;
+}
+
+.ph.junto .legenda {
+  margin-top: 0.15rem;
+  font-size: 0.875rem;
+}
+
 /* Cada sensor com o mesmo número que ele tem no cubo */
 .sensores {
   margin: 0;
@@ -149,6 +184,10 @@ figcaption {
 
 .sensores b {
   font-weight: 800;
+}
+
+.sensores li.de-ph .numero-do-sensor {
+  background: var(--ph);
 }
 
 /* Fora da média: o número apagado, a explicação embaixo do nome */

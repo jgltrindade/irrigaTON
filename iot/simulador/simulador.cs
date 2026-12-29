@@ -1,15 +1,17 @@
 #:package MQTTnet@5.*
 #:property PublishAot=false
 
-// Simulador de uma fazenda: irrigadores, cada um molhando uma área onde ficam alguns sensores de umidade.
+// Simulador de uma fazenda: irrigadores, cada um molhando uma área onde ficam sensores de umidade, de pH ou dos dois.
 // Cada aparelho tem a própria conexão MQTT e o próprio Last Will, como aparelhos de verdade.
 //
 // Requisitos: .NET SDK 10+ e um broker MQTT em localhost:1883.
 //   dotnet run simulador.cs
 //   dotnet run simulador.cs -- --irrigadores 6 --sensores 3 --umidade 35 --intervalo 2 --falhas 0.1
+//   dotnet run simulador.cs -- --irrigadores 3 --ph 2,3 --sem-umidade 3   (só umidade, os dois, só pH)
 //
-// Ids: irrigador-01, irrigador-02... e sensor-01, sensor-02...
+// Ids: irrigador-01, irrigador-02... sensor-01, sensor-02... (umidade) e ph-01, ph-02... (pH)
 // Na área do irrigador 1 ficam os primeiros sensores (com --sensores 2: sensor-01 e sensor-02), e assim por diante.
+// O sensor de pH leva o número do irrigador da área: ph-04 fica na do irrigador-04.
 // A API não sabe disso: quem diz qual sensor é de qual irrigador é o cadastro.
 //
 // Tópicos:
@@ -22,6 +24,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
@@ -32,8 +35,10 @@ var config = new Configuracao(
     Intervalo: TimeSpan.FromSeconds(Numero("intervalo", 5)),
     ChanceDeFalha: Numero("falhas", 0.05)); // 0 desliga as falhas, 1 falha sempre
 
-var irrigadores = (int)Numero("irrigadores", 4);
+var irrigadores = (int)Numero("irrigadores", 5);
 var sensoresPorIrrigador = (int)Numero("sensores", 2);
+var comPh = Lista("ph", "4,5");                // em quais áreas há um sensor de pH
+var semUmidade = Lista("sem-umidade", "5");    // e em quais não há sensor de umidade
 var umidadeInicial = Numero("umidade", 45);
 
 using var cts = new CancellationTokenSource();
@@ -44,20 +49,23 @@ var aparelhos = new List<Aparelho>();
 var areas = new List<(Irrigador Irrigador, Area Area, List<Sensor> Sensores)>();
 for (var i = 1; i <= irrigadores; i++)
 {
-    var area = new Area(umidadeInicial + Random.Shared.Next(-8, 9), secagem: 0.7 + Random.Shared.NextDouble() * 0.7);
+    var area = new Area(umidadeInicial + Random.Shared.Next(-8, 9), secagem: 0.7 + Random.Shared.NextDouble() * 0.7,
+        ph: 5.2 + Random.Shared.NextDouble() * 1.6);
     var irrigador = new Irrigador($"irrigador-{i:00}", area, config);
-    var sensores = Enumerable.Range((i - 1) * sensoresPorIrrigador + 1, sensoresPorIrrigador)
-        .Select(s => new Sensor($"sensor-{s:00}", area, config))
-        .ToList();
+    var sensores = new List<Sensor>();
+    if (!semUmidade.Contains(i))
+        sensores.AddRange(Enumerable.Range((i - 1) * sensoresPorIrrigador + 1, sensoresPorIrrigador)
+            .Select(s => new SensorDeUmidade($"sensor-{s:00}", area, config)));
+    if (comPh.Contains(i)) sensores.Add(new SensorDePh($"ph-{i:00}", area, config));
     areas.Add((irrigador, area, sensores));
     aparelhos.Add(irrigador);
     aparelhos.AddRange(sensores);
 }
 
-Log.Escrever("fazenda", $"{irrigadores} irrigadores com {sensoresPorIrrigador} sensores cada, uma leitura a cada " +
+Log.Escrever("fazenda", $"{irrigadores} irrigadores e {areas.Sum(a => a.Sensores.Count)} sensores, uma leitura a cada " +
     $"{config.Intervalo.TotalSeconds}s, {config.ChanceDeFalha:P0} de falhas");
 foreach (var (irrigador, _, sensores) in areas)
-    Log.Escrever("fazenda", $"  área do {irrigador.Id}: {string.Join(", ", sensores.Select(s => s.Id))}");
+    Log.Escrever("fazenda", $"  área do {irrigador.Id}: {(sensores.Count == 0 ? "sem sensores" : string.Join(", ", sensores.Select(s => s.Id)))}");
 
 var resumo = Task.Run(async () =>
 {
@@ -66,7 +74,7 @@ var resumo = Task.Run(async () =>
     {
         await Task.Delay(TimeSpan.FromSeconds(30), cts.Token);
         foreach (var (irrigador, area, _) in areas)
-            Log.Escrever(irrigador.Id, $"área com {area.Umidade:0.0}% {(area.BombaLigada ? "(regando)" : "")}");
+            Log.Escrever(irrigador.Id, $"área com {area.Umidade:0.0}% e pH {area.Ph:0.0} {(area.BombaLigada ? "(regando)" : "")}");
     }
 });
 
@@ -88,9 +96,18 @@ string Arg(string nome, string padrao)
 double Numero(string nome, double padrao) =>
     double.Parse(Arg(nome, padrao.ToString(CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture);
 
+// "4,5" vira os números 4 e 5; vazio não escolhe nenhum
+HashSet<int> Lista(string nome, string padrao) =>
+    [.. Arg(nome, padrao).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(int.Parse)];
+
 record Configuracao(string Host, int Porta, TimeSpan Intervalo, double ChanceDeFalha);
 
-record Leitura(Guid MessageId, string DeviceId, DateTimeOffset Timestamp, double UmidadeSolo, double Temperatura);
+// Cada sensor manda só o campo do que mede
+record Leitura(
+    Guid MessageId, string DeviceId, DateTimeOffset Timestamp,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? UmidadeSolo,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Ph,
+    double Temperatura);
 record Estado(bool Ligado, DateTimeOffset? DesligaEm, DateTimeOffset Timestamp);
 record Comando(string? ComandoId, string? Acao, int DuracaoSegundos);
 record Ack(string ComandoId, bool Sucesso, string? Erro);
@@ -186,10 +203,40 @@ abstract class Aparelho(string id, string tipo, Configuracao config)
 }
 
 /// <summary>Mede a umidade do solo da área onde está. Cada sensor tem um pequeno desvio próprio.</summary>
-class Sensor(string id, Area area, Configuracao config) : Aparelho(id, "sensores", config)
+class SensorDeUmidade(string id, Area area, Configuracao config) : Sensor(id, config)
 {
     private readonly double desvio = Random.Shared.NextDouble() * 5 - 2.5;
+
+    protected override Leitura Medir(Leitura vazia, double ruido) =>
+        vazia with { UmidadeSolo = Math.Round(Math.Clamp(area.Umidade + desvio + ruido, 0, 100), 1) };
+
+    protected override Leitura Estragar(Leitura leitura) =>
+        leitura with { UmidadeSolo = Random.Shared.Next(2) == 0 ? -40 : 999 };
+}
+
+/// <summary>Mede o pH do solo da área onde está. Não depende de haver um sensor de umidade por perto.</summary>
+class SensorDePh(string id, Area area, Configuracao config) : Sensor(id, config)
+{
+    private readonly double desvio = Random.Shared.NextDouble() * 0.2 - 0.1;
+
+    protected override Leitura Medir(Leitura vazia, double ruido) =>
+        vazia with { Ph = Math.Round(Math.Clamp(area.Ph + desvio + ruido * 0.06, 0, 14), 2) };
+
+    protected override Leitura Estragar(Leitura leitura) =>
+        leitura with { Ph = Random.Shared.Next(2) == 0 ? -3 : 25 };
+}
+
+/// <summary>O que todo sensor faz: medir de tempos em tempos, guardar o que não conseguiu enviar e falhar às vezes.</summary>
+abstract class Sensor(string id, Configuracao config) : Aparelho(id, "sensores", config)
+{
     private readonly Queue<Leitura> pendentes = new(); // leituras feitas sem conexão
+
+    /// <summary>Preenche a leitura com o que este sensor mede.</summary>
+    /// <param name="ruido">De -0,5 a 0,5.</param>
+    protected abstract Leitura Medir(Leitura vazia, double ruido);
+
+    /// <summary>A mesma leitura com um valor impossível, como a de um sensor com defeito.</summary>
+    protected abstract Leitura Estragar(Leitura leitura);
 
     public override async Task RodarAsync(CancellationToken ct)
     {
@@ -221,9 +268,8 @@ class Sensor(string id, Area area, Configuracao config) : Aparelho(id, "sensores
     private Leitura Ler()
     {
         var ruido = Random.Shared.NextDouble() - 0.5;
-        return new Leitura(Guid.NewGuid(), Id, DateTimeOffset.UtcNow,
-            Math.Round(Math.Clamp(area.Umidade + desvio + ruido, 0, 100), 1),
-            Math.Round(Area.Temperatura(DateTimeOffset.UtcNow) + ruido, 1));
+        var agora = DateTimeOffset.UtcNow;
+        return Medir(new Leitura(Guid.NewGuid(), Id, agora, null, null, Math.Round(Area.Temperatura(agora) + ruido, 1)), ruido);
     }
 
     private async Task EnviarAsync(Leitura leitura, CancellationToken ct)
@@ -252,8 +298,7 @@ class Sensor(string id, Area area, Configuracao config) : Aparelho(id, "sensores
 
             case 1:
                 Log.Escrever(Id, "FALHA: leitura absurda");
-                var absurda = leitura with { UmidadeSolo = Random.Shared.Next(2) == 0 ? -40 : 999 };
-                await PublicarAsync("telemetria", JsonSerializer.Serialize(absurda, Json), ct);
+                await PublicarAsync("telemetria", JsonSerializer.Serialize(Estragar(leitura), Json), ct);
                 break;
 
             default:
@@ -366,10 +411,18 @@ class Irrigador(string id, Area area, Configuracao config) : Aparelho(id, "irrig
 }
 
 /// <summary>Física simplificada e acelerada: o solo seca em minutos, não em dias.</summary>
-class Area(double umidade, double secagem)
+class Area(double umidade, double secagem, double ph)
 {
     const double SecagemPorSegundo = 0.05; // a 25 °C; mais calor seca mais rápido
     const double RegaPorSegundo = 1.5;
+
+    // A água puxa o pH um pouco na direção do dela, e o solo volta devagar para o que era
+    const double PhDaAgua = 7;
+    const double PuxaoDaRega = 0.004;
+    const double VoltaDoSolo = 0.002;
+
+    readonly double phDoSolo = ph;
+    double phAgora = ph;
 
     readonly Lock trava = new();
     DateTimeOffset ultimaAtualizacao = DateTimeOffset.UtcNow;
@@ -378,6 +431,11 @@ class Area(double umidade, double secagem)
     public double Umidade
     {
         get { lock (trava) { Atualizar(); return umidade; } }
+    }
+
+    public double Ph
+    {
+        get { lock (trava) { Atualizar(); return phAgora; } }
     }
 
     public bool BombaLigada => DateTimeOffset.UtcNow < bombaAte;
@@ -403,6 +461,8 @@ class Area(double umidade, double secagem)
 
         umidade -= segundos * SecagemPorSegundo * secagem * Temperatura(agora) / 25;
         umidade = Math.Clamp(umidade + segundosDeRega * RegaPorSegundo, 0, 100);
+        phAgora += (PhDaAgua - phAgora) * (1 - Math.Exp(-PuxaoDaRega * segundosDeRega));
+        phAgora += (phDoSolo - phAgora) * (1 - Math.Exp(-VoltaDoSolo * segundos));
         ultimaAtualizacao = agora;
     }
 

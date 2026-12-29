@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using IrrigaTon.Api.Dados;
 
 namespace IrrigaTon.Api.Cadastro;
 
@@ -8,7 +9,10 @@ public record PedidoDeSetor(string? Nome);
 public record PedidoDeIrrigador(string? Id, string? Nome, int? SetorId, bool? RegaAutomatica);
 
 /// <param name="IrrigadorId">Nulo deixa o sensor desassociado. Associado, o sensor fica no setor do irrigador.</param>
-public record PedidoDeSensor(string? Id, string? Nome, int? SetorId, string? IrrigadorId);
+/// <param name="Mede">
+/// Só no cadastro: umidade, se não vier. Depois não muda, porque é o que o aparelho é.
+/// </param>
+public record PedidoDeSensor(string? Id, string? Nome, int? SetorId, string? IrrigadorId, Grandeza? Mede = null);
 
 public record PedidoDeAssociacao(string? IrrigadorId);
 

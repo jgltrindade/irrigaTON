@@ -35,9 +35,9 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
     "regaAutomatica": true, "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
   }],
   "sensores": [{
-    "id": "sensor-01", "tipo": "Sensor", "nome": "Sensor 1", "setorId": 1, "online": true,
+    "id": "sensor-01", "tipo": "Sensor", "mede": "Umidade", "nome": "Sensor 1", "setorId": 1, "online": true,
     "irrigadorId": "irrigador-01", "ultimaLeituraEm": "2026-12-19T16:36:56Z",
-    "ultimaUmidade": 19.9, "ultimaTemperatura": 18.3,
+    "ultimaUmidade": 19.9, "ultimoPh": null, "ultimaTemperatura": 18.3,
     "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
   }]
 }
@@ -69,11 +69,13 @@ Mudar o setor de um irrigador leva os sensores dele junto.
 
 | Rota | Corpo | Resposta |
 | --- | --- | --- |
-| `POST /api/sensores` | `{"id": "sensor-09", "nome": "Sensor 9", "irrigadorId": "irrigador-05", "setorId": null}` | `201` |
+| `POST /api/sensores` | `{"id": "sensor-09", "nome": "Sensor 9", "mede": "Umidade", "irrigadorId": "irrigador-05", "setorId": null}` | `201` |
 | `PUT /api/sensores/{id}` | `{"nome": "Sensor 9", "irrigadorId": null, "setorId": 2}` | `200`. Também substitui o cadastro inteiro |
 | `DELETE /api/sensores/{id}` | | `204` |
 | `PUT /api/sensores/{id}/irrigador` | `{"irrigadorId": "irrigador-05"}` | `200`. Só troca a associação |
 | `DELETE /api/sensores/{id}/irrigador` | | `200`. Desassocia |
+
+`mede` é `Umidade` (o padrão) ou `Ph`, e vale para sempre: um `PUT` com outro valor recebe `400`. A última leitura aparece em `ultimaUmidade` ou em `ultimoPh`, conforme o sensor, e o outro campo fica nulo. Um irrigador aceita qualquer combinação: só umidade, só pH ou os dois.
 
 Um sensor associado fica no setor do irrigador, e o `setorId` do pedido é ignorado. O `setorId` só vale para um sensor sem irrigador.
 
@@ -84,7 +86,8 @@ Os ids seguem a mesma regra dos tópicos MQTT: de 1 a 64 letras, números, hífe
 | Rota | Parâmetros | O que devolve |
 | --- | --- | --- |
 | `GET /api/sensores/{id}/leituras` | `limite` (padrão 100), `incluirInvalidas` (padrão `false`) | Leituras, da mais recente para a mais antiga |
-| `GET /api/irrigadores/{id}/umidade` | `minutos` (padrão 30) | A média dos sensores associados hoje, ponto a ponto: `[{"em": "...", "umidade": 22.6, "sensores": 2}]` |
+| `GET /api/irrigadores/{id}/umidade` | `minutos` (padrão 30) | A média dos sensores de umidade associados hoje, ponto a ponto: `[{"em": "...", "umidade": 22.6, "sensores": 2}]` |
+| `GET /api/irrigadores/{id}/ph` | `minutos` (padrão 30) | O mesmo, com os sensores de pH: `[{"em": "...", "ph": 6.12, "sensores": 1}]`. Vazio se o irrigador não tem nenhum |
 | `GET /api/decisoes` e `GET /api/irrigadores/{id}/decisoes` | `limite` (padrão 50) | Decisões da regra e dos agendamentos |
 | `GET /api/comandos` e `GET /api/irrigadores/{id}/comandos` | `limite` (padrão 50) | Comandos, com estado e tentativas |
 | `GET /api/comandos/{comandoId}` | | Um comando, para acompanhar até a confirmação |
@@ -95,9 +98,11 @@ Uma leitura:
 {
   "id": 26341, "messageId": "c9320b64-a08d-4aca-95d5-41398629b5a6", "sensorId": "sensor-01",
   "medidaEm": "2026-12-19T16:36:56.276Z", "recebidaEm": "2026-12-19T16:36:56.278Z",
-  "umidadeSolo": 19.9, "temperatura": 18.3, "motivoInvalida": null
+  "umidadeSolo": 19.9, "ph": null, "temperatura": 18.3, "motivoInvalida": null
 }
 ```
+
+Num sensor de pH, `ph` traz o valor e `umidadeSolo` é nulo.
 
 Uma decisão guarda os dados que valiam na hora:
 
@@ -213,6 +218,7 @@ A resposta traz também `ultimaExecucaoEm` e `proximaExecucaoEm` (em UTC). `prox
     "esperaEntreRegasMinutos": 2, "leituraValidaPorMinutos": 2,
     "chuvaMinimaMm": 2, "probabilidadeMinima": 60, "intervaloDeAvaliacaoSegundos": 30
   },
+  "ph": { "minimo": 5.5, "maximo": 6.5 },
   "duracaoMaximaSegundos": 300, "fusoHorario": "America/Sao_Paulo", "intervaloMinimoMinutos": 5
 }
 ```

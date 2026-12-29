@@ -2,8 +2,8 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import {
-  Acao, Agendamento, Comando, ComandosDoSetor, Configuracao, Decisao, Fazenda, Irrigador,
-  PedidoDeAgendamento, PontoDeUmidade, Previsao, Sensor, Setor,
+  Acao, Agendamento, Comando, ComandosDoSetor, Configuracao, Decisao, Fazenda, Grandeza, Irrigador,
+  PedidoDeAgendamento, PontoDaSerie, Previsao, Sensor, Setor,
 } from './modelos';
 
 const id = encodeURIComponent;
@@ -40,8 +40,12 @@ export class ApiService {
 
   // ---- Operação
 
-  umidade(irrigador: string, minutos: number) {
-    return this.pegar(this.http.get<PontoDeUmidade[]>(`/api/irrigadores/${id(irrigador)}/umidade`, { params: { minutos } }));
+  /** O histórico da umidade ou do pH. Cada rota dá ao valor o nome da medida; aqui os dois viram `valor`. */
+  async serie(irrigador: string, mede: Grandeza, minutos: number): Promise<PontoDaSerie[]> {
+    const campo = mede === 'Ph' ? 'ph' : 'umidade';
+    const pontos = await this.pegar(this.http.get<{ em: string; umidade: number; ph: number; sensores: number }[]>(
+      `/api/irrigadores/${id(irrigador)}/${campo}`, { params: { minutos } }));
+    return pontos.map((p) => ({ em: p.em, valor: p[campo], sensores: p.sensores }));
   }
 
   decisoes(irrigador: string, limite: number) {
@@ -88,7 +92,7 @@ export class ApiService {
     return this.pegar(this.http.delete<void>(`/api/irrigadores/${id(irrigador)}`));
   }
 
-  cadastrarSensor(pedido: { id: string; nome: string; setorId: number | null; irrigadorId: string | null }) {
+  cadastrarSensor(pedido: { id: string; nome: string; mede: Grandeza; setorId: number | null; irrigadorId: string | null }) {
     return this.pegar(this.http.post<Sensor>('/api/sensores', pedido));
   }
 

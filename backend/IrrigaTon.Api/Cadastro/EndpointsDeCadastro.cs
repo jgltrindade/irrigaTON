@@ -190,6 +190,9 @@ public static class EndpointsDeCadastro
 
         var sensor = await ObterParaCadastroAsync<Sensor>(pedido.Id, db, relogio, ct);
         if (sensor.Erro is { } erro) return erro;
+
+        // Um sensor removido que volta sem dizer o que mede continua medindo o mesmo de antes
+        if (pedido.Mede is { } grandeza) sensor.Aparelho!.PassarAMedir(grandeza);
         return await SalvarSensorAsync(sensor.Aparelho!, pedido, db, eventos, ct, criado: true);
     }
 
@@ -198,6 +201,8 @@ public static class EndpointsDeCadastro
     {
         if (await db.Sensores.FirstOrDefaultAsync(s => s.Id == id && s.RemovidoEm == null, ct) is not { } sensor)
             return Results.NotFound();
+        if (pedido.Mede is { } grandeza && grandeza != sensor.Mede)
+            return Invalido("mede", "O que um sensor mede não muda. Remova o sensor e cadastre de novo.");
         return await SalvarSensorAsync(sensor, pedido, db, eventos, ct, criado: false);
     }
 

@@ -42,6 +42,7 @@ builder.Services.AddSingleton<ServicoDePrevisao>();
 
 // Regra automática e agendamentos
 builder.Services.Configure<RegrasDeIrrigacao>(builder.Configuration.GetSection("Irrigacao"));
+builder.Services.Configure<FaixaDePh>(builder.Configuration.GetSection("Ph"));
 builder.Services.Configure<OpcoesDeAgendamento>(builder.Configuration.GetSection("Agendamentos"));
 builder.Services.AddHostedService<AvaliadorDeIrrigacao>();
 builder.Services.AddHostedService<ExecutorDeAgendamentos>();

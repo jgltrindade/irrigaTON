@@ -9,8 +9,9 @@ public static class EstadoDosIrrigadores
     public static async Task<Dictionary<string, EstadoDoIrrigador>> CarregarAsync(
         IrrigaTonDbContext db, IEnumerable<Irrigador> irrigadores, DateTime agora, CancellationToken ct)
     {
+        // Só os de umidade decidem a rega; um irrigador só com sensores de pH fica sem sensores para a regra
         var sensores = (await db.Sensores.AsNoTracking()
-                .Where(s => s.RemovidoEm == null && s.IrrigadorId != null)
+                .Where(s => s.RemovidoEm == null && s.IrrigadorId != null && s.Mede == Grandeza.Umidade)
                 .ToListAsync(ct))
             .ToLookup(s => s.IrrigadorId!);
 
