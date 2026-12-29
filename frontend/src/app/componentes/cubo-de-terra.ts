@@ -101,7 +101,10 @@ let proximo = 0;
         }
       }
 
-      <path #linha class="linha-da-agua" />
+      <!-- Recortada nas faces, para as pontas redondas da linha não passarem do cubo -->
+      <g [attr.clip-path]="'url(#' + id + '-faces)'">
+        <path #linha class="linha-da-agua" />
+      </g>
 
       <!-- o topo: grama, capim e, no detalhado, a linha de gotejamento e os sensores -->
       <polygon class="grama" [class.regada]="regando()" [attr.points]="topo" />

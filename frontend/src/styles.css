@@ -223,6 +223,14 @@ select {
   white-space: nowrap;
 }
 
+/* Na troca de tema (TemaService), as cores mudam na hora. Só o movimento continua com transição, para uma
+   rega em andamento não pular: a água, o irrigador e os jatos seguem de onde estavam. */
+[data-trocando-tema] *,
+[data-trocando-tema] *::before,
+[data-trocando-tema] *::after {
+  transition-property: height, transform, opacity, max-width !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

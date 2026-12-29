@@ -61,6 +61,11 @@ const ALTURA_DA_ONDA = 4.6;
 /** A face esquerda passa um fio por baixo da direita, para a terra seca não aparecer na quina. */
 const SOBRA_NA_QUINA = 0.8;
 
+/** A linha nunca passa daqui para fora da face: é meia grossura dela. */
+const MARGEM_DA_LINHA = 1.7;
+/** Perto da margem, a linha encosta de leve, em vez de bater nela. */
+const MACIEZ = 2;
+
 const limitar = (x: number) => Math.max(0, Math.min(1, x));
 const suave = (x: number) => x * x * (3 - 2 * x);
 /** Rápida no começo e cada vez mais lenta: é assim que a água entra na terra, e o encontro fica manso. */
@@ -282,10 +287,20 @@ export class AguaDoCubo {
 
   private linhaEm(x: number) {
     const parada = this.vao - this.ondaEm(x);
-    if (!this.molhando) return parada;
+    if (!this.molhando) return this.dentroDaFace(parada);
     // Onde uma borda está chegando, a linha se ergue para recebê-la
     const perto = (y: number) => Math.exp(-(((parada - y - 5) / 9) ** 2));
-    return parada - 4.5 * Math.max(perto(this.frenteEm(x)), perto(this.secaEm(x)));
+    return this.dentroDaFace(parada - 4.5 * Math.max(perto(this.frenteEm(x)), perto(this.secaEm(x))));
+  }
+
+  /**
+   * Com o solo cheio (ou quase vazio), a crista da onda passaria da borda do cubo. Aqui ela se achata
+   * contra a borda, e a linha continua ondulando só para dentro.
+   */
+  private dentroDaFace(y: number) {
+    const abaixoDe = (borda: number, v: number) => borda + MACIEZ * Math.log1p(Math.exp((v - borda) / MACIEZ));
+    const fundo = this.medidas.profundidade;
+    return fundo - abaixoDe(MARGEM_DA_LINHA, fundo - abaixoDe(MARGEM_DA_LINHA, y));
   }
 
   private face(lado: 0 | 1) {

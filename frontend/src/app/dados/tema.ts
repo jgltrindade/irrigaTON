@@ -15,6 +15,21 @@ function lerEscolha(): Tema | null {
 }
 
 /**
+ * Troca o tema de uma vez só. As cores têm transições para outros momentos (o fundo do cubo espera a água
+ * escoar, por exemplo), e na troca de tema elas deixariam partes da página para trás por até 2 s. Com
+ * data-trocando-tema, o CSS global desliga só as transições de cor; ler uma medida aplica as cores novas ali
+ * mesmo, e então as transições voltam.
+ */
+function aplicarTema(tema: Tema) {
+  const raiz = document.documentElement;
+  if (raiz.dataset['tema'] === tema) return;
+  raiz.dataset['trocandoTema'] = '';
+  raiz.dataset['tema'] = tema;
+  void document.body.offsetHeight;
+  delete raiz.dataset['trocandoTema'];
+}
+
+/**
  * Claro ou escuro. Até a pessoa escolher, segue o sistema; depois, a escolha vale
  * neste navegador. O tema vai para o atributo data-tema do <html>, que o CSS lê.
  */
@@ -28,9 +43,7 @@ export class TemaService {
 
   constructor() {
     this.midia?.addEventListener('change', (e) => this.doSistema.set(e.matches ? 'escuro' : 'claro'));
-    effect(() => {
-      document.documentElement.dataset['tema'] = this.tema();
-    });
+    effect(() => aplicarTema(this.tema()));
   }
 
   alternar() {

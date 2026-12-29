@@ -67,6 +67,18 @@ describe('AguaDoCubo', () => {
     expect(agua.desenhar().encharcada.flat().every((d) => d === '')).toBe(true);
   });
 
+  it.each([0, 3, 97, 100])('com %i%% de umidade, a linha ondula sem sair das faces', (umidade) => {
+    const agua = new AguaDoCubo(MEDIDAS, 5);
+    regar(agua, 30, 1, umidade, () => {
+      const pontos = agua.desenhar().linha.match(/-?[\d.]+ -?[\d.]+/g)!.map((p) => p.split(' ').map(Number));
+      for (const [x, y] of pontos) {
+        const grama = 194 - Math.abs(x - 220) / 2;
+        expect(y).toBeGreaterThan(grama);
+        expect(y).toBeLessThan(grama + 140);
+      }
+    });
+  });
+
   it('sem leitura, não desenha a linha', () => {
     const agua = new AguaDoCubo(MEDIDAS);
     agua.atualizar({ umidade: null, regando: false, progresso: null });
