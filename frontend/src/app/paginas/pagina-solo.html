@@ -28,6 +28,7 @@
           [cheio]="cheio()"
           [online]="irrigador?.online ?? true"
           [comIrrigador]="irrigador !== null"
+          [cultura]="solo.cultura"
           [legenda]="descreverSensores(umidade()).toLowerCase()"
           [sensores]="leituras()"
           [ph]="ph().valor"

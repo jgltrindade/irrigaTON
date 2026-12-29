@@ -42,6 +42,23 @@
   --jato: #d6ebff;            /* os fios e os respingos dos jatos, claros sobre a grama */
   --bolha: #ffffff;
 
+  /* As plantas das culturas (plantas.ts), sobre a grama do cubo */
+  --canteiro: #8a6a4e;
+  --planta-folha: #2f8f46;
+  --planta-folha-clara: #62bd57;
+  --planta-folha-funda: #1f6b35;
+  --planta-alface: #a5d64f;
+  --planta-alface-clara: #d3f08a;
+  --planta-caule: #4d7d3a;
+  --planta-estaca: #a8794a;
+  --planta-vermelho: #e23b34;
+  --planta-laranja: #f28322;
+  --planta-laranja-funda: #c55f0d;
+  --planta-amarelo: #ffc928;
+  --planta-batata: #d9a866;
+  --planta-batata-funda: #9a6b35;
+  --planta-branco: #ffffff;
+
   /* Estados: sempre com ícone e texto ao lado, nunca só a cor */
   --bom: #1d7f3f;
   --atencao: #9a5200;
@@ -104,6 +121,19 @@
   --sensor: #c3c8d1;
   --sensor-luz: #1a1d23;
   --bolha: rgb(190 218 255 / 0.72);
+  --canteiro: #4f3d2e;
+  --planta-folha: #4fa862;
+  --planta-folha-clara: #83cf78;
+  --planta-folha-funda: #2f8449;
+  --planta-alface: #9ccb4f;
+  --planta-alface-clara: #cbe68a;
+  --planta-caule: #6d9a58;
+  --planta-estaca: #a07b52;
+  --planta-vermelho: #e8554e;
+  --planta-laranja: #ee8d3a;
+  --planta-amarelo: #f5c945;
+  --planta-batata: #cda56d;
+  --planta-branco: #eef2f6;
   --bom: #5fd28a;
   --atencao: #ffb44d;
   --critico: #ff7b75;
