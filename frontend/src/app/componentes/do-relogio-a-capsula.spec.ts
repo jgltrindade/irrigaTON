@@ -5,6 +5,8 @@ const PALCO: Palco = {
   largura: 390,
   dial: { x: 30, y: 0, escala: 0.945 },
   fila: { x: 42, y: 135, passo: 50, largura: 43, altura: 260 },
+  // A de agora é maior, com o pé na mesma linha das outras
+  agora: { x: 40, y: 125, largura: 47, altura: 280 },
 };
 const pecas = (primeira: number): Peca[] =>
   Array.from({ length: 12 }, (_, i) => ({ tempo: 'sol', casa: primeira + i, vaoAntes: false, vaoDepois: false }));
@@ -39,7 +41,8 @@ describe('do relógio à cápsula', () => {
         const x = 42 + i * 50;
         if (x - 21.5 > 390) continue;
         const c = caixa(camadas(p, fim, todas[0], PALCO)[0].d);
-        expect([c.esquerda, c.direita, c.topo, c.pe].map(Math.round)).toEqual([x - 21.5, x + 21.5, 5, 265].map(Math.round));
+        const certo = i ? [x - 21.5, x + 21.5, 5, 265] : [16.5, 63.5, -15, 265];
+        [c.esquerda, c.direita, c.topo, c.pe].forEach((v, n) => expect(v).toBeCloseTo(certo[n], 0));
       }
     });
   }

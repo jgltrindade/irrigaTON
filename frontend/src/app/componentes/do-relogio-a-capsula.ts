@@ -7,11 +7,11 @@ export const VAO = 0.045;
 
 /** As cores de cada tempo: no anel, a clara e a de dentro; na cápsula, os três degraus do céu e a lateral dela. */
 export const CORES: Record<Tempo, { anel: [string, string]; ceu: [string, string, string]; lateral: string }> = {
-  sol: { anel: ['#ffd964', '#ffc928'], ceu: ['#a9d3ff', '#c3e0ff', '#dceeff'], lateral: '#79aee8' },
-  parcial: { anel: ['#ffe9a3', '#ffdb70'], ceu: ['#b0d2f6', '#c9dff7', '#e0edfa'], lateral: '#86aedb' },
+  sol: { anel: ['#ffd964', '#ffc928'], ceu: ['#b9daff', '#cfe6ff', '#e4f1ff'], lateral: '#8fbdf0' },
+  parcial: { anel: ['#ffe9a3', '#ffdb70'], ceu: ['#b9daff', '#cfe6ff', '#e4f1ff'], lateral: '#8fbdf0' },
   nublado: { anel: ['#d3ddea', '#b4c2d5'], ceu: ['#b4c2d5', '#c6d2e1', '#dbe3ee'], lateral: '#8c9db8' },
-  chuva: { anel: ['#69a9ff', '#2f7fe8'], ceu: ['#8fa3c2', '#a5b6cf', '#bccadd'], lateral: '#657a9d' },
-  noite: { anel: ['#33447a', '#22305a'], ceu: ['#1b2850', '#22305a', '#2d3d6d'], lateral: '#0f1836' },
+  chuva: { anel: ['#69a9ff', '#2f7fe8'], ceu: ['#9db4d6', '#b2c5e0', '#c8d6ea'], lateral: '#7389ad' },
+  noite: { anel: ['#33447a', '#22305a'], ceu: ['#2b3a6b', '#33447a', '#3d4f89'], lateral: '#1a2549' },
 };
 /** Onde começam o segundo e o terceiro degraus do céu na cápsula, de cima (0) a baixo (1). */
 export const DEGRAUS = [0.36, 0.68] as const;
@@ -30,8 +30,18 @@ export interface Peca {
 export interface Palco {
   largura: number;
   dial: { x: number; y: number; escala: number };
-  /** O centro da primeira cápsula, o passo de uma para a outra e o tamanho delas. */
-  fila: { x: number; y: number; passo: number; largura: number; altura: number };
+  /** O passo de uma cápsula para a outra, o tamanho delas e onde ficaria o centro da primeira se fosse igual às outras. */
+  fila: Caixa & { passo: number };
+  /** A cápsula de agora, que é maior. */
+  agora: Caixa;
+}
+
+/** Um retângulo pelo centro dele. */
+export interface Caixa {
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
 }
 
 /** Quantas casas a fita anda, depois de sair do anel, até a hora terminar de virar cápsula. */
@@ -78,6 +88,7 @@ const CURVA_DA_PONTA = Array.from({ length: 10 }, (_, k) => 1 - Math.cos((Math.P
 export function camadas(p: Peca, andou: number, primeira: Peca, palco: Palco): { d: string; cor: string }[] {
   const { cy, dentro, fora, sombra } = MOSTRADOR;
   const { dial, fila } = palco;
+  const destino = p === primeira ? palco.agora : fila;
   const meio = (dentro + fora) / 2;
   const t = abertura(p, andou);
 
@@ -86,25 +97,25 @@ export function camadas(p: Peca, andou: number, primeira: Peca, palco: Palco): {
   const giro = falta > 0 ? (falta * Math.PI) / 6 : 0;
   const [cos, sen] = [Math.cos(giro), Math.sin(giro)];
   const centro = centroDoAnel(andou, primeira, palco);
-  const x = falta > 0 ? centro + dial.escala * meio * sen : centro + falta * fila.passo;
-  const y = entre(dial.y + dial.escala * (cy - meio * cos), fila.y, t);
+  const x = (falta > 0 ? centro + dial.escala * meio * sen : centro + falta * fila.passo) + (destino.x - fila.x) * t;
+  const y = entre(dial.y + dial.escala * (cy - meio * cos), destino.y, t);
 
   // Sem vão, a fatia passa um triz para baixo da vizinha, para não abrir um risco entre as duas
   const de = -15 + (p.vaoAntes ? VAO * 30 : -0.3);
   const ate = 15 - (p.vaoDepois ? VAO * 30 : -0.3);
-  const raio = fila.largura / 2;
+  const raio = destino.largura / 2;
 
   /** u vai de um lado (-1) ao outro (1) e v, de cima (0) a baixo (1). */
   const ponto = (u: number, v: number) => {
     const a = (entre(de, ate, (u + 1) / 2) * Math.PI) / 180;
     const r = entre(fora, dentro, v);
-    const daPonta = Math.min(v, 1 - v) * fila.altura;
+    const daPonta = Math.min(v, 1 - v) * destino.altura;
     const meiaLargura = daPonta >= raio ? raio : Math.sqrt(raio ** 2 - (raio - daPonta) ** 2);
     const lx = entre(r * Math.sin(a) * dial.escala, u * meiaLargura, t);
-    const ly = entre((meio - r * Math.cos(a)) * dial.escala, (v - 0.5) * fila.altura, t);
+    const ly = entre((meio - r * Math.cos(a)) * dial.escala, (v - 0.5) * destino.altura, t);
     return `${(x + lx * cos - ly * sen).toFixed(1)} ${(y + lx * sen + ly * cos).toFixed(1)}`;
   };
-  const ponta = CURVA_DA_PONTA.map((c) => (c * raio) / fila.altura);
+  const ponta = CURVA_DA_PONTA.map((c) => (c * raio) / destino.altura);
   const alturas = [...ponta, 0.5, ...ponta.map((v) => 1 - v).reverse()];
   const daliParaBaixo = (v0: number) => {
     const vs = alturas.filter((v) => v > v0);

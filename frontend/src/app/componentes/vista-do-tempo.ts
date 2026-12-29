@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { HORA, HoraDoTempo, Trecho, tempoDeAgora } from '../dados/tempo';
 import { CapsulasDoTempo } from './capsulas-do-tempo';
-import { MOSTRADOR, Palco, Peca, abertura, camadas, casasDaTroca, faltaDeslizar } from './do-relogio-a-capsula';
+import { Caixa, MOSTRADOR, Palco, Peca, abertura, camadas, casasDaTroca, faltaDeslizar } from './do-relogio-a-capsula';
 import { RelogioDoTempo, noMostrador } from './relogio-do-tempo';
 
 export type Vista = 'relogio' | 'capsulas';
@@ -186,8 +186,9 @@ export class VistaDoTempo {
     const svg = relogio.querySelector('svg')!.getBoundingClientRect();
     const escala = svg.width / MOSTRADOR.largura;
     const horas = this.horas();
-    const caixas = this.capsulas()!.caixas();
-    const [a, b = a] = caixas;
+    const [agora, b = agora, c = b] = this.capsulas()!.caixas().map(({ x, y, width, height }): Caixa =>
+      ({ x: x - origem.x + width / 2, y: y - origem.y + height / 2, largura: width, altura: height }));
+    const passo = c.x - b.x;
 
     const primeira = noMostrador(horas[0].inicio) + 0.5;
     const seguidas = (i: number) => horas[i - 1]?.tempo === horas[i]?.tempo && horas[i - 1]?.inicio + HORA === horas[i]?.inicio;
@@ -196,7 +197,8 @@ export class VistaDoTempo {
       palco: {
         largura: origem.width,
         dial: { x: svg.x - origem.x - MOSTRADOR.esquerda * escala, y: svg.y - origem.y, escala },
-        fila: { x: a.x - origem.x + a.width / 2, y: a.y - origem.y + a.height / 2, passo: b.x - a.x, largura: a.width, altura: a.height },
+        fila: { ...b, x: b.x - passo, passo },
+        agora,
       },
     };
   }
