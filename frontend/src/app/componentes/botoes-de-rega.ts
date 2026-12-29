@@ -70,12 +70,12 @@ export function formatarDuracao(segundos: number): string {
       white-space: nowrap;
       transition: background-color 160ms var(--curva), color 160ms var(--curva), transform 160ms var(--curva);
     }
-    .opcoes button { background: var(--rega-fundo, var(--painel-2)); color: var(--rega-tinta, var(--tinta)); }
+    .opcoes button { background: var(--rega-fundo, var(--painel-2)); color: var(--tinta); }
     .opcoes button:hover:not(:disabled) { background: var(--agua); color: var(--sobre-agua); }
     .opcoes button:active:not(:disabled), .parar:active:not(:disabled) { transform: scale(0.96); }
     .opcoes button:disabled { color: var(--tinta-suave); cursor: not-allowed; opacity: 0.6; }
 
-    .parar { background: var(--parar-fundo, var(--tinta)); color: var(--parar-tinta, var(--painel)); }
+    .parar { background: var(--tinta); color: var(--painel); }
     .parar:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .regando { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--agua); font-weight: 700; font-size: 0.875rem; }

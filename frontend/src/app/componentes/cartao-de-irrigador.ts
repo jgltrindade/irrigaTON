@@ -14,21 +14,21 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
 /**
  * Um irrigador na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
  * umidade; embaixo, o nome, o número e os botões de rega. Enquanto rega, o irrigador desce sobre o cubo
- * e o bloco vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela desliga.
+ * e o palco dele vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
+ * desliga. A água fica só no palco; os dados e os botões não mudam de cor.
  */
 @Component({
   selector: 'app-cartao-de-irrigador',
   imports: [BolhasDaAgua, BotoesDeRega, CuboDeTerra, IconeDeEstado, RouterLink, SuperficieDaAgua],
   template: `
     <article [class]="classes()" [style.--cheio]="cheio()">
-      <span class="agua" aria-hidden="true">
-        <app-bolhas-da-agua [ativa]="regando()" />
-        <app-superficie-da-agua class="onda" [ativa]="regando()" />
-      </span>
-
       <a class="topo" [routerLink]="['/irrigadores', irrigador().id]">
         <!-- O cubo é enfeite: o número ao lado do nome diz a mesma coisa -->
         <span class="palco">
+          <span class="agua" aria-hidden="true">
+            <app-bolhas-da-agua [ativa]="regando()" />
+            <app-superficie-da-agua class="onda" [ativa]="regando()" />
+          </span>
           <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()" />
         </span>
         <span class="nome">{{ nome() }}</span>
@@ -61,8 +61,8 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     article {
       position: relative;
       isolation: isolate;
-      /* clip, e não hidden: a onda é mais larga que o bloco, e um bloco "hidden" ainda rola
-         de lado quando um botão dentro dele recebe o foco */
+      /* Recorta o palco nos cantos redondos. clip, e não hidden: um bloco "hidden" ainda rola
+         quando um botão dentro dele recebe o foco */
       overflow: clip;
       display: grid;
       grid-template-rows: 1fr auto;
@@ -71,24 +71,21 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       border-radius: var(--raio-bloco);
       background: var(--painel);
       box-shadow: var(--sombra);
-      /* Quando a rega acaba, o fundo azul espera o irrigador subir e a água escoar antes de voltar ao do bloco */
-      transition: background-color 600ms var(--curva) 1.4s, color 220ms var(--curva), box-shadow 220ms var(--curva);
     }
 
-    /* Quem precisa de alguém ganha um contorno inteiro, nunca uma barra de um lado só */
-    .pede-atencao { box-shadow: inset 0 0 0 2px var(--contorno-atencao), var(--sombra); }
-    .pede-critico { box-shadow: inset 0 0 0 2px var(--contorno-critico), var(--sombra); }
-
-    /* Regando: o bloco vira uma caixa azul-clara e a água sobe por ela, com texto escuro por cima */
-    .regando {
-      background: var(--enchendo-fundo);
-      color: var(--enchendo-tinta);
-      --rega-fundo: var(--painel);
-      --rega-tinta: var(--tinta);
-      --parar-fundo: var(--enchendo-tinta);
-      --parar-tinta: var(--enchendo-fundo);
-      transition-delay: 0s;
+    /* Quem precisa de alguém ganha um contorno inteiro, nunca uma barra de um lado só.
+       Ele fica por cima de tudo, para a água do palco não cobrir a parte de cima. */
+    article::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      transition: box-shadow 220ms var(--curva);
     }
+    .pede-atencao::after { box-shadow: inset 0 0 0 2px var(--contorno-atencao); }
+    .pede-critico::after { box-shadow: inset 0 0 0 2px var(--contorno-critico); }
+
     .agua {
       position: absolute;
       inset: auto 0 0;
@@ -127,8 +124,11 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     .topo:focus-visible { outline-offset: -3px; }
 
     /* O palco do cubo, na largura do bloco: a ponta de baixo do cubo some na linha que separa os dados.
-       Nada aqui pode criar um contexto de empilhamento, para a água do bloco cobrir o irrigador que desce. */
+       Ele isola o empilhamento: a água (-1) cobre o irrigador que desce (-2) e fica atrás do cubo.
+       Entre o palco e o cubo, nada pode criar outro contexto. */
     .palco {
+      position: relative;
+      isolation: isolate;
       grid-column: 1 / -1;
       display: block;
       height: 13.5rem;
@@ -136,9 +136,15 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       padding-top: 3rem;
       overflow: clip;
       border-bottom: 1px solid var(--linha);
+      background: var(--painel);
+      /* Quando a rega acaba, o fundo azul espera o irrigador subir e a água escoar antes de voltar ao do bloco */
+      transition: background-color 600ms var(--curva) 1.4s;
     }
     .palco app-cubo-de-terra { width: 12rem; margin: 0 auto; }
-    .regando .palco { border-bottom-color: color-mix(in srgb, var(--enchendo-tinta) 14%, transparent); }
+    .regando .palco {
+      background: var(--enchendo-fundo);
+      transition-delay: 0s;
+    }
 
     .valor {
       grid-column: 2;
@@ -172,7 +178,6 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     }
     .situacao.tom-atencao { color: var(--atencao); }
     .situacao.tom-critico { color: var(--critico); }
-    .regando .situacao { color: var(--enchendo-tinta); }
 
     .detalhe {
       grid-column: 1 / -1;
@@ -185,7 +190,6 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       font-size: 0.8125rem;
       color: var(--tinta-suave);
     }
-    .regando .detalhe { color: var(--enchendo-tinta-suave); }
     .ficha {
       padding: 0.1rem 0.55rem;
       border-radius: 999px;
@@ -194,7 +198,6 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
       font-weight: 700;
     }
 
-    /* A opacidade cria um contexto de empilhamento, mas um irrigador offline não rega: o irrigador não desce */
     .offline .valor, .offline .palco, .offline .nome { opacity: 0.55; }
 
     .acao { padding: 0.25rem 1.2rem 0.9rem; }
@@ -203,7 +206,6 @@ import { descreverSensores, progressoDaRega, retornoDoComando, situacaoDoIrrigad
     .tom-critico { color: var(--critico); }
     .tom-atencao { color: var(--atencao); }
     .tom-andamento { color: var(--agua); }
-    .regando .retorno { color: var(--enchendo-tinta-suave); }
 
     @media (prefers-reduced-motion: reduce) {
       .agua, .regando .agua { transition: none; }
