@@ -1,4 +1,7 @@
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import {
+  Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, viewChild, viewChildren,
+} from '@angular/core';
+import { AguaDoCubo, CAMADAS_DA_FRENTE } from './agua-do-cubo';
 
 // O cubo isométrico, em unidades do viewBox: o topo é um losango e as duas faces descem PROFUNDIDADE.
 const CX = 220;
@@ -22,52 +25,6 @@ const noTopo = (a: number, b: number): Ponto => [CX + MEIA_LARGURA * (a - b), TO
 /** A mesma linha nas duas faces, d unidades acima da base. */
 const contorno = (d: number) => pts([ESQ_BAIXO[0], ESQ_BAIXO[1] - d], [FRENTE_BAIXO[0], FRENTE_BAIXO[1] - d], [DIR_BAIXO[0], DIR_BAIXO[1] - d]);
 
-/**
- * Uma linha em onda pelas duas faces, de `de` até `ate` passando pela quina `meio`. A onda depende
- * só do x da tela, para as duas faces se encontrarem na quina sem degrau.
- */
-function onda(fase: number, amplitude: number, de: Ponto, meio: Ponto, ate: Ponto): string[] {
-  const comprimento = 46;
-  const saida: string[] = [];
-  const face = (a: Ponto, b: Ponto, inclui0: boolean) => {
-    for (let i = inclui0 ? 0 : 1; i <= 24; i++) {
-      const t = i / 24;
-      const x = a[0] + (b[0] - a[0]) * t;
-      const y = a[1] + (b[1] - a[1]) * t + amplitude * Math.sin(2 * Math.PI * (x / comprimento - fase));
-      saida.push(`${x.toFixed(1)} ${y.toFixed(1)}`);
-    }
-  };
-  face(de, meio, true);
-  face(meio, ate, false);
-  return saida;
-}
-
-/**
- * A terra molhada: da onda da base para baixo, uma profundidade inteira além da base; as faces recortam
- * o que sobra. O desenho sobe com o nível (até PROFUNDIDADE), então o fundo dele precisa continuar abaixo
- * da base mesmo com o solo cheio: senão aparece a terra seca entre ele e a base.
- */
-const FUNDO_DA_MOLHADA = FRENTE_BAIXO[1] + PROFUNDIDADE + 20;
-const linhaDaAgua = (o: string[]) => 'M' + o.join(' L');
-const terraMolhada = (o: string[]) => `M${o.join(' L')} L${DIR_BAIXO[0]} ${FUNDO_DA_MOLHADA} L${ESQ_BAIXO[0]} ${FUNDO_DA_MOLHADA}Z`;
-
-/**
- * A água que desce da grama enquanto rega: da onda rente ao topo das faces para cima. O desenho desce
- * com translateY, e as faces recortam o que fica acima delas.
- */
-const ACIMA_DO_CUBO = TOPO - PROFUNDIDADE - 40;
-const encharcando = (o: string[]) => `M${o.join(' L')} L${DIR[0]} ${ACIMA_DO_CUBO} L${ESQ[0]} ${ACIMA_DO_CUBO}Z`;
-
-const FASES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
-const AMPLITUDE_DA_REGA = 3;
-const AMPLITUDE_DA_FRENTE = 2.2;
-/** Três faixas, uma por cima da outra, borradas: a frente da água desce sem uma borda dura. */
-const FRENTES = [
-  { fator: 1, opacidade: 0.55 },
-  { fator: 0.8, opacidade: 0.35 },
-  { fator: 0.55, opacidade: 0.25 },
-];
-
 /** O bocal do irrigador que desce: logo acima da ponta de trás da grama. */
 const BOCAL: Ponto = [CX, TOPO - 7];
 /** Os jatos do irrigador caem espalhados pela grama, cada um num ponto do topo. */
@@ -80,15 +37,12 @@ const JATOS = ([[0.5, 0.5], [0.25, 0.75], [0.75, 0.25], [0.15, 0.45], [0.45, 0.1
   });
 const DURACAO_DO_PINGO = 0.9;
 
-/** Uma curva suave para 0 → 1. */
-const suave = (x: number) => x * x * (3 - 2 * x);
-
 let proximo = 0;
 
 /**
  * Um bloco de terra em 3D, com grama em cima. A terra molhada sobe pelas faces até a umidade; enquanto
- * rega, a linha da água corre como onda, a água desce da grama escurecendo a terra até encontrar o nível,
- * e um irrigador desce do alto e espalha jatos pela grama.
+ * rega, a linha da água ondula, a água desce da grama escurecendo a terra até entrar na linha, e um
+ * irrigador desce do alto e espalha jatos pela grama. O movimento da água fica em AguaDoCubo.
  *
  * O irrigador fica atrás de tudo (z-index -2): o bloco em volta do cubo, que enche de água com z-index -1,
  * o cobre quando a água sobe. Por isso nada entre o cubo e esse bloco pode criar um contexto de
@@ -115,46 +69,24 @@ let proximo = 0;
           <circle cx="10" cy="15" r="0.9" class="pedra-clara" />
           <ellipse cx="18" cy="3" rx="2.2" ry="1.3" class="pedra" />
         </pattern>
-        <clipPath [attr.id]="id + '-esq'"><polygon [attr.points]="faceEsquerda" /></clipPath>
-        <clipPath [attr.id]="id + '-dir'"><polygon [attr.points]="faceDireita" /></clipPath>
         <clipPath [attr.id]="id + '-faces'">
           <polygon [attr.points]="faceEsquerda" />
           <polygon [attr.points]="faceDireita" />
         </clipPath>
-        <filter [attr.id]="id + '-borrar'" filterUnits="userSpaceOnUse" x="86" y="52" width="268" height="282">
-          <feGaussianBlur stdDeviation="3.2" />
-        </filter>
       </defs>
 
       <polygon class="seca" [attr.points]="faceEsquerda" />
       <polygon class="seca-clara" [attr.points]="faceDireita" />
 
-      @if (umidade() !== null) {
-        @for (face of faces; track face.lado) {
-          <g [attr.clip-path]="'url(#' + id + '-' + face.lado + ')'">
-            <g class="nivel" [style.transform]="'translateY(' + -altura() + 'px)'">
-              <path [class]="face.classe" [attr.d]="molhada()[0]">
-                @if (animada()) {
-                  <animate attributeName="d" dur="1.8s" repeatCount="indefinite" [attr.values]="molhada().join(';')" />
-                }
-              </path>
-            </g>
-          </g>
-        }
-      }
-
-      <!-- A água descendo da grama: escurece a terra de cima até encontrar o nível -->
+      <!-- A água: a frente que desce da grama (camadas, da mais fraca para a mais forte) e a terra molhada até o
+           nível, com a mesma cor em cada face. Os caminhos são escritos quadro a quadro. -->
       <g [attr.clip-path]="'url(#' + id + '-faces)'">
-        <g class="encharcando" [class.ligado]="regando()" [attr.filter]="'url(#' + id + '-borrar)'">
-          @for (f of frentes; track f.fator) {
-            <path class="frente-da-agua" [attr.opacity]="f.opacidade" [attr.d]="frente()[0]"
-                  [style.transform]="'translateY(' + desce() * f.fator + 'px)'">
-              @if (animada()) {
-                <animate attributeName="d" dur="2.6s" repeatCount="indefinite" [attr.values]="frente().join(';')" />
-              }
-            </path>
-          }
-        </g>
+        @for (c of camadasDaFrente; track $index) {
+          <path #encharcada class="molhada" [attr.fill-opacity]="c.opacidade" />
+          <path #encharcada class="molhada-clara" [attr.fill-opacity]="c.opacidade" />
+        }
+        <path #molhada class="molhada" />
+        <path #molhada class="molhada-clara" />
       </g>
 
       <polygon [attr.points]="faceEsquerda" [attr.fill]="'url(#' + id + '-pedras)'" />
@@ -169,15 +101,7 @@ let proximo = 0;
         }
       }
 
-      @if (umidade() !== null) {
-        <g class="nivel" [style.transform]="'translateY(' + -altura() + 'px)'">
-          <path class="linha-da-agua" [attr.d]="linha()[0]">
-            @if (animada()) {
-              <animate attributeName="d" dur="1.8s" repeatCount="indefinite" [attr.values]="linha().join(';')" />
-            }
-          </path>
-        </g>
-      }
+      <path #linha class="linha-da-agua" />
 
       <!-- o topo: grama, capim e, no detalhado, a linha de gotejamento e os sensores -->
       <polygon class="grama" [class.regada]="regando()" [attr.points]="topo" />
@@ -247,29 +171,6 @@ let proximo = 0;
     .seca-clara { fill: var(--terra-seca-clara); }
     .molhada { fill: var(--terra-molhada); }
     .molhada-clara { fill: var(--terra-molhada-clara); }
-
-    /* O nível sobe e desce devagar quando a leitura muda */
-    .nivel {
-      transition: transform 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
-    }
-
-    /* A água descendo da grama: aparece com a rega, desce de segundo em segundo com ela, e quando a rega
-       acaba some devagar no lugar; só depois de sumir volta para cima */
-    .encharcando {
-      opacity: 0;
-      transition: opacity 1.6s cubic-bezier(0.4, 0, 0.6, 1) 0.3s;
-    }
-    .encharcando.ligado {
-      opacity: 1;
-      transition: opacity 400ms var(--curva);
-    }
-    .frente-da-agua {
-      fill: var(--terra-encharcando);
-      transition: transform 0s 2s;
-    }
-    .ligado .frente-da-agua {
-      transition: transform 1s linear;
-    }
 
     .pedra { fill: rgb(0 0 0 / 0.11); }
     .pedra-clara { fill: rgb(255 255 255 / 0.18); }
@@ -405,7 +306,7 @@ let proximo = 0;
 
     @media (prefers-reduced-motion: reduce) {
       .gota { animation: none; }
-      .nivel, .frente-da-agua, .irrigador, .irrigador.descido { transition: none; }
+      .irrigador, .irrigador.descido { transition: none; }
     }
   `,
 })
@@ -431,11 +332,7 @@ export class CuboDeTerra {
   protected readonly topo = pts(ESQ, FUNDO_DO_TOPO, DIR, FRENTE);
   protected readonly quina = pts(ESQ, FRENTE, DIR);
   protected readonly camadas = [0.38, 0.72].map((f) => contorno(f * PROFUNDIDADE));
-  protected readonly faces = [
-    { lado: 'esq', classe: 'molhada' },
-    { lado: 'dir', classe: 'molhada-clara' },
-  ];
-  protected readonly frentes = FRENTES;
+  protected readonly camadasDaFrente = CAMADAS_DA_FRENTE;
   protected readonly mangueira: [Ponto, Ponto] = [[CX - 92, TOPO + MEIA_ALTURA + 18], [CX + 36, TOPO + MEIA_ALTURA - 46]];
   protected readonly gotejadores = [0.2, 0.55, 0.9].map((f): Ponto => [
     this.mangueira[0][0] + (this.mangueira[1][0] - this.mangueira[0][0]) * f,
@@ -450,41 +347,73 @@ export class CuboDeTerra {
   /** Quem pediu menos movimento vê a água parada e o irrigador sem jatos. */
   private readonly reduzir = signal(false);
 
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly caminhoDaLinha = viewChild<ElementRef<SVGPathElement>>('linha');
+  private readonly caminhosDaMolhada = viewChildren<ElementRef<SVGPathElement>>('molhada');
+  private readonly caminhosDaEncharcada = viewChildren<ElementRef<SVGPathElement>>('encharcada');
+  private readonly agua = new AguaDoCubo(
+    { cx: CX, topo: TOPO, meiaLargura: MEIA_LARGURA, meiaAltura: MEIA_ALTURA, profundidade: PROFUNDIDADE },
+    Math.random() * 600,
+  );
+  private visivel = true;
+  private pronto = false;
+  private anterior = 0;
+  private pedido = 0;
+
   constructor() {
     const consulta = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!consulta) return;
-    this.reduzir.set(consulta.matches);
+    this.reduzir.set(consulta?.matches ?? false);
     const mudou = (e: MediaQueryListEvent) => this.reduzir.set(e.matches);
-    consulta.addEventListener('change', mudou);
-    inject(DestroyRef).onDestroy(() => consulta.removeEventListener('change', mudou));
+    consulta?.addEventListener('change', mudou);
+
+    const observador = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([e]) => {
+      this.visivel = e.isIntersecting;
+      this.seguir();
+    }, { rootMargin: '120px 0px' });
+
+    effect(() => {
+      this.agua.atualizar({ umidade: this.umidade(), regando: this.regando(), progresso: this.progresso() });
+      if (this.reduzir()) this.agua.assentar();
+      this.desenhar();
+      this.seguir();
+    });
+    afterNextRender(() => {
+      this.pronto = true;
+      observador?.observe(this.host);
+      this.desenhar();
+      this.seguir();
+    });
+
+    inject(DestroyRef).onDestroy(() => {
+      cancelAnimationFrame(this.pedido);
+      observador?.disconnect();
+      consulta?.removeEventListener('change', mudou);
+    });
+  }
+
+  /** Pede o próximo quadro; para sozinho quando a água assenta ou o cubo sai da tela. */
+  private seguir() {
+    if (this.pedido || !this.pronto || !this.visivel || this.reduzir()) return;
+    this.pedido = requestAnimationFrame((agora) => {
+      this.pedido = 0;
+      const mexendo = this.agua.avancar(this.anterior ? Math.max(0, agora - this.anterior) / 1000 : 0);
+      this.desenhar();
+      this.anterior = mexendo ? agora : 0;
+      if (mexendo) this.seguir();
+    });
+  }
+
+  private desenhar() {
+    const linha = this.caminhoDaLinha();
+    if (!linha) return;
+    const quadro = this.agua.desenhar();
+    linha.nativeElement.setAttribute('d', quadro.linha);
+    this.caminhosDaMolhada().forEach((p, i) => p.nativeElement.setAttribute('d', quadro.molhada[i]));
+    const encharcada = quadro.encharcada.flat();
+    this.caminhosDaEncharcada().forEach((p, i) => p.nativeElement.setAttribute('d', encharcada[i]));
   }
 
   protected readonly animada = computed(() => this.regando() && !this.reduzir());
-
-  /** As ondas da base, quadro a quadro: com a rega, ela corre; sem a rega, a linha fica reta. */
-  private readonly ondas = computed(() => {
-    const amplitude = this.regando() ? AMPLITUDE_DA_REGA : 0;
-    return (this.animada() ? FASES : [0]).map((f) => onda(f, amplitude, ESQ_BAIXO, FRENTE_BAIXO, DIR_BAIXO));
-  });
-  protected readonly linha = computed(() => this.ondas().map(linhaDaAgua));
-  protected readonly molhada = computed(() => this.ondas().map(terraMolhada));
-
-  /** A borda de baixo da água que desce da grama, rente ao topo das faces. */
-  protected readonly frente = computed(() =>
-    (this.animada() ? FASES : [0]).map((f) => encharcando(onda(f * 0.6, AMPLITUDE_DA_FRENTE, ESQ, FRENTE, DIR))));
-
-  protected readonly altura = computed(() => (Math.min(100, Math.max(0, this.umidade() ?? 0)) / 100) * PROFUNDIDADE);
-
-  /**
-   * Até onde a água desceu da grama: chega ao nível com três quartos da rega. Sem saber a duração,
-   * ela já desce até o nível.
-   */
-  protected readonly desce = computed(() => {
-    if (!this.regando()) return 0;
-    const p = this.progresso();
-    const quanto = p === null ? 1 : suave(Math.min(1, p / 0.75));
-    return quanto * (PROFUNDIDADE - this.altura());
-  });
 
   /** Os jatos param pouco antes de a água que enche o bloco chegar ao irrigador. */
   protected readonly forcaDoJato = computed(() => {

@@ -1,0 +1,75 @@
+import { AguaDoCubo } from './agua-do-cubo';
+
+const MEDIDAS = { cx: 220, topo: 66, meiaLargura: 128, meiaAltura: 64, profundidade: 140 };
+const XS = [100, 140, 180, 219, 260, 300, 340];
+const QUADRO = 1 / 60;
+
+/** Rega por `segundos`, com o progresso chegando de segundo em segundo, como no painel. */
+function regar(agua: AguaDoCubo, segundos: number, ate = 1, umidade = 40, aCada: () => void = () => undefined) {
+  for (let i = 0; i < segundos * 60 * ate; i++) {
+    if (i % 60 === 0) agua.atualizar({ umidade, regando: true, progresso: i / 60 / segundos });
+    agua.avancar(QUADRO);
+    aCada();
+  }
+}
+
+describe('AguaDoCubo', () => {
+  it('mostra a primeira leitura no lugar e fica parada', () => {
+    const agua = new AguaDoCubo(MEDIDAS);
+    agua.atualizar({ umidade: 50, regando: false, progresso: null });
+    expect(agua.avancar(QUADRO)).toBe(false);
+    // 50% da face: 70 unidades abaixo da borda da grama, que na ponta esquerda está em y = 130
+    expect(agua.desenhar().linha.startsWith('M92 200C')).toBe(true);
+    expect(agua.desenhar().encharcada.flat().every((d) => d === '')).toBe(true);
+  });
+
+  it('a frente desce sem tranco e entra inteira na linha antes de a rega acabar', () => {
+    const agua = new AguaDoCubo(MEDIDAS, 12);
+    agua.atualizar({ umidade: 40, regando: false, progresso: null });
+    let antes = agua.distanciaEm(219);
+    let maiorSalto = 0;
+    regar(agua, 10, 1, 40, () => {
+      const agora = agua.distanciaEm(219);
+      maiorSalto = Math.max(maiorSalto, Math.abs(agora - antes));
+      antes = agora;
+    });
+    expect(maiorSalto).toBeLessThan(1.5);
+    for (const x of XS) expect(agua.distanciaEm(x)).toBeLessThan(0);
+  });
+
+  it('seca e para de se mover depois da rega, mesmo interrompida no começo', () => {
+    const agua = new AguaDoCubo(MEDIDAS, 3);
+    regar(agua, 30, 0.1);
+    agua.atualizar({ umidade: 42, regando: false, progresso: null });
+    let quadros = 0;
+    while (agua.avancar(QUADRO) && quadros < 60 * 15) quadros++;
+    expect(quadros).toBeLessThan(60 * 10);
+    expect(agua.desenhar().encharcada.flat().every((d) => d === '')).toBe(true);
+  });
+
+  it('um quadro muito atrasado não estraga o desenho', () => {
+    const agua = new AguaDoCubo(MEDIDAS);
+    agua.atualizar({ umidade: 20, regando: true, progresso: 0.1 });
+    agua.atualizar({ umidade: 90, regando: true, progresso: 0.2 });
+    agua.avancar(300);
+    const { linha, molhada, encharcada } = agua.desenhar();
+    expect([linha, ...molhada, ...encharcada.flat()].join('')).not.toMatch(/NaN|Infinity|e[+-]/);
+  });
+
+  it('assentada, mostra a água no lugar, sem ondas', () => {
+    const agua = new AguaDoCubo(MEDIDAS, 7);
+    agua.atualizar({ umidade: 50, regando: true, progresso: 1 });
+    agua.assentar();
+    expect(agua.desenhar().linha.startsWith('M92 200C')).toBe(true);
+    for (const x of XS) expect(agua.distanciaEm(x)).toBeLessThan(0);
+    agua.atualizar({ umidade: 50, regando: false, progresso: null });
+    agua.assentar();
+    expect(agua.desenhar().encharcada.flat().every((d) => d === '')).toBe(true);
+  });
+
+  it('sem leitura, não desenha a linha', () => {
+    const agua = new AguaDoCubo(MEDIDAS);
+    agua.atualizar({ umidade: null, regando: false, progresso: null });
+    expect(agua.desenhar().linha).toBe('');
+  });
+});
