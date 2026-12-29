@@ -14,8 +14,8 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
 
 /**
  * Um solo na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
- * umidade e os aparelhos dele (a linha de gotejamento e os sensores, apagados quando estão sem sinal); embaixo, o nome, as medidas e os botões de rega do irrigador dele, se tiver um. Enquanto rega, o irrigador desce sobre o cubo
- * e o palco dele vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
+ * umidade e os aparelhos dele (a linha de gotejamento e os sensores, apagados quando estão sem sinal); embaixo, o nome, as medidas e os botões de rega do irrigador dele, se tiver um. Enquanto rega, a mangueira espalha jatos
+ * na grama e o palco do cubo vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
  * desliga. A água fica só no palco; os dados e os botões não mudam de cor.
  *
  * Um solo pode ter sensores de umidade, de pH ou dos dois, e as medidas têm o mesmo peso: lado a lado, cada
@@ -112,7 +112,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       z-index: -1;
       height: 0;
       background: linear-gradient(var(--enchendo-agua), var(--enchendo-agua-funda));
-      /* Quando a rega acaba, o irrigador sai de dentro da água e só então ela escoa, com as ondas ainda correndo */
+      /* Quando a rega acaba, os jatos secam e só então ela escoa, com as ondas ainda correndo */
       transition: height 1.4s cubic-bezier(0.5, 0, 0.25, 1) 0.4s;
     }
     /* Um pouco de água desde o primeiro segundo, para a caixa já parecer enchendo.
@@ -142,8 +142,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
     .topo:focus-visible { outline-offset: -3px; }
 
     /* O palco do cubo, na largura do bloco: a ponta de baixo do cubo some na linha que separa os dados.
-       Ele isola o empilhamento: a água (-1) cobre o irrigador que desce (-2) e fica atrás do cubo.
-       Entre o palco e o cubo, nada pode criar outro contexto. */
+       Ele isola o empilhamento, para a água (-1) ficar atrás do cubo e na frente do fundo. */
     .palco {
       position: relative;
       isolation: isolate;
@@ -155,7 +154,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       overflow: clip;
       border-bottom: 1px solid var(--linha);
       background: var(--painel);
-      /* Quando a rega acaba, o fundo azul espera o irrigador subir e a água escoar antes de voltar ao do bloco */
+      /* Quando a rega acaba, o fundo azul espera a água escoar antes de voltar ao do bloco */
       transition: background-color 600ms var(--curva) 1.4s;
     }
     .palco app-cubo-de-terra { width: 12rem; margin: 0 auto; }

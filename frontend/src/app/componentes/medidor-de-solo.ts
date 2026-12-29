@@ -25,7 +25,7 @@ export interface LeituraDoSensor {
 
 /**
  * O cubo de terra da página do irrigador (CuboDeTerra detalhado), com a linha de gotejamento e os sensores.
- * Enquanto a bomba está ligada, o irrigador desce, a água desce da grama e o fundo atrás do cubo enche
+ * Enquanto a bomba está ligada, a mangueira espalha jatos, a água desce da grama e o fundo atrás do cubo enche
  * de água com bolhas, como o bloco da Fazenda: vazio quando a rega liga, cheio quando ela desliga. Embaixo, por cima da ponta do cubo, o número,
  * a situação, a leitura de cada sensor e a legenda das linhas dos limites do solo.
  *
