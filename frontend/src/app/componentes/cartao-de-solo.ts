@@ -14,7 +14,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
 
 /**
  * Um solo na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
- * umidade e os aparelhos dele (a linha de gotejamento e os sensores, apagados quando estão sem sinal); embaixo, o nome, as medidas e os botões de rega do irrigador dele, se tiver um. Enquanto rega, a mangueira espalha jatos
+ * umidade e o que está nele (a planta da cultura, a linha de gotejamento e os sensores, apagados quando estão sem sinal); embaixo, o nome, as medidas e os botões de rega do irrigador dele, se tiver um. Enquanto rega, a mangueira espalha jatos
  * na grama e o palco do cubo vira uma caixa enchendo de água com bolhas: vazia quando a rega liga, cheia quando ela
  * desliga. A água fica só no palco; os dados e os botões não mudam de cor.
  *
@@ -35,10 +35,10 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
           </span>
           <app-cubo-de-terra [umidade]="umidade().valor" [regando]="regando()" [progresso]="progresso()"
                              [detalhado]="true" [comLimites]="false" [comNumeros]="false" [comIrrigador]="irrigador() !== null"
-                             [sensores]="grandezas()" [semSinal]="semSinal()" />
+                             [sensores]="grandezas()" [semSinal]="semSinal()" [cultura]="solo().cultura" />
         </span>
         <span class="cabeca">
-          <span class="nome">{{ solo().nome }}</span>
+          <span class="nome">{{ solo().nome }}@if (solo().cultura; as c) { <span class="sr-only">, plantado com {{ c.toLowerCase() }}</span> }</span>
           @if (estado(); as e) {
             <span [class]="'ficha ficha-' + e.tom">
               @if (e.tom === 'andamento') { <span class="sr-only">Regando. </span> }{{ e.texto }}

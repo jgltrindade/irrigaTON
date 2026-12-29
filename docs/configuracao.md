@@ -91,7 +91,7 @@ Os limites da regra automática. Os de umidade são o padrão: um solo pode defi
 
 ### `Culturas`
 
-As culturas prontas do Cadastro, com os limites que cada uma preenche. Mudar a lista não muda os solos já cadastrados. Os valores do projeto são pontos de partida: confirme com quem entende do seu solo e da sua cultura.
+As culturas prontas do Cadastro, com os limites que cada uma preenche. Mudar a lista não muda os solos já cadastrados. O painel desenha a planta de cada uma no cubo do solo; uma cultura nova, sem desenho em `plantas.ts`, aparece como uma muda. Os valores do projeto são pontos de partida: confirme com quem entende do seu solo e da sua cultura.
 
 ```json
 { "Nome": "Tomate", "Umidade": { "Minima": 34, "Critica": 20, "Maxima": 65 }, "Ph": { "Minimo": 5.8, "Maximo": 6.8 } }

@@ -5,6 +5,7 @@ import { LIMITES_PADRAO } from '../dados/limites';
 import { Grandeza } from '../dados/modelos';
 import { AguaDaMangueira, FORCA_DOS_ANEIS } from './agua-da-mangueira';
 import { AguaDoCubo, CAMADAS_DA_FRENTE, CaixaDaAgua } from './agua-do-cubo';
+import { desenhoDaPlanta, plantaDaCultura } from './plantas';
 
 // O cubo isométrico, em unidades do viewBox: o topo é um losango e as duas faces descem PROFUNDIDADE.
 const CX = 220;
@@ -35,6 +36,20 @@ const BICOS = [0.17, 0.49, 0.81].map((f): Ponto => [
   MANGUEIRA[0][1] + (MANGUEIRA[1][1] - MANGUEIRA[0][1]) * f,
 ]);
 
+/**
+ * Os canteiros da cultura, dos dois lados da mangueira, e a fila de plantas de cada um, da mais longe para a
+ * mais perto: assim a de trás nunca cobre a da frente. As plantas se alternam, para não parecerem carimbo.
+ */
+const canteiro = (a: number) => ({
+  terra: pts(noTopo(a - 0.055, 0.06), noTopo(a + 0.055, 0.06), noTopo(a + 0.055, 0.94), noTopo(a - 0.055, 0.94)),
+  plantas: [0.18, 0.5, 0.82].map((b, i) => {
+    const [x, y] = noTopo(a, b);
+    return `translate(${x} ${y}) scale(${i % 2 ? -0.94 : 1} ${i % 2 ? 0.94 : 1})`;
+  }),
+});
+const CANTEIRO_DE_TRAS = canteiro(0.1);
+const CANTEIRO_DA_FRENTE = canteiro(0.53);
+
 /** O palco do cartão da Fazenda (13.5rem de altura, com o cubo a 3rem do alto e 12rem de largura), em unidades do viewBox. */
 const CAIXA_DO_CARTAO: CaixaDaAgua = { altura: 301.5, abaixo: 16.5 };
 
@@ -46,6 +61,8 @@ let proximo = 0;
  * mangueira espalham jatos pela grama. A água que enche o bloco em volta também sobe dentro
  * da terra, na mesma altura, mas só até a linha da umidade. O movimento da água fica em
  * AguaDoCubo, e o dos jatos em AguaDaMangueira.
+ *
+ * Com uma cultura, a grama ganha dois canteiros com a planta dela (o desenho fica em plantas.ts).
  *
  * Detalhado: com a linha de gotejamento e os sensores do solo e, na página dele, as linhas dos limites e o
  * número de cada sensor.
@@ -69,6 +86,12 @@ let proximo = 0;
         <clipPath [attr.id]="id + '-topo'">
           <polygon [attr.points]="topo" />
         </clipPath>
+        <g [attr.id]="id + '-planta'" class="planta" [attr.transform]="'scale(' + (planta()?.escala ?? 1) + ')'">
+          @for (t of planta()?.tracos ?? []; track $index) {
+            <path [attr.d]="t.d" [style.fill]="t.linha ? 'none' : 'var(--planta-' + t.cor + ')'"
+                  [style.stroke]="t.linha ? 'var(--planta-' + t.cor + ')' : null" [attr.stroke-width]="t.linha ?? null" />
+          }
+        </g>
       </defs>
 
       <polygon class="seca" [attr.points]="faceEsquerda" />
@@ -113,27 +136,42 @@ let proximo = 0;
           <path #mancha class="mancha" />
         </g>
       }
-      @for (t of tufos; track t) {
-        <path class="capim" [attr.d]="t" />
+      @if (planta()) {
+        <polygon class="canteiro" [attr.points]="canteiros[0].terra" />
+        <polygon class="canteiro" [attr.points]="canteiros[1].terra" />
+        @for (onde of canteiros[0].plantas; track onde) {
+          <use [attr.href]="'#' + id + '-planta'" [attr.transform]="onde" />
+        }
+      } @else {
+        @for (t of tufos; track t) {
+          <path class="capim" [attr.d]="t" />
+        }
+      }
+
+      @if (detalhado() && comIrrigador()) {
+        <line class="mangueira" [attr.x1]="mangueira[0][0]" [attr.y1]="mangueira[0][1]" [attr.x2]="mangueira[1][0]" [attr.y2]="mangueira[1][1]" />
+        <!-- A água correndo por dentro da mangueira -->
+        <line class="fluxo" [class.correndo]="regando()" [attr.x1]="mangueira[0][0]" [attr.y1]="mangueira[0][1]" [attr.x2]="mangueira[1][0]" [attr.y2]="mangueira[1][1]" />
+        @for (g of bicos; track g[0]) {
+          <rect class="gotejador" [attr.x]="g[0] - 5" [attr.y]="g[1] - 4" width="10" height="8" rx="2" />
+        }
+        <!-- Os jatos: por cima da grama e atrás dos sensores, que ficam mais à frente. Escritos quadro a quadro. -->
+        @for (forca of forcaDosAneis; track $index) {
+          <path #anel class="anel" [attr.stroke-opacity]="forca" />
+        }
+        <path #fios class="fios" />
+        <path #brilhos class="brilhos" />
+        <path #gotas class="gotas" />
+      }
+
+      <!-- A fileira da frente: por cima da mangueira e dos jatos, atrás dos sensores -->
+      @if (planta()) {
+        @for (onde of canteiros[1].plantas; track onde) {
+          <use [attr.href]="'#' + id + '-planta'" [attr.transform]="onde" />
+        }
       }
 
       @if (detalhado()) {
-        @if (comIrrigador()) {
-          <line class="mangueira" [attr.x1]="mangueira[0][0]" [attr.y1]="mangueira[0][1]" [attr.x2]="mangueira[1][0]" [attr.y2]="mangueira[1][1]" />
-          <!-- A água correndo por dentro da mangueira -->
-          <line class="fluxo" [class.correndo]="regando()" [attr.x1]="mangueira[0][0]" [attr.y1]="mangueira[0][1]" [attr.x2]="mangueira[1][0]" [attr.y2]="mangueira[1][1]" />
-          @for (g of bicos; track g[0]) {
-            <rect class="gotejador" [attr.x]="g[0] - 5" [attr.y]="g[1] - 4" width="10" height="8" rx="2" />
-          }
-          <!-- Os jatos: por cima da grama e atrás dos sensores, que ficam mais à frente. Escritos quadro a quadro. -->
-          @for (forca of forcaDosAneis; track $index) {
-            <path #anel class="anel" [attr.stroke-opacity]="forca" />
-          }
-          <path #fios class="fios" />
-          <path #brilhos class="brilhos" />
-          <path #gotas class="gotas" />
-        }
-
         @for (s of posicoes(); track s.numero) {
           <g [class.sem-sinal]="s.semSinal" [attr.transform]="s.escala">
           @if (comNumeros()) { <line class="haste-do-sensor" [attr.x1]="s.x" [attr.y1]="s.y - 24" [attr.x2]="s.x" [attr.y2]="s.y - 33" /> }
@@ -161,6 +199,8 @@ let proximo = 0;
       display: block;
       width: 100%;
       height: auto;
+      /* As plantas mais altas passam um pouco do alto do desenho */
+      overflow: visible;
     }
 
     .seca { fill: var(--terra-seca); }
@@ -213,6 +253,17 @@ let proximo = 0;
       stroke: var(--capim);
       stroke-width: 2.2;
       stroke-linecap: round;
+    }
+
+    .canteiro {
+      fill: var(--canteiro);
+      stroke: var(--canteiro);
+      stroke-width: 4;
+      stroke-linejoin: round;
+    }
+    .planta {
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .mangueira {
@@ -295,6 +346,8 @@ export class CuboDeTerra {
   readonly comNumeros = input(true);
   /** Quais dos sensores estão offline ou sem leitura recente, na mesma ordem. */
   readonly semSinal = input<readonly boolean[]>([]);
+  /** O que está plantado; nulo deixa só a grama. */
+  readonly cultura = input<string | null>(null);
   /** A descrição para leitores de tela; vazio deixa o desenho como enfeite. */
   readonly rotulo = input('');
 
@@ -309,6 +362,11 @@ export class CuboDeTerra {
   protected readonly camadasDaFrente = CAMADAS_DA_FRENTE;
   protected readonly mangueira = MANGUEIRA;
   protected readonly bicos = BICOS;
+  protected readonly canteiros = [CANTEIRO_DE_TRAS, CANTEIRO_DA_FRENTE];
+  protected readonly planta = computed(() => {
+    const nome = plantaDaCultura(this.cultura());
+    return nome && desenhoDaPlanta(nome);
+  });
   protected readonly forcaDosAneis = FORCA_DOS_ANEIS;
   protected readonly tufos = ([[CX - 70, TOPO + 70], [CX + 20, TOPO + 96], [CX + 76, TOPO + 66], [CX - 20, TOPO + 40]] as const)
     .map(([x, y]) => `M${x} ${y} q-2 -8 -6 -11 M${x} ${y} q1 -9 2 -13 M${x} ${y} q3 -7 7 -9`);
@@ -419,13 +477,13 @@ export class CuboDeTerra {
     ].map((m) => ({ ...m, pontos: contorno((m.pct / 100) * PROFUNDIDADE), molhada: m.pct < u }));
   });
 
-  /** Os sensores numa linha do topo, longe da mangueira, com o número de cada um. */
+  /** Os sensores numa linha perto da borda da frente, longe da mangueira e das plantas, com o número de cada um. */
   protected readonly posicoes = computed(() => {
     const sensores = this.sensores();
     const n = sensores.length;
     return sensores.map((mede, i) => {
-      const b = n === 1 ? 0.5 : 0.85 - (0.7 * i) / (n - 1);
-      const [x, y] = noTopo(0.76, b);
+      const b = n === 1 ? 0.5 : 0.9 - (0.78 * i) / (n - 1);
+      const [x, y] = noTopo(0.88, b);
       // Sem número, o aparelho fica um pouco maior, para se ver num cubo pequeno
       const k = this.comNumeros() ? 1 : n > 3 ? 1.1 : 1.3;
       return { numero: i + 1, mede, x, y, semSinal: this.semSinal()[i] ?? false, escala: k === 1 ? null : `translate(${x * (1 - k)} ${y * (1 - k)}) scale(${k})` };
