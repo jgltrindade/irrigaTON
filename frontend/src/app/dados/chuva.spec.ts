@@ -3,7 +3,7 @@ import { efeitoNaRega, resumirChuva } from './chuva';
 
 const REGRAS = { chuvaMinimaMm: 2, probabilidadeMinima: 50 };
 const previsao = (chuvaMm: number, probabilidadeMaxima: number | null) =>
-  ({ consultadaEm: '2026-01-01T12:00:00Z', horas: 6, chuvaMm, probabilidadeMaxima });
+  ({ consultadaEm: '2026-01-01T12:00:00Z', horas: 6, chuvaMm, probabilidadeMaxima, porHora: [] });
 
 describe('chuva', () => {
   it('põe a previsão em palavras', () => {

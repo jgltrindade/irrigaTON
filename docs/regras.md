@@ -151,7 +151,7 @@ stateDiagram-v2
 
 ## Previsão do tempo
 
-A previsão vem do [Open-Meteo](https://open-meteo.com), que é gratuito e não pede chave. A API soma a chuva das próximas 6 h e guarda a maior probabilidade do período.
+A previsão vem do [Open-Meteo](https://open-meteo.com), que é gratuito e não pede chave. A API soma a chuva das próximas 6 h e guarda a maior probabilidade do período. As nuvens e as horas de sol vêm na mesma consulta, só para o painel: não mudam a rega.
 
 | Comportamento | Configuração |
 | --- | --- |

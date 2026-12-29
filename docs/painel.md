@@ -38,6 +38,8 @@ frontend/src/
 | `limites.ts` | Os limites que valem em cada solo, os próprios ou os padrões, e a conferência deles no formulário, igual à da API |
 | `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, umidade acima da máxima, pH fora da faixa, solo seco que chegou ao limite de rega do dia, comando recusado ou sem resposta, aparelhos sem solo |
 | `consumo.ts` | As somas da água, por dia, por solo e por setor, e o texto delas: em litros ou, sem vazão informada, em tempo |
+| `tempo.ts` | A previsão hora a hora em trechos de sol, nuvens, chuva e noite, e em palavras: até quando tem sol, quando ele volta, quando chove |
+| `chuva.ts` | A chuva que a regra leva em conta, em palavras, e o que ela muda na rega |
 | `relogio.ts` | Um *signal* com a hora, atualizado a cada segundo. Faz os "há 5 s" contarem e a água subir no bloco |
 | `formatos.ts` | Números, durações e horários no fuso da fazenda |
 | `tema.ts` | Claro ou escuro |
@@ -52,7 +54,11 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega |
 | `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do solo |
 | `avisos-no-celular` | **Precisa de você** nas telas de uma coluna (até 840 px): uma linha com o total e o aviso mais grave, que abre a lista num painel vindo do pé da tela. No computador, a lista fica ao lado dos setores, na própria página |
-| `chuva-flutuante` | A chuva nas telas de uma coluna: um botão à esquerda da cápsula das seções, que abre a previsão, o que ela muda na rega e a régua |
+| `chuva-flutuante` | O tempo nas telas de uma coluna: um botão à esquerda da cápsula das seções, que abre o tempo das próximas 12 h, no relógio ou em cápsulas, até quando tem sol, a chuva, as regas agendadas e o que a previsão muda na rega |
+| `relogio-do-tempo` | As próximas 12 h numa volta de relógio, com cada trecho na cor do tempo e o de agora no meio |
+| `capsulas-do-tempo` | As mesmas 12 h em cápsulas de vidro, uma por hora: o sol sobe e desce, a chuva enche a dela e uma gota marca as regas agendadas |
+| `vista-do-tempo` | A troca entre o relógio e as cápsulas: o anel se desenrola como uma fita (a conta está em `do-relogio-a-capsula.ts`). A escolha fica no navegador |
+| `desenho-do-tempo` | O sol, a lua, as nuvens e a chuva, no traço dos cubos |
 | `folha-do-pe` | O painel que sobe do pé da tela, usado pelos avisos e pela chuva |
 | `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
 | `cubo-de-terra` | O cubo em si, usado no bloco e na tela do solo, com a planta da cultura, a mangueira, os sensores e a água. Os desenhos das plantas ficam em `plantas.ts`: uma cultura nova sem desenho aparece como uma muda |

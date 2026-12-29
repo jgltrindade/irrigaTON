@@ -129,7 +129,7 @@ A faixa boa do pH, para os solos que não definiram a deles. Só muda os avisos 
 | --- | --- | --- |
 | `Url` | `https://api.open-meteo.com/v1/forecast` | |
 | `Latitude`, `Longitude` | `-23.55`, `-46.63` | O local da fazenda (São Paulo) |
-| `HorasAFrente` | `6` | O horizonte da previsão |
+| `HorasAFrente` | `6` | Quantas horas de chuva a regra leva em conta. O painel mostra mais, sem depender disso |
 | `AtualizarACadaMinutos` | `30` | O intervalo mínimo entre consultas |
 | `ValidaPorHoras` | `3` | Por quanto tempo a última previsão vale se o Open-Meteo falhar |
 

@@ -212,11 +212,24 @@ export interface ConsumoDoDia {
   segundosSemVazao: number;
 }
 
+/** O tempo na hora que começa em `em`. Nulo é o que o serviço não informou. */
+export interface HoraPrevista {
+  em: string;
+  chuvaMm: number | null;
+  probabilidade: number | null;
+  /** A parte do céu coberta por nuvens, em %. */
+  nuvens: number | null;
+  dia: boolean | null;
+}
+
 export interface Previsao {
   consultadaEm: string;
+  /** As horas que a regra leva em conta, com a chuva somada e a maior chance delas. */
   horas: number;
   chuvaMm: number;
   probabilidadeMaxima: number | null;
+  /** O tempo hora a hora, para o relógio do painel. Vai além das horas da regra. */
+  porHora: HoraPrevista[];
 }
 
 /** A faixa em que o pH do solo está bom. */

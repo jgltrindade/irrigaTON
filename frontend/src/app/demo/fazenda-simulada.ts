@@ -1,12 +1,12 @@
 import {
   Acao, Agendamento, Comando, Configuracao, Consumo, Cultura, Decisao, FaixaDePh, Fazenda, Grandeza, Irrigador, Leitura, LimitesDeUmidade,
-  MotivoDaDecisao, PedidoDeAgendamento, Previsao, Sensor, Setor, Solo,
+  HoraPrevista, MotivoDaDecisao, PedidoDeAgendamento, Previsao, Sensor, Setor, Solo,
 } from '../dados/modelos';
 import {
   alvoDaRega, erroNaUmidade, erroNoLimiteDiario, erroNoPh, limiteDiarioDe, limitesDe, limitesPadrao,
 } from '../dados/limites';
 import {
-  AGENDAMENTOS, COMANDO_SEM_RESPOSTA, PREVISOES, REGA_NA_ABERTURA, SETORES, SOLOS, SOLTOS,
+  AGENDAMENTOS, COMANDO_SEM_RESPOSTA, NUVENS, PREVISOES, REGA_NA_ABERTURA, SETORES, SOLOS, SOLTOS,
 } from './fazenda-de-exemplo';
 
 /**
@@ -130,6 +130,19 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const diaDe = (ms: number) => iso(ms + FUSO_MS).slice(0, 10);
 const DIA = 24 * 60 * MINUTO;
 const arredondar = (n: number) => Math.round(n * 10) / 10;
+
+/** As 36 horas a partir da consulta. É dia das 6h às 19h, no fuso da fazenda. */
+function tempoPorHora(consulta: number, chuva: Record<number, number>, probabilidade: number): HoraPrevista[] {
+  const primeira = Math.floor(consulta / (60 * MINUTO)) * 60 * MINUTO;
+  return Array.from({ length: 36 }, (_, i) => {
+    const em = primeira + i * 60 * MINUTO;
+    const hora = new Date(em + FUSO_MS).getUTCHours();
+    return {
+      em: iso(em), chuvaMm: chuva[i] ?? 0, probabilidade: chuva[i] ? probabilidade : 5,
+      nuvens: NUVENS[i] ?? 12, dia: hora >= 6 && hora < 19,
+    };
+  });
+}
 const numero = (n: number) => String(arredondar(n)).replace('.', ',');
 const ruido = (amplitude: number) => (Math.random() * 2 - 1) * amplitude;
 const novoId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`;
@@ -188,8 +201,14 @@ export class FazendaSimulada {
     this.agora = inicio;
     this.proximaLeitura = inicio;
     this.proximaAvaliacao = inicio + 20_000;
-    const [antes, depois] = PREVISOES.map(({ haMinutos, chuvaMm, probabilidadeMaxima }) =>
-      ({ consultadaEm: iso(agora - haMinutos * MINUTO), horas: 6, chuvaMm, probabilidadeMaxima }));
+    const [antes, depois] = PREVISOES.map(({ haMinutos, chuva, probabilidadeMaxima }): Previsao => {
+      const consulta = agora - haMinutos * MINUTO;
+      return {
+        consultadaEm: iso(consulta), horas: 6, probabilidadeMaxima,
+        chuvaMm: arredondar(Object.values(chuva).reduce((a, b) => a + b, 0)),
+        porHora: tempoPorHora(consulta, chuva, probabilidadeMaxima),
+      };
+    });
     this.previsao = antes;
     this.agendar(Date.parse(depois.consultadaEm), () => (this.previsao = depois));
     this.montarFazenda(inicio);

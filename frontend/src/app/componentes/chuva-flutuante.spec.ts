@@ -1,0 +1,98 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FazendaStore } from '../dados/fazenda.store';
+import { Agendamento, Previsao } from '../dados/modelos';
+import { Relogio } from '../dados/relogio';
+import { ChuvaFlutuante } from './chuva-flutuante';
+import { CHAVE_DA_VISTA } from './vista-do-tempo';
+
+const HORA = 3_600_000;
+/** 19/12/2026, 13:20 em São Paulo */
+const AGORA = Date.parse('2026-12-19T16:20:00Z');
+const emHoras = (h: number) => new Date(AGORA + h * HORA).toISOString();
+
+const PREVISAO: Previsao = {
+  consultadaEm: emHoras(-0.2), horas: 6, chuvaMm: 1.4, probabilidadeMaxima: 45,
+  porHora: Array.from({ length: 36 }, (_, i) => ({
+    em: new Date(Date.parse('2026-12-19T16:00:00Z') + i * HORA).toISOString(),
+    chuvaMm: i === 5 ? 1.4 : 0, probabilidade: 45, nuvens: 10, dia: i < 6 || i >= 17,
+  })),
+};
+const agendamento = (id: number, nome: string, em: string) =>
+  ({ id, nome, ativo: true, proximaExecucaoEm: em, duracaoSegundos: 20, soloIds: [], setorIds: [] }) as unknown as Agendamento;
+
+describe('ChuvaFlutuante', () => {
+  const previsao = signal<Previsao | null>(null);
+  let f: ComponentFixture<ChuvaFlutuante>;
+
+  beforeEach(() => {
+    localStorage.removeItem(CHAVE_DA_VISTA);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Relogio, useValue: { agora: signal(AGORA) } },
+        {
+          provide: FazendaStore,
+          useValue: {
+            previsao, regras: signal({ chuvaMinimaMm: 2, probabilidadeMinima: 60 }),
+            agendamentos: signal([agendamento(1, 'Horta', emHoras(4)), agendamento(2, 'Estufas', emHoras(20))]),
+            nomeDoSetor: signal(new Map()), nomeDoSolo: signal(new Map()),
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function abrir(p: Previsao | null) {
+    previsao.set(p);
+    f = TestBed.createComponent(ChuvaFlutuante);
+    await f.whenStable();
+    const el = f.nativeElement as HTMLElement;
+    el.querySelector('dialog')!.showModal = () => undefined;
+    el.querySelector<HTMLButtonElement>('.abrir')!.click();
+    await f.whenStable();
+    return el;
+  }
+
+  it('mostra o relógio, o sol, a chuva, as regas e o efeito na regra', async () => {
+    const el = await abrir(PREVISAO);
+    expect(el.querySelector('app-relogio-do-tempo svg')!.getAttribute('aria-label'))
+      .toBe('Próximas 12 horas: sol até as 18h, chuva até as 19h, noite até a 1h');
+    const texto = el.querySelector('dialog')!.textContent!;
+    for (const t of ['até as 18h', 'volta amanhã às 6h', '1,4 mm', 'das 18h às 19h, até 45%', '17:20', 'Horta', 'Depois: Estufas', 'rega normalmente']) {
+      expect(texto).toContain(t);
+    }
+    expect(el.querySelector('.abrir')!.getAttribute('aria-label')).toContain('Sol até as 18h');
+  });
+
+  it('troca o relógio pelas cápsulas, uma por hora, e guarda a escolha', async () => {
+    // Com movimento reduzido, a troca é na hora, sem a fita
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const el = await abrir(PREVISAO);
+    const botao = (nome: string) => el.querySelector<HTMLButtonElement>(`app-troca-de-vista button[aria-label="${nome}"]`)!;
+    botao('Hora a hora').click();
+    await f.whenStable();
+
+    expect(el.querySelector('app-relogio-do-tempo')).toBeNull();
+    expect(botao('Hora a hora').getAttribute('aria-pressed')).toBe('true');
+    const rotulos = [...el.querySelectorAll('.capsula')].map((c) => c.getAttribute('aria-label'));
+    expect(rotulos.length).toBe(12);
+    expect(rotulos.slice(3, 7)).toEqual(['16h: sol', '17h: sol, com rega agendada', '18h: chuva, 1,4 mm', '19h: noite']);
+    expect(localStorage.getItem(CHAVE_DA_VISTA)).toBe('capsulas');
+
+    botao('Relógio').click();
+    await f.whenStable();
+    expect(el.querySelector('app-capsulas-do-tempo')).toBeNull();
+    expect(el.querySelector('app-relogio-do-tempo')).not.toBeNull();
+  });
+
+  it('sem previsão, diz isso e continua mostrando as regas', async () => {
+    const el = await abrir(null);
+    expect(el.querySelector('app-relogio-do-tempo')).toBeNull();
+    expect(el.querySelector('app-troca-de-vista')).toBeNull();
+    expect(el.querySelector('dialog')!.textContent).toContain('ainda não respondeu');
+    expect(el.querySelector('dialog')!.textContent).toContain('Horta');
+  });
+});

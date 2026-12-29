@@ -41,7 +41,54 @@ public class PrevisaoTestes
 
         var url = openMeteo.UltimaUrl!.ToString();
         Assert.Contains("latitude=-23.55&longitude=-46.63", url);
-        Assert.Contains("forecast_hours=6", url);
+        Assert.Contains("cloud_cover,is_day&forecast_hours=36", url);
+    }
+
+    [Fact]
+    public async Task A_regra_soma_so_as_horas_dela_mesmo_com_mais_horas_para_o_painel()
+    {
+        openMeteo.Responder(HttpStatusCode.OK, """
+            {"hourly":{"time":["2026-12-18T12:00","2026-12-18T13:00","2026-12-18T14:00","2026-12-18T15:00",
+            "2026-12-18T16:00","2026-12-18T17:00","2026-12-18T18:00","2026-12-18T19:00"],
+            "precipitation":[0,0,0,0,0,1.5,8,8],"precipitation_probability":[0,0,0,0,0,40,90,95]}}
+            """);
+
+        var previsao = await Cliente().ConsultarAsync(CancellationToken.None);
+
+        Assert.Equal((6, 1.5, 40), (previsao.Horas, previsao.ChuvaMm, previsao.ProbabilidadeMaxima));
+        Assert.Equal(7, previsao.PorHora.Count);
+    }
+
+    [Fact]
+    public async Task Cada_hora_traz_a_chuva_que_cai_nela_e_o_ceu_no_comeco_dela()
+    {
+        openMeteo.Responder(HttpStatusCode.OK, """
+            {"hourly":{"time":["2026-12-18T20:00","2026-12-18T21:00","2026-12-18T22:00"],
+            "precipitation":[0.3,0.9,null],"precipitation_probability":[20,45,null],
+            "cloud_cover":[12,null,80],"is_day":[1,0,0]}}
+            """);
+
+        var previsao = await Cliente().ConsultarAsync(CancellationToken.None);
+
+        // O 0,9 mm das 21:00 é o que choveu das 20:00 às 21:00
+        Assert.Equal(
+            [
+                new HoraPrevista(new DateTime(2026, 12, 18, 20, 0, 0, DateTimeKind.Utc), 0.9, 45, 12, true),
+                new HoraPrevista(new DateTime(2026, 12, 18, 21, 0, 0, DateTimeKind.Utc), null, null, null, false)
+            ],
+            previsao.PorHora);
+        Assert.All(previsao.PorHora, h => Assert.Equal(DateTimeKind.Utc, h.Em.Kind));
+    }
+
+    [Fact]
+    public async Task Sem_nuvens_nem_dia_na_resposta_a_previsao_de_chuva_continua_valendo()
+    {
+        openMeteo.Responder(HttpStatusCode.OK, RespostaComChuva);
+
+        var previsao = await Cliente().ConsultarAsync(CancellationToken.None);
+
+        Assert.Equal(1.65, previsao.ChuvaMm);
+        Assert.All(previsao.PorHora, h => Assert.True(h.Nuvens is null && h.Dia is null));
     }
 
     [Fact]

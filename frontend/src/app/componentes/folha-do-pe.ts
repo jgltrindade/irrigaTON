@@ -12,6 +12,7 @@ import { Component, ElementRef, input, signal, viewChild } from '@angular/core';
       <div class="folha">
         <header>
           <h2>{{ titulo() }} <ng-content select="[conta]" /></h2>
+          <div class="acoes"><ng-content select="[acoes]" /></div>
           <button type="button" class="fechar" aria-label="Fechar" (click)="fechar()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
@@ -44,8 +45,9 @@ import { Component, ElementRef, input, signal, viewChild } from '@angular/core';
       min-height: 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom));
       overflow-y: auto; overscroll-behavior: contain;
     }
-    header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 0.75rem 0.5rem 1.25rem; }
+    header { display: flex; align-items: center; gap: 0.5rem; padding: 1rem 0.75rem 0.5rem 1.25rem; }
     h2 { font-size: 1.25rem; font-weight: 800; }
+    .acoes { margin-left: auto; }
     .fechar {
       display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%;
       background: var(--painel-2); color: inherit; cursor: pointer;
