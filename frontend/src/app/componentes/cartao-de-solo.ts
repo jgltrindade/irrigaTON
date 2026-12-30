@@ -111,6 +111,16 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
       box-sizing: content-box;
       padding-bottom: var(--raio-bloco);
     }
+    /* A sombra do palco na aba, que fica parecendo uma carta debaixo do bloco. Ela mora aqui porque o recorte
+       do palco cortaria a dele. Começa 1px para dentro, para não sobrar um fio claro entre os dois. */
+    .aba::after {
+      content: '';
+      position: absolute;
+      inset: calc(var(--aba) + 1px) 0 auto;
+      height: calc(var(--raio-bloco) * 2);
+      border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
+      box-shadow: var(--sombra-na-aba);
+    }
 
     .agua {
       position: absolute;
