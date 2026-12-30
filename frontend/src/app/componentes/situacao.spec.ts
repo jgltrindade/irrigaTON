@@ -45,11 +45,19 @@ describe('linhaDaRega', () => {
 
   it('diz o mais urgente: a falha, offline, o último comando e só então a regra desligada', () => {
     const semRegra = { ...parado, regaAutomatica: false };
-    const pedido = ligar(30);
+    const pedido = { ...ligar(30), respondidoEm: daqui(-2) };
     expect(linhaDaRega({ ...semRegra, online: false }, true, pedido, true, agora)?.texto).toBe('Não deu para enviar o pedido.');
     expect(linhaDaRega({ ...semRegra, online: false }, false, pedido, true, agora)?.texto).toContain('Offline');
     expect(linhaDaRega(semRegra, false, pedido, true, agora)?.curto).toBe('Confirmado: seu pedido, 30 s');
     expect(linhaDaRega(semRegra, false, undefined, true, agora)?.texto).toBe('Regra automática desligada.');
+  });
+
+  it('o retorno some depois de um tempo, e o que deu errado demora mais', () => {
+    const texto = (estado: Comando['estado'], desde: number) =>
+      linhaDaRega(parado, false, { ...ligar(30), estado, respondidoEm: daqui(-desde) }, true, agora)?.curto ?? null;
+    expect([texto('Confirmado', 7), texto('Confirmado', 9)]).toEqual(['Confirmado: seu pedido, 30 s', null]);
+    expect([texto('Recusado', 19), texto('Recusado', 21)]).toEqual(['Recusado: seu pedido, 30 s', null]);
+    expect([texto('SemResposta', 19), texto('SemResposta', 21)]).toEqual(['Sem resposta: seu pedido, 30 s', null]);
   });
 
   it('enquanto rega, a regra desligada espera', () => {

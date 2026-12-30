@@ -163,6 +163,27 @@ describe('FazendaStore, eventos durante a carga', () => {
     }
   });
 
+  it('a falha de um pedido some depois de um tempo; a de "Parar todos" fica até a próxima tentativa', async () => {
+    vi.useFakeTimers();
+    try {
+      Object.assign(TestBed.inject(ApiService), { comandarIrrigador: () => Promise.reject(new Error('fora do ar')) });
+      store.irrigadores.set([irrigador('irrigador-01', true)]);
+      await store.regar('irrigador-01', 10);
+      await store.pararTodos();
+      expect(Object.keys(store.falhas())).toEqual(['irrigador:irrigador-01', 'todos']);
+
+      // Outra falha recomeça a contagem
+      await vi.advanceTimersByTimeAsync(15_000);
+      await store.regar('irrigador-01', 10);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(Object.keys(store.falhas())).toContain('irrigador:irrigador-01');
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(Object.keys(store.falhas())).toEqual(['todos']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('se a carga falha, descarta o que chegou: sozinho, daria uma fazenda pela metade', async () => {
     FonteFalsa.atual.enviar('irrigador', irrigador('irrigador-02', true));
     fazenda.rejeitar(new Error('API fora'));

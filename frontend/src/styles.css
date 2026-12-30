@@ -92,6 +92,9 @@
   --enchendo-agua-funda: #69a9ff;
   --enchendo-tinta: #0b2447;
   --enchendo-tinta-suave: #1d3d6b;
+  --capsula-na-agua: #ffffff; /* a duração escolhida, na barra de rega */
+  --texto-na-capsula: #0b2447;
+  --sombra-da-barra: inset 0 1.5px 3px rgb(11 36 71 / 0.16);
 }
 
 /* Escuro: o TemaService põe data-tema no <html>, seguindo o sistema até a pessoa escolher */
@@ -155,6 +158,9 @@
   --enchendo-agua-funda: #17498a;
   --enchendo-tinta: #f2f7ff;
   --enchendo-tinta-suave: #c9dcf7;
+  --capsula-na-agua: #e9f1ff;
+  --texto-na-capsula: #0b2447;
+  --sombra-da-barra: inset 0 1.5px 3px rgb(0 0 0 / 0.5);
 }
 
 *,
@@ -289,6 +295,10 @@ select {
 [data-trocando-tema] *::after {
   transition-property: height, transform, opacity, max-width !important;
 }
+
+/* A saída de uma mensagem que já foi lida */
+.sumindo { animation: sumir 400ms var(--curva) forwards; }
+@keyframes sumir { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *,

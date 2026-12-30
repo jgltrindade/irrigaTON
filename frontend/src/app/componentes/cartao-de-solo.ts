@@ -66,8 +66,8 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
         @if (irrigador(); as i) {
           <app-botoes-de-rega [irrigadorId]="i.id" [nome]="solo().nome" [online]="i.online" [comFalha]="false" />
           <!-- Uma linha só, reservada, para o bloco não crescer quando o retorno aparece. O leitor de tela ouve o texto inteiro -->
-          <p [class]="'retorno tom-' + (linha()?.tom ?? 'neutro')" role="status" [title]="linha()?.texto ?? ''">
-            <span aria-hidden="true">{{ linha()?.curto }}</span><span class="sr-only">{{ linha()?.texto }}</span>
+          <p class="retorno" role="status" [title]="linha()?.texto ?? ''">
+            @if (linha(); as l) { <span [class]="'curto tom-' + l.tom" aria-hidden="true" animate.leave="sumindo">{{ l.curto }}</span><span class="sr-only">{{ l.texto }}</span> }
           </p>
         } @else {
           <p class="sem-irrigador">
@@ -259,7 +259,7 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
     }
     .sem-irrigador a { font-weight: 700; }
     .retorno { position: relative; margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
-    .retorno > :first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .retorno > .curto { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tom-bom { color: var(--bom); }
     .tom-critico { color: var(--critico); }
     .tom-atencao { color: var(--atencao); }
