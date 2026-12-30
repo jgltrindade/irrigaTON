@@ -19,10 +19,12 @@ import { PlantaDaCultura } from './planta-da-cultura';
         @for (t of tipos(); track t.tipo) {
           <span class="tipo"><app-icone-de-aparelho [tipo]="t.tipo" />{{ t.quantos > 1 ? t.quantos : '' }}<span class="sr-only">{{ t.nome }}</span></span>
         } @empty { Sem aparelhos }
-        @if (irrigador()?.regaAutomatica === false) { <span>Regra desligada</span> }
       </span>
     </span>
-    @if (offline(); as n) { <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> {{ n }} offline</span> }
+    <span class="agora">
+      @if (offline(); as n) { <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> {{ n }} offline</span> }
+      @if (irrigador()?.regaAutomatica === false) { <small title="Regra automática desligada">Sem regra</small> }
+    </span>
     <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
   `,
   styles: `

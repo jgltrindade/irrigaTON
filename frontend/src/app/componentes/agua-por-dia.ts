@@ -53,6 +53,7 @@ export type Periodo = string | 'semana' | null;
     .semana.ativo { background: var(--selecionado); color: var(--sobre-selecionado); }
 
     .colunas { display: flex; gap: 0.25rem; margin: 0.75rem -0.25rem 0; }
+    @media (max-width: 350px) { .colunas { gap: 0; } }
     .colunas button {
       flex: 1 1 0;
       min-width: 0;

@@ -343,10 +343,11 @@ aside ol {
   color: var(--tinta-suave);
 }
 
+/* O nome tem a linha toda, e o pedido divide a de baixo com o estado: as linhas têm sempre a mesma altura */
 .recentes li {
   display: grid;
-  grid-template-columns: 3rem 1fr auto;
-  gap: 0.6rem;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  gap: 0.1rem 0.6rem;
   align-items: center;
   padding: 0.6rem 0;
   border-top: 1px solid var(--linha);
@@ -358,7 +359,34 @@ aside ol {
   padding-top: 0;
 }
 
+.recentes li.suave {
+  display: block;
+}
+
+.recentes .texto {
+  display: contents;
+}
+
+.recentes .texto > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recentes .texto > :first-child {
+  grid-column: 2 / -1;
+}
+
+.recentes .texto > :last-child {
+  grid-area: 2 / 2;
+}
+
+.recentes .estado {
+  grid-area: 2 / 3;
+}
+
 .recentes time {
+  grid-row: 1 / 3;
   font-weight: 700;
   font-size: 0.875rem;
   color: var(--tinta-suave);
@@ -369,6 +397,17 @@ aside ol {
   color: var(--tinta);
   font-weight: 700;
   text-decoration: none;
+}
+
+@media (max-width: 350px) {
+  .recentes li {
+    grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+    column-gap: 0.4rem;
+  }
+
+  .recentes .estado {
+    font-size: 0.8125rem;
+  }
 }
 
 .recentes a:hover {

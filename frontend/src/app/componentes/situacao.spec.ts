@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Comando, Irrigador } from '../dados/modelos';
-import { estadoDoIrrigador, progressoDaRega, situacaoDaUmidade, situacaoDoPh } from './situacao';
+import { linhaDaRega, progressoDaRega, situacaoDaUmidade, situacaoDoPh } from './situacao';
 
 const agora = Date.parse('2026-12-19T12:00:00Z');
 const daqui = (segundos: number) => new Date(agora + segundos * 1000).toISOString();
@@ -36,21 +36,28 @@ describe('situação das medidas', () => {
   });
 });
 
-describe('estadoDoIrrigador', () => {
+describe('linhaDaRega', () => {
   const parado = irrigador({ ligado: false, desligaEm: null });
 
   it('normal não diz nada', () => {
-    expect(estadoDoIrrigador(parado, true, agora)).toBeNull();
+    expect(linhaDaRega(parado, false, undefined, true, agora)).toBeNull();
   });
 
-  it('offline vem antes de regando, e regando antes da regra desligada', () => {
-    expect(estadoDoIrrigador(irrigador({ online: false, regaAutomatica: false }), true, agora)?.texto).toBe('Offline');
-    expect(estadoDoIrrigador(irrigador({ regaAutomatica: false }), true, agora)?.texto).toBe('Desliga em 15 s');
-    expect(estadoDoIrrigador({ ...parado, regaAutomatica: false }, true, agora)?.texto).toBe('Regra desligada');
+  it('diz o mais urgente: a falha, offline, o último comando e só então a regra desligada', () => {
+    const semRegra = { ...parado, regaAutomatica: false };
+    const pedido = ligar(30);
+    expect(linhaDaRega({ ...semRegra, online: false }, true, pedido, true, agora)?.texto).toBe('Não deu para enviar o pedido.');
+    expect(linhaDaRega({ ...semRegra, online: false }, false, pedido, true, agora)?.texto).toContain('Offline');
+    expect(linhaDaRega(semRegra, false, pedido, true, agora)?.curto).toBe('Confirmado: seu pedido, 30 s');
+    expect(linhaDaRega(semRegra, false, undefined, true, agora)?.texto).toBe('Regra automática desligada.');
+  });
+
+  it('enquanto rega, a regra desligada espera', () => {
+    expect(linhaDaRega(irrigador({ regaAutomatica: false }), false, undefined, true, agora)).toBeNull();
   });
 
   it('sem sensor de umidade, a regra desligada não importa', () => {
-    expect(estadoDoIrrigador({ ...parado, regaAutomatica: false }, false, agora)).toBeNull();
+    expect(linhaDaRega({ ...parado, regaAutomatica: false }, false, undefined, false, agora)).toBeNull();
   });
 });
 

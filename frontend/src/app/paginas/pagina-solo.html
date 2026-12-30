@@ -43,17 +43,18 @@
 
         @if (irrigador) {
           <div class="regar">
-            <app-botoes-de-rega [irrigadorId]="irrigador.id" [nome]="solo.nome" [online]="irrigador.online" [grande]="true" />
-            @if (!ligado()) {
-              <form class="outra" (ngSubmit)="regarPor()">
-                <label for="outra-duracao">Outra duração</label>
-                <input id="outra-duracao" name="outra" type="number" inputmode="numeric" min="1"
-                       [max]="store.configuracao()?.duracaoMaximaSegundos ?? 300" [(ngModel)]="outra" placeholder="seg." />
-                <button type="submit" class="botao" [disabled]="!outra || !irrigador.online">Regar</button>
-              </form>
-            }
-            @if (retorno(); as r) { <p [class]="'retorno tom-' + r.tom" role="status">{{ r.texto }}</p> }
-            @if (!irrigador.online) { <p class="retorno suave">Offline: os comandos voltam quando ele reconectar.</p> }
+            <app-botoes-de-rega [irrigadorId]="irrigador.id" [nome]="solo.nome" [online]="irrigador.online" [grande]="true" [comFalha]="false" />
+            <!-- Enquanto rega, só fica desligado: sumir mudaria o tamanho do cartão -->
+            <form class="outra" (ngSubmit)="regarPor()">
+              <label for="outra-duracao">Outra duração</label>
+              <input id="outra-duracao" name="outra" type="number" inputmode="numeric" min="1" [disabled]="ligado()"
+                     [max]="store.configuracao()?.duracaoMaximaSegundos ?? 300" [(ngModel)]="outra" placeholder="seg." />
+              <button type="submit" class="botao" [disabled]="!outra || ligado() || !irrigador.online">Regar</button>
+            </form>
+            <!-- Uma linha só, reservada, como nos cartões da Fazenda -->
+            <p [class]="'retorno tom-' + (linha()?.tom ?? 'neutro')" role="status" [title]="linha()?.texto ?? ''">
+              <span aria-hidden="true">{{ linha()?.curto }}</span><span class="sr-only">{{ linha()?.texto }}</span>
+            </p>
           </div>
         } @else {
           <p class="regar suave">Este solo não tem irrigador: o painel só acompanha as medidas dele.</p>
@@ -76,7 +77,7 @@
             </div>
           }
 
-          <div>
+          <div class="chuva">
             <dt>Chuva nas próximas {{ store.previsao()?.horas ?? 6 }} h</dt>
             <dd>
               @if (store.previsao(); as p) {
@@ -99,7 +100,7 @@
                   <input type="checkbox" [checked]="irrigador.regaAutomatica" (change)="alternarRegra($event)" />
                   Regar sozinho quando o solo secar
                 </label>
-                <small>
+                <small class="sobre-a-regra">
                   @if (irrigador.regaAutomatica && umidade().total === 0) {
                     Sem sensor de umidade, a regra não tem como decidir: só os agendamentos e você regam este solo.
                   } @else if (irrigador.regaAutomatica) {
@@ -109,7 +110,6 @@
                     Só os agendamentos e você regam este solo.
                   }
                 </small>
-                @if (erro()) { <small class="erro-de-campo">{{ erro() }}</small> }
               </dd>
             </div>
           }

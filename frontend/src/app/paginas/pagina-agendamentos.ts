@@ -55,7 +55,6 @@ export class PaginaAgendamentos {
   protected readonly erros = signal<Record<string, string>>({});
   protected readonly erroGeral = signal<string | null>(null);
   protected readonly salvando = signal(false);
-  protected readonly aviso = signal<string | null>(null);
 
   protected readonly lista = computed(() =>
     [...this.store.agendamentos()].sort((a, b) =>
@@ -99,7 +98,7 @@ export class PaginaAgendamentos {
   private abrir(id: number) {
     this.erros.set({});
     this.erroGeral.set(null);
-    this.aviso.set(null);
+    this.store.recado.set(null);
     this.editando.set(id);
     window.scrollTo({ top: 0 });
   }
@@ -162,7 +161,7 @@ export class PaginaAgendamentos {
     try {
       const salvo = await this.api.salvarAgendamento(pedido, id || undefined);
       this.store.atualizarLocal(salvo);
-      this.aviso.set(`${id ? 'Agendamento salvo' : 'Agendamento criado'}: ${salvo.nome}.`);
+      this.store.recado.set({ texto: `${id ? 'Agendamento salvo' : 'Agendamento criado'}: ${salvo.nome}.`, erro: false });
       this.editando.set(null);
     } catch (e) {
       const porCampo = errosPorCampo(e);
@@ -179,16 +178,16 @@ export class PaginaAgendamentos {
       this.store.atualizarLocal(await this.api.salvarAgendamento({ ...pedidoDe(a), ativo: caixa.checked }, a.id));
     } catch (e) {
       caixa.checked = a.ativo;
-      this.aviso.set(mensagemDeErro(e));
+      this.store.recado.set({ texto: mensagemDeErro(e), erro: true });
     }
   }
 
   protected async executar(a: Agendamento) {
     try {
       await this.api.executarAgendamento(a.id);
-      this.aviso.set(`${a.nome} vai rodar nos próximos segundos. As decisões aparecem na página de cada solo.`);
+      this.store.recado.set({ texto: `${a.nome} vai rodar nos próximos segundos. As decisões aparecem na página de cada solo.`, erro: false });
     } catch (e) {
-      this.aviso.set(mensagemDeErro(e));
+      this.store.recado.set({ texto: mensagemDeErro(e), erro: true });
     }
   }
 
@@ -198,9 +197,9 @@ export class PaginaAgendamentos {
       await this.api.excluirAgendamento(a.id);
       this.store.agendamentos.update((lista) => lista.filter((x) => x.id !== a.id));
       if (this.editando() === a.id) this.editando.set(null);
-      this.aviso.set(`Agendamento ${a.nome} excluído.`);
+      this.store.recado.set({ texto: `Agendamento ${a.nome} excluído.`, erro: false });
     } catch (e) {
-      this.aviso.set(mensagemDeErro(e));
+      this.store.recado.set({ texto: mensagemDeErro(e), erro: true });
     }
   }
 }

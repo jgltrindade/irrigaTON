@@ -8,7 +8,7 @@ import { AvisosDaFazenda } from './avisos-da-fazenda';
 
 const comando = { id: 'c1', irrigadorId: 'irrigador-02' };
 const AVISOS = [
-  { chave: 'a', tom: 'critico', texto: 'Feijão está com o irrigador offline', detalhe: 'Sem contato.', soloId: 10, acao: { tipo: 'abrir' } },
+  { chave: 'a', tom: 'critico', curto: 'Irrigador offline', texto: 'Feijão está com o irrigador offline', detalhe: 'Sem contato.', soloId: 10, acao: { tipo: 'abrir' } },
   { chave: 'b', tom: 'atencao', texto: 'Alface não confirmou o pedido', detalhe: 'Sem resposta.', soloId: 5, acao: { tipo: 'repetir', comando } },
   { chave: 'c', tom: 'atencao', texto: 'Abóbora não tem nenhum aparelho', detalhe: 'Associe um.', soloId: 8, acao: { tipo: 'cadastro' } },
 ] as unknown as Pendencia[];
@@ -40,7 +40,7 @@ describe('AvisosDaFazenda', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: FazendaStore, useValue: { pendencias, repetir, pararTodos, falhas, regando, enviando: signal(new Set()), nomeDoIrrigador: signal(new Map()) } },
+        { provide: FazendaStore, useValue: { pendencias, repetir, pararTodos, falhas, regando, enviando: signal(new Set()), nomeDoIrrigador: signal(new Map()), nomeDoSolo: signal(new Map([[10, 'Feijão']])) } },
       ],
     });
   });
@@ -49,7 +49,7 @@ describe('AvisosDaFazenda', () => {
     const { el } = await montar(AVISOS);
     const linha = el.querySelector('button.linha')!;
     expect(linha.textContent).toContain('3');
-    expect(linha.textContent).toContain('Feijão está com o irrigador offline');
+    expect(linha.textContent).toContain('Feijão: irrigador offline');
     expect(el.querySelectorAll('li').length).toBe(0);
   });
 

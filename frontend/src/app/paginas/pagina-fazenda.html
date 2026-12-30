@@ -74,7 +74,7 @@
               <span class="conta">{{ plural(g.total, 'solo', 'solos') }}</span>
               @if (g.agua; as agua) { <span class="conta" title="Água que o setor recebeu hoje">Hoje {{ agua }}</span> }
               @if (g.id !== null && g.rega) {
-                <app-botoes-de-rega class="do-setor" [setorId]="g.id" [nome]="'o setor ' + g.nome" />
+                <app-botoes-de-rega class="do-setor" [setorId]="g.id" [nome]="'o setor ' + g.nome" [comFalha]="false" />
               }
             </header>
 

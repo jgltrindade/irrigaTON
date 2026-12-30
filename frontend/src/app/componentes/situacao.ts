@@ -31,17 +31,20 @@ export function situacaoDoPh(valor: number | null, faixa: FaixaDePh): SituacaoDa
 }
 
 /**
- * O que há de diferente no irrigador agora: offline, regando ou sem a regra automática. Nulo quando está tudo normal.
+ * O que a linha embaixo dos botões de rega diz, do mais urgente ao menos: o pedido que não saiu, offline, o caminho do
+ * último comando ou a regra desligada. Nulo quando está tudo normal. É uma linha só, para o cartão não mudar de tamanho.
  * Sem sensor de umidade a regra não decide nada, então não importa se está desligada.
  */
-export function estadoDoIrrigador(
-  irrigador: Irrigador, medeUmidade: boolean, agora: number,
-): { tom: Tom; texto: string } | null {
-  if (!irrigador.online) return { tom: 'critico', texto: 'Offline' };
-  if (irrigadorLigado(irrigador, agora)) {
-    return { tom: 'andamento', texto: irrigador.desligaEm ? `Desliga ${daquiAQuanto(irrigador.desligaEm, agora)}` : 'Regando' };
+export function linhaDaRega(
+  irrigador: Irrigador, falhou: boolean, ultimo: Comando | undefined, medeUmidade: boolean, agora: number,
+): Retorno | null {
+  if (falhou) return { tom: 'critico', texto: 'Não deu para enviar o pedido.', curto: 'Não deu para enviar o pedido.' };
+  if (!irrigador.online) return { tom: 'neutro', texto: 'Offline: os comandos voltam quando ele reconectar.', curto: 'Offline: sem comandos agora.' };
+  const retorno = retornoDoComando(ultimo, agora);
+  if (retorno) return retorno;
+  if (medeUmidade && !irrigador.regaAutomatica && !irrigadorLigado(irrigador, agora)) {
+    return { tom: 'atencao', texto: 'Regra automática desligada.', curto: 'Regra automática desligada.' };
   }
-  if (medeUmidade && !irrigador.regaAutomatica) return { tom: 'atencao', texto: 'Regra desligada' };
   return null;
 }
 
@@ -53,19 +56,25 @@ export function descreverSensores(u: MediaDosSensores): string {
 }
 
 const QUEM = { Manual: 'Você pediu', Regra: 'A regra pediu', Agendamento: 'Um agendamento pediu' } as const;
+const DE_QUEM = { Manual: 'seu pedido', Regra: 'regra', Agendamento: 'agendamento' } as const;
+
+/** O texto inteiro e a versão que cabe numa linha do cartão. */
+export interface Retorno { tom: Tom; texto: string; curto: string }
 
 /** O caminho do último comando, numa frase curta, enquanto ainda é novidade (1 min). */
-export function retornoDoComando(c: Comando | undefined, agora: number): { tom: Tom; texto: string } | null {
+export function retornoDoComando(c: Comando | undefined, agora: number): Retorno | null {
   if (!c) return null;
   const desde = Date.parse(c.respondidoEm ?? c.criadoEm);
   if (agora - desde > 60_000) return null;
 
+  // O resultado vem primeiro: no cartão mais estreito, é o que não pode sumir
+  const curto = `${DE_QUEM[c.origem]}${c.acao === 'Ligar' ? `, ${formatarDuracao(c.duracaoSegundos ?? 0)}` : ' para parar'}`;
   const pedido = c.acao === 'Ligar' ? `${QUEM[c.origem]} ${formatarDuracao(c.duracaoSegundos ?? 0)} de rega` : `${QUEM[c.origem]} para parar`;
   switch (c.estado) {
-    case 'Confirmado': return { tom: 'bom', texto: `${pedido}: confirmado.` };
-    case 'Recusado': return { tom: 'critico', texto: `${pedido}: recusado${c.erro ? `, ${c.erro}` : ''}.` };
-    case 'SemResposta': return { tom: 'atencao', texto: `${pedido}: o irrigador não respondeu.` };
-    default: return { tom: 'andamento', texto: `${pedido}: esperando o irrigador.` };
+    case 'Confirmado': return { tom: 'bom', texto: `${pedido}: confirmado.`, curto: `Confirmado: ${curto}` };
+    case 'Recusado': return { tom: 'critico', texto: `${pedido}: recusado${c.erro ? `, ${c.erro}` : ''}.`, curto: `Recusado: ${curto}` };
+    case 'SemResposta': return { tom: 'atencao', texto: `${pedido}: o irrigador não respondeu.`, curto: `Sem resposta: ${curto}` };
+    default: return { tom: 'andamento', texto: `${pedido}: esperando o irrigador.`, curto: `Esperando: ${curto}` };
   }
 }
 

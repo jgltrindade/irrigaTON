@@ -143,12 +143,6 @@ label:has(> input[type='radio']) {
   gap: 0.5rem 1rem;
 }
 
-.aviso {
-  min-height: 1.5em;
-  margin-bottom: 0.5rem;
-  color: var(--tinta-suave);
-}
-
 .lista {
   list-style: none;
   margin: 0;
@@ -185,6 +179,11 @@ label:has(> input[type='radio']) {
   align-items: center;
   gap: 0.25rem 0.75rem;
   margin: 0.35rem 0;
+}
+
+/* Sempre na linha de baixo: pausar troca a etiqueta por uma mais curta, e o cartão fica do mesmo tamanho */
+.vez small {
+  flex-basis: 100%;
 }
 
 .pausado h2,

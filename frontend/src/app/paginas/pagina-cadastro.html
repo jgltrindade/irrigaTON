@@ -126,8 +126,8 @@
                   <span class="quem">
                     <strong>{{ g.nome }}</strong>
                     <span class="detalhe">{{ plural(g.solos.length, 'solo', 'solos') }}, {{ plural(resumo?.aparelhos ?? 0, 'aparelho', 'aparelhos') }}</span>
-                    @if (resumo?.offline; as n) { <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> {{ n }} offline</span> }
                   </span>
+                  @if (resumo?.offline; as n) { <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> {{ n }} offline</span> }
                   <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
                 </button>
               </h2>

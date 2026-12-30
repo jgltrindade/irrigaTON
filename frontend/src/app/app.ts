@@ -4,6 +4,7 @@ import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Rout
 import { ambiente } from './ambiente';
 import { ChuvaFlutuante } from './componentes/chuva-flutuante';
 import { FundoQueDesliza } from './componentes/fundo-que-desliza';
+import { Recado } from './componentes/recado';
 import { TelaDeEntrada } from './componentes/tela-de-entrada';
 import { AcessoService } from './dados/acesso';
 import { FazendaStore } from './dados/fazenda.store';
@@ -14,7 +15,7 @@ const secaoDe = (url: string) => url.split(/[?#]/)[0].split('/')[1] ?? '';
 
 @Component({
   selector: 'app-root',
-  imports: [ChuvaFlutuante, FundoQueDesliza, RouterLink, RouterOutlet, TelaDeEntrada],
+  imports: [ChuvaFlutuante, FundoQueDesliza, Recado, RouterLink, RouterOutlet, TelaDeEntrada],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
