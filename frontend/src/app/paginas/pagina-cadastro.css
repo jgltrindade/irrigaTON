@@ -36,7 +36,7 @@ h1 {
   background: none;
   font-weight: 750;
   cursor: pointer;
-  transition: background-color 160ms var(--curva), color 160ms var(--curva);
+  transition: color 180ms 50ms;
 }
 
 .abas span {
@@ -46,7 +46,6 @@ h1 {
 }
 
 .capsulas {
-  position: relative; /* a conta de rolar até a cápsula escolhida parte daqui */
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
@@ -57,17 +56,15 @@ h1 {
   padding: 0 1rem;
   border: 0;
   border-radius: 999px;
-  background: var(--painel);
-  box-shadow: var(--sombra);
+  background: none;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 160ms var(--curva), color 160ms var(--curva);
+  transition: color 180ms 50ms;
 }
 
 .abas .ativo,
 .capsulas .ativo {
-  background: var(--selecionado);
   color: var(--sobre-selecionado);
 }
 

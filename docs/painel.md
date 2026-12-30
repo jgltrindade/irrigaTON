@@ -61,6 +61,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `capsulas-do-tempo` | As mesmas 12 h em cápsulas, uma por hora, com a de agora maior: o sol sobe e desce, a chuva enche a dela e uma gota marca as regas agendadas |
 | `vista-do-tempo` | A troca entre o relógio e as cápsulas: o anel se desenrola como uma fita (a conta está em `do-relogio-a-capsula.ts`). A escolha fica no navegador |
 | `desenho-do-tempo` | O sol, a lua, as nuvens e a chuva, no traço dos cubos |
+| `fundo-que-desliza` | O fundo da opção escolhida, que desliza até a nova nos seletores e nas cápsulas (seções, Solos e Aparelhos, setores, filtros e tempo). Só usa transforms, para não engasgar enquanto a página nova é montada |
 | `folha-do-pe` | O painel que sobe do pé da tela, usado pelos avisos, pela chuva e pelo Cadastro. Em telas largas, entra pela direita |
 | `painel-do-cadastro` | Tudo o que se faz com um solo, um aparelho ou um setor: ver, associar, criar, editar e excluir. As telas de dentro se empilham, e a seta volta uma |
 | `linha-de-solo`, `linha-de-aparelho` | Cada solo e cada aparelho numa linha das listas do Cadastro, com o estilo comum em `linha-do-cadastro.css` |

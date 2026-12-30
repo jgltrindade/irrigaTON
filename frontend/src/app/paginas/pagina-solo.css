@@ -195,20 +195,13 @@ section > h2 {
   min-height: 2.5rem;
   padding: 0.4rem 1rem;
   border-radius: 999px;
-  background: var(--painel);
-  box-shadow: var(--sombra);
   color: var(--tinta);
   text-decoration: none;
   font-weight: 700;
-  transition: background-color 160ms var(--curva);
-}
-
-.vizinhos a:hover:not(.atual) {
-  background: var(--painel-2);
+  transition: color 180ms 50ms;
 }
 
 .vizinhos a.atual {
-  background: var(--selecionado);
   color: var(--sobre-selecionado);
 }
 

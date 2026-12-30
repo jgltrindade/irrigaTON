@@ -4,6 +4,7 @@ import { AguaDosSetores } from '../componentes/agua-dos-setores';
 import { AvisosDaFazenda } from '../componentes/avisos-da-fazenda';
 import { BotoesDeRega, formatarDuracao } from '../componentes/botoes-de-rega';
 import { CartaoDeSolo } from '../componentes/cartao-de-solo';
+import { FundoQueDesliza } from '../componentes/fundo-que-desliza';
 import { IconeDeEstado, Tom } from '../componentes/icone-de-estado';
 import { PrevisaoDoTempo } from '../componentes/previsao-do-tempo';
 import { TrocaDeVista } from '../componentes/vista-do-tempo';
@@ -42,7 +43,7 @@ const emLista = (nomes: string[]) => `${nomes.slice(0, -1).join(', ')} e ${nomes
 
 @Component({
   selector: 'app-pagina-fazenda',
-  imports: [AguaDosSetores, AvisosDaFazenda, BotoesDeRega, CartaoDeSolo, IconeDeEstado, PrevisaoDoTempo, RouterLink, TrocaDeVista],
+  imports: [AguaDosSetores, AvisosDaFazenda, BotoesDeRega, CartaoDeSolo, FundoQueDesliza, IconeDeEstado, PrevisaoDoTempo, RouterLink, TrocaDeVista],
   templateUrl: './pagina-fazenda.html',
   styleUrl: './pagina-fazenda.css',
 })
@@ -73,7 +74,7 @@ export class PaginaFazenda {
     const botao = alvo as HTMLElement | null;
     const fileira = botao?.parentElement;
     if (botao && fileira) {
-      const meio = botao.offsetLeft - fileira.offsetLeft - (fileira.clientWidth - botao.offsetWidth) / 2;
+      const meio = botao.offsetLeft - (fileira.clientWidth - botao.offsetWidth) / 2;
       fileira.scrollTo?.({ left: meio, behavior: 'smooth' });
     }
     // Só depois de a lista trocar: antes, a página ainda tem a altura da aba anterior

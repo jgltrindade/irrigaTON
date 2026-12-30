@@ -2,7 +2,7 @@
   <h1>Cadastro</h1>
 
   @if (store.carregado()) {
-    <div class="abas" role="group" aria-label="O que listar">
+    <div class="abas" appFundoQueDesliza role="group" aria-label="O que listar">
       <button type="button" [class.ativo]="aba() === 'solos'" [attr.aria-pressed]="aba() === 'solos'" (click)="escolherAba('solos')">
         Solos <span>{{ store.solos().length }}</span>
       </button>
@@ -14,7 +14,7 @@
     <!-- No celular, ficam presas embaixo do header: dá para trocar de qualquer ponto da lista -->
     @if (aba() === 'aparelhos') {
       <div class="preso">
-        <div class="capsulas" role="group" aria-label="Que aparelhos">
+        <div class="capsulas soltas" appFundoQueDesliza role="group" aria-label="Que aparelhos">
           @for (f of filtros(); track f.id) {
             <button type="button" [class.ativo]="filtro() === f.id" [attr.aria-pressed]="filtro() === f.id" (click)="escolherFiltro(f.id)">
               {{ f.nome }}@if (f.id !== 'todos') { {{ f.quantos }} }
@@ -24,7 +24,7 @@
       </div>
     } @else if (grupos().length > 1) {
       <div class="preso">
-        <div class="capsulas" role="group" aria-label="Setor">
+        <div class="capsulas soltas" appFundoQueDesliza role="group" aria-label="Setor">
           <button type="button" [class.ativo]="setor() === 'todos'" [attr.aria-pressed]="setor() === 'todos'" (click)="escolherSetor('todos')">Todos</button>
           @for (g of grupos(); track g.id) {
             <button type="button" [class.ativo]="setor() === g.id" [attr.aria-pressed]="setor() === g.id" (click)="escolherSetor(g.id)">{{ g.nome }}</button>

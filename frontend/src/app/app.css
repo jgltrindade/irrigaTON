@@ -73,6 +73,8 @@ app-chuva-flutuante {
 }
 
 nav {
+  --cor-do-fundo: var(--painel);
+  --sombra-do-fundo: drop-shadow(0 1px 1.5px rgb(21 23 28 / 0.14));
   display: flex;
   gap: 2px;
   margin: 0 auto;
@@ -92,7 +94,7 @@ nav a {
   font-size: 0.9375rem;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 160ms var(--curva), color 160ms var(--curva), box-shadow 160ms var(--curva);
+  transition: color 240ms;
 }
 
 nav svg {
@@ -117,13 +119,11 @@ nav a:hover {
 
 nav a.ativo {
   color: var(--tinta);
-  background: var(--painel);
-  box-shadow: 0 1px 3px rgb(21 23 28 / 0.12);
 }
 
-:root[data-tema='escuro'] nav a.ativo {
-  background: var(--linha);
-  box-shadow: none;
+:root[data-tema='escuro'] nav {
+  --cor-do-fundo: var(--linha);
+  --sombra-do-fundo: none;
 }
 
 /* Na tela de entrada não há seções entre a logo e os botões */
@@ -318,7 +318,11 @@ nav a.ativo {
     position: static;
   }
 
+  /* A largura é a de "Agendamentos" aberto, a maior: a barra e a chuva ficam paradas, só o que está dentro anda */
   nav {
+    box-sizing: border-box;
+    flex: none;
+    width: 17.9rem;
     margin: 0;
     box-shadow: 0 0 0 5px var(--painel), 0 1px 2px 5px rgb(21 23 28 / 0.06), 0 10px 30px 5px rgb(21 23 28 / 0.12);
   }
@@ -328,11 +332,11 @@ nav a.ativo {
   }
 
   nav a {
+    flex: 1;
+    justify-content: center;
     gap: 0;
     height: 2.875rem;
-    padding: 0 0.95rem;
-    transition: background-color 220ms var(--curva), color 220ms var(--curva), box-shadow 220ms var(--curva),
-      gap 260ms var(--curva), padding 260ms var(--curva);
+    padding: 0;
   }
 
   nav .icone {
@@ -344,19 +348,25 @@ nav a.ativo {
     height: 1.25rem;
   }
 
+  /* O nome não ocupa lugar até a seção ser a atual: aí aparece enquanto a cápsula se abre embaixo dele */
   .rotulo {
-    max-width: 0;
-    overflow: hidden;
-    transition: max-width 320ms var(--curva);
+    width: 0;
+    margin: 0 -0.5rem 0 0.5rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 90ms;
   }
 
   nav a.ativo {
-    gap: 0.5rem;
+    flex: none;
     padding: 0 1.15rem 0 1rem;
   }
 
   nav a.ativo .rotulo {
-    max-width: 9rem;
+    width: auto;
+    margin-right: 0;
+    opacity: 1;
+    transition: opacity 260ms 140ms;
   }
 
   /* O conteúdo some suave atrás da cápsula, sem uma faixa dura */
@@ -407,19 +417,34 @@ nav a.ativo {
     gap: 1.125rem;
   }
 
-  nav a {
-    padding: 0 0.75rem;
+  nav {
+    width: 16.1rem;
+  }
+
+  .rotulo {
+    margin: 0 -0.4rem 0 0.4rem;
   }
 
   nav a.ativo {
-    gap: 0.4rem;
     padding: 0 0.9rem 0 0.8rem;
     font-size: 0.875rem;
   }
 }
 
-/* Nos celulares mais estreitos, nem o "Ao vivo" cabe com o nome e os dois botões */
+/* Nos celulares mais estreitos, a barra se aperta mais, e nem o "Ao vivo" cabe com o nome e os dois botões */
 @media (max-width: 350px) {
+  .pe {
+    gap: 0.9rem;
+  }
+
+  nav {
+    width: 14.3rem;
+  }
+
+  nav a.ativo {
+    padding: 0 0.65rem 0 0.6rem;
+  }
+
   .topo:has(.sair) .marca span {
     position: absolute;
     clip-path: inset(50%);

@@ -1,4 +1,5 @@
 import { Component, ElementRef, afterNextRender, computed, effect, inject, Injector, input, numberAttribute, signal, untracked, viewChild } from '@angular/core';
+import { FundoQueDesliza } from '../componentes/fundo-que-desliza';
 import { LinhaDeAparelho } from '../componentes/linha-de-aparelho';
 import { LinhaDeSolo } from '../componentes/linha-de-solo';
 import { PainelDoCadastro } from '../componentes/painel-do-cadastro';
@@ -21,7 +22,7 @@ type Aba = 'solos' | 'aparelhos';
  */
 @Component({
   selector: 'app-pagina-cadastro',
-  imports: [IconeDeEstado, LinhaDeAparelho, LinhaDeSolo, PainelDoCadastro, PlantaDaCultura, Recado],
+  imports: [FundoQueDesliza, IconeDeEstado, LinhaDeAparelho, LinhaDeSolo, PainelDoCadastro, PlantaDaCultura, Recado],
   templateUrl: './pagina-cadastro.html',
   styleUrl: './pagina-cadastro.css',
 })
@@ -139,7 +140,7 @@ export class PaginaCadastro {
       if (lista && lista.getBoundingClientRect().top < parseFloat(getComputedStyle(lista).scrollMarginTop || '0')) lista.scrollIntoView({ block: 'start' });
       const fileira = this.pagina.querySelector<HTMLElement>('.capsulas');
       const ativa = fileira?.querySelector<HTMLElement>('.ativo');
-      if (fileira && ativa) fileira.scrollLeft = ativa.offsetLeft - (fileira.clientWidth - ativa.offsetWidth) / 2;
+      if (fileira && ativa) fileira.scrollTo?.({ left: ativa.offsetLeft - (fileira.clientWidth - ativa.offsetWidth) / 2, behavior: 'smooth' });
     });
   }
 

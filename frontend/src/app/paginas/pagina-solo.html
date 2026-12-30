@@ -9,7 +9,7 @@
       </p>
       <h1>{{ solo.nome }} @if (solo.cultura) { <span class="cultura">{{ solo.cultura }}</span> }</h1>
       @if (vizinhos().length > 1) {
-        <nav class="vizinhos" [attr.aria-label]="setor() ? 'Solos de ' + setor() : 'Solos sem setor'">
+        <nav class="vizinhos soltas" appFundoQueDesliza [attr.aria-label]="setor() ? 'Solos de ' + setor() : 'Solos sem setor'">
           @for (v of vizinhos(); track v.id) {
             <a [routerLink]="['/solos', v.id]" [class.atual]="v.id === solo.id"
                [attr.aria-current]="v.id === solo.id ? 'page' : null">{{ v.nome }}</a>

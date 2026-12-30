@@ -16,7 +16,7 @@
     <!-- Título e setores como abas -->
     <div class="cabeca" #cabeca>
       <h1>Fazenda</h1>
-      <div class="abas" role="group" aria-label="Setor">
+      <div class="abas soltas" appFundoQueDesliza role="group" aria-label="Setor">
         <button type="button" [class.ativo]="aba() === 'todos'" [attr.aria-pressed]="aba() === 'todos'" (click)="abrirAba('todos', $event.currentTarget)">Todos</button>
         @for (a of abas(); track a.id) {
           <button type="button" [class.ativo]="aba() === a.id" [attr.aria-pressed]="aba() === a.id" (click)="abrirAba(a.id, $event.currentTarget)">{{ a.nome }}</button>

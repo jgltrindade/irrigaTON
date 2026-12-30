@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AguaPorDia, Periodo } from '../componentes/agua-por-dia';
 import { BotoesDeRega } from '../componentes/botoes-de-rega';
+import { FundoQueDesliza } from '../componentes/fundo-que-desliza';
 import { GraficoDoSolo } from '../componentes/grafico-do-solo';
 import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ListaDeDecisoes } from '../componentes/lista-de-decisoes';
@@ -22,7 +23,7 @@ import { Relogio } from '../dados/relogio';
 /** Um solo de perto: a umidade média e o pH dos seus sensores, o histórico e, se tiver irrigador, o controle. */
 @Component({
   selector: 'app-pagina-solo',
-  imports: [AguaPorDia, BotoesDeRega, FormsModule, GraficoDoSolo, IconeDeEstado, ListaDeDecisoes, MedidorDeSolo, RouterLink, TabelaDeComandos],
+  imports: [AguaPorDia, BotoesDeRega, FormsModule, FundoQueDesliza, GraficoDoSolo, IconeDeEstado, ListaDeDecisoes, MedidorDeSolo, RouterLink, TabelaDeComandos],
   templateUrl: './pagina-solo.html',
   styleUrl: './pagina-solo.css',
 })
