@@ -1,4 +1,4 @@
-import { DestroyRef, Directive, ElementRef, afterNextRender, inject, input } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, afterNextRender, inject, input, output } from '@angular/core';
 
 /** Uma mola sem balanço: sai devagar, corre e assenta. Guarda a distância e a velocidade em relação ao destino, em px e px/s. */
 export interface Mola { destino: number; falta: number; velocidade: number; forca: number }
@@ -24,6 +24,12 @@ const DURACAO_S = 0.6;
 const QUADROS = 36;
 
 interface Lugar { esquerda: number; direita: number; topo: number; altura: number }
+/** Onde a cápsula está enquanto o dedo a leva: a opção mais perto e as pontas dela, em px a partir do começo do grupo. */
+export interface Arrasto { indice: number; esquerda: number; direita: number }
+
+/** Quanto o dedo anda, em px, até um toque virar arraste. */
+const FOLGA_DO_TOQUE = 5;
+
 interface Molas { esquerda: Mola; direita: Mola; topo: Mola }
 
 const parada = (destino: number): Mola => ({ destino, falta: 0, velocidade: 0, forca: ATRAS });
@@ -35,11 +41,17 @@ const parada = (destino: number): Mola => ({ destino, falta: 0, velocidade: 0, f
  * Só há transforms, que o navegador anima fora da thread da página: o deslize não engasga enquanto a página nova é montada.
  * Para esticar sem deformar os cantos, a cápsula é o que duas cápsulas compridas têm em comum: a de fora termina na ponta
  * direita e a de dentro começa na esquerda.
+ *
+ * Com arrastavel, dá para segurar a cápsula e levá-la: ela segue o dedo e, ao soltar, encaixa na opção mais perto.
+ * Quem usa a diretiva marca essa opção como escolhida a cada (arrasto).
  */
 @Directive({ selector: '[appFundoQueDesliza]', host: { class: 'com-fundo' } })
 export class FundoQueDesliza {
   /** Quanto o fundo é menor do que a opção, de cada lado, em px. */
   readonly folga = input(0);
+  readonly arrastavel = input(false);
+  /** A cada passo do dedo; nulo quando solta. */
+  readonly arrasto = output<Arrasto | null>();
 
   private readonly grupo = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly fundo = document.createElement('span');
@@ -51,6 +63,9 @@ export class FundoQueDesliza {
   private molas: Molas | null = null;
   private largura = 0;
   private animacoes: Animation[] = [];
+  /** O dedo na cápsula: de onde ele saiu e, depois da folga, quanto a cápsula fica à esquerda dele. */
+  private dedo: { id: number; inicio: number; distancia: number | null } | null = null;
+  private arrastou = false;
   /** Onde cada opção estava: na barra do celular, elas mudam de lugar quando a escolhida abre com o nome. */
   private lugares = new Map<HTMLElement, number>();
 
@@ -62,7 +77,9 @@ export class FundoQueDesliza {
 
     let mudancas: MutationObserver | undefined;
     let tamanhos: ResizeObserver | undefined;
+    const ouvir = new AbortController();
     afterNextRender(() => {
+      if (this.arrastavel()) this.ouvirODedo(ouvir.signal);
       this.grupo.prepend(this.fundo);
       this.acompanhar();
       if (typeof ResizeObserver === 'function') tamanhos = new ResizeObserver(() => this.acompanhar());
@@ -79,6 +96,7 @@ export class FundoQueDesliza {
       mudancas.observe(this.grupo, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-current'] });
     });
     inject(DestroyRef).onDestroy(() => {
+      ouvir.abort();
       mudancas?.disconnect();
       tamanhos?.disconnect();
     });
@@ -88,7 +106,83 @@ export class FundoQueDesliza {
     return [...this.grupo.children].filter((e): e is HTMLElement => e !== this.fundo);
   }
 
+  private ouvirODedo(signal: AbortSignal) {
+    const g = this.grupo;
+    g.addEventListener('pointerdown', (e) => {
+      this.arrastou = false;
+      const opcao = (e.target as Element).closest('button');
+      if (this.dedo || !e.isPrimary || e.button !== 0 || !opcao || opcao !== this.escolhida || opcao.disabled) return;
+      this.dedo = { id: e.pointerId, inicio: e.clientX, distancia: null };
+    }, { signal });
+    g.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.dedo?.id) this.levar(e.clientX);
+    }, { signal });
+    for (const fim of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      g.addEventListener(fim, (e) => {
+        // Ao passar a captura para o grupo, a opção também avisa que a perdeu: essa não conta
+        if (e.pointerId === this.dedo?.id && (fim !== 'lostpointercapture' || e.target === g)) this.soltar();
+      }, { signal });
+    }
+    // Sem a captura, o dedo que sai antes da folga soltaria fora do grupo, sem aviso
+    g.addEventListener('pointerleave', () => {
+      if (this.dedo?.distancia === null) this.dedo = null;
+    }, { signal });
+    // O fim de um arraste não é um toque na opção que ficou embaixo do dedo
+    g.addEventListener('click', (e) => {
+      if (!this.arrastou) return;
+      this.arrastou = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }, { signal, capture: true });
+  }
+
+  private levar(x: number) {
+    const dedo = this.dedo!;
+    if (!this.lugar || !this.molas) return;
+    if (dedo.distancia === null) {
+      if (Math.abs(x - dedo.inicio) < FOLGA_DO_TOQUE) return;
+      // Pega a cápsula onde ela está agora, mesmo no meio de um deslize
+      const decorrido = this.animacoes[0]?.playState === 'running' ? Number(this.animacoes[0].currentTime ?? 0) / 1000 : DURACAO_S * 9;
+      dedo.distancia = x - onde(this.molas.esquerda, decorrido);
+      this.arrastou = true;
+      this.grupo.setPointerCapture?.(dedo.id);
+      this.grupo.classList.add('arrastando');
+    }
+    const moldura = this.grupo.getBoundingClientRect();
+    const folga = this.folga();
+    const opcoes = this.opcoes().map((o) => {
+      const r = o.getBoundingClientRect();
+      return { esquerda: r.left - moldura.left + folga, direita: r.right - moldura.left - folga };
+    });
+    const largura = this.lugar.direita - this.lugar.esquerda;
+    const esquerda = Math.max(opcoes[0].esquerda, Math.min(x - dedo.distancia, opcoes[opcoes.length - 1].direita - largura));
+    const meio = esquerda + largura / 2;
+    const longe = opcoes.map((o) => Math.abs((o.esquerda + o.direita) / 2 - meio));
+
+    this.animacoes.forEach((a) => a.cancel());
+    this.animacoes = [];
+    this.lugar = { ...this.lugar, esquerda, direita: esquerda + largura };
+    this.molas = { esquerda: parada(esquerda), direita: parada(esquerda + largura), topo: parada(this.lugar.topo) };
+    this.desenhar(this.molas, this.lugar.altura, moldura.width);
+    this.arrasto.emit({ indice: longe.indexOf(Math.min(...longe)), esquerda, direita: esquerda + largura });
+  }
+
+  private soltar() {
+    const arrastava = this.dedo!.distancia !== null;
+    this.dedo = null;
+    if (!arrastava) return;
+    this.grupo.classList.remove('arrastando');
+    this.arrasto.emit(null);
+    // De onde o dedo a deixou, a cápsula desliza até a opção, mesmo que seja a de antes
+    this.escolhida = null;
+    this.acompanhar();
+    // O clique vem logo depois de soltar, quando vem
+    setTimeout(() => (this.arrastou = false));
+  }
+
   private acompanhar() {
+    // Na mão da pessoa, quem manda é o dedo
+    if (this.dedo && this.dedo.distancia !== null) return;
     const opcoes = this.opcoes();
     const nova = opcoes.find((o) => o.getAttribute('aria-pressed') === 'true' || o.getAttribute('aria-current') === 'page') ?? null;
     // Tudo é lido antes de mexer: onde as coisas estão na tela agora, no meio do caminho ou não

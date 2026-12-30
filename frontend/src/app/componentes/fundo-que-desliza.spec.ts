@@ -1,6 +1,6 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FundoQueDesliza, Mola, desviar, onde } from './fundo-que-desliza';
+import { Arrasto, FundoQueDesliza, Mola, desviar, onde } from './fundo-que-desliza';
 
 describe('a mola do fundo que desliza', () => {
   const mola: Mola = { destino: 100, falta: -100, velocidade: 0, forca: 20 };
@@ -27,13 +27,19 @@ describe('a mola do fundo que desliza', () => {
 @Component({
   imports: [FundoQueDesliza],
   template: `
-    <div appFundoQueDesliza>
-      @for (o of ['a', 'b', 'c']; track o) { <button type="button" [attr.aria-pressed]="escolhida() === o">{{ o }}</button> }
+    <div appFundoQueDesliza [arrastavel]="true" (arrasto)="levou($event)">
+      @for (o of ['a', 'b', 'c']; track o) { <button type="button" [attr.aria-pressed]="escolhida() === o" (click)="escolhida.set(o)">{{ o }}</button> }
     </div>
   `,
 })
 class Pagina {
   readonly escolhida = signal<string | null>('a');
+  readonly passos: (Arrasto | null)[] = [];
+
+  levou(a: Arrasto | null) {
+    this.passos.push(a);
+    if (a) this.escolhida.set(['a', 'b', 'c'][a.indice]);
+  }
 }
 
 describe('FundoQueDesliza', () => {
@@ -63,7 +69,14 @@ describe('FundoQueDesliza', () => {
       await pagina.whenStable();
       await Promise.resolve(); // o MutationObserver
     };
-    return { el, capsula, escolher };
+    const dedo = async (tipo: string, x: number, alvo = 0) => {
+      const e = new MouseEvent(tipo, { bubbles: true, clientX: x });
+      Object.assign(e, { pointerId: 1, isPrimary: true });
+      el.querySelectorAll('button')[alvo].dispatchEvent(e);
+      await pagina.whenStable();
+      await Promise.resolve();
+    };
+    return { el, capsula, escolher, dedo, pagina: pagina.componentInstance };
   }
 
   afterEach(() => vi.restoreAllMocks());
@@ -74,6 +87,36 @@ describe('FundoQueDesliza', () => {
     expect(capsula()).toEqual([0, 100]);
     await escolher('c');
     expect(capsula()).toEqual([200, 300]);
+  });
+
+  it('segue o dedo e encaixa na opção mais perto ao soltar', async () => {
+    const { capsula, dedo, pagina } = await criar();
+    await dedo('pointerdown', 60);
+    await dedo('pointermove', 63);
+    expect(capsula()).toEqual([0, 100]); // ainda é um toque
+    await dedo('pointermove', 70);
+    await dedo('pointermove', 140);
+    expect(capsula()).toEqual([70, 170]);
+    expect(pagina.passos.at(-1)).toEqual({ indice: 1, esquerda: 70, direita: 170 });
+    await dedo('pointermove', 900);
+    expect(capsula()).toEqual([200, 300]); // não sai do grupo
+    await dedo('pointermove', 180);
+    await dedo('pointerup', 180);
+    expect(capsula()).toEqual([100, 200]);
+    expect(pagina.passos.at(-1)).toBeNull();
+    // O clique que vem junto não troca a escolha
+    await dedo('click', 180, 0);
+    expect(pagina.escolhida()).toBe('b');
+  });
+
+  it('só quem segura a cápsula arrasta; nas outras opções é um toque', async () => {
+    const { capsula, dedo, pagina } = await criar();
+    await dedo('pointerdown', 260, 2);
+    await dedo('pointermove', 160, 2);
+    expect(capsula()).toEqual([0, 100]);
+    await dedo('pointerup', 160, 2);
+    await dedo('click', 260, 2);
+    expect(pagina.escolhida()).toBe('c');
   });
 
   it('some quando nenhuma opção vale', async () => {

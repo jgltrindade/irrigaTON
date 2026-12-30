@@ -2,7 +2,7 @@ import { Component, ElementRef, Injector, afterNextRender, computed, effect, inj
 import { FazendaStore } from '../dados/fazenda.store';
 import { Relogio } from '../dados/relogio';
 import { AguaNaBarra } from './agua-na-barra';
-import { FundoQueDesliza } from './fundo-que-desliza';
+import { Arrasto, FundoQueDesliza } from './fundo-que-desliza';
 
 /** "10 s", "30 s", "1 min", "1 min 30 s". */
 export function formatarDuracao(segundos: number): string {
@@ -21,7 +21,7 @@ export function quantoFalta(desligaEm: string, agora: number): string {
 const DE_COSTUME = 30;
 
 /**
- * A barra de rega: a pessoa escolhe a duração, e a água enche a barra até ela; "Regar" manda. Durante a rega, no
+ * A barra de rega: a pessoa escolhe a duração, com um toque ou arrastando a cápsula, e a água enche a barra até ela; "Regar" manda. Durante a rega, no
  * mesmo lugar, a água escoa com o tempo que falta e o botão vira "Parar".
  * Serve para um irrigador ou para um setor inteiro. No setor, a barra segue oferecendo as durações, e "Parar" fica ao lado.
  */
@@ -34,13 +34,19 @@ const DE_COSTUME = 30;
         <button type="button" class="parar ao-lado" (click)="parar()" [disabled]="ocupado()" [attr.aria-label]="'Parar ' + nome()">Parar</button>
       }
       <div class="barra" [class.regando]="regandoAgora()" [class.offline]="!online()">
-        <app-agua-na-barra [opcoes]="opcoes" [duracoes]="store.duracoes()" [escolhida]="escolhida()"
+        <app-agua-na-barra [opcoes]="opcoes" [duracoes]="store.duracoes()" [escolhida]="escolhida()" [arrasto]="meioDaCapsula(opcoes.offsetLeft)"
                            [regando]="regandoAgora()" [desligaEm]="irrigador()?.desligaEm ?? null" />
-        <span #opcoes class="opcoes" appFundoQueDesliza role="group" [attr.aria-label]="'Duração da rega: ' + nome()">
+        <span #opcoes class="opcoes" appFundoQueDesliza [arrastavel]="true" (arrasto)="arrastar($event)" role="group" [attr.aria-label]="'Duração da rega: ' + nome()">
           @for (s of store.duracoes(); track s) {
             <button type="button" [attr.aria-pressed]="s === escolhida()" (click)="escolha.set(s)" [disabled]="!online()">{{ duracao(s) }}</button>
           }
         </span>
+        <!-- O texto que a cápsula cobre no meio do caminho, na cor de quem está sobre ela -->
+        @if (arrasto(); as a) {
+          <span class="opcoes coberto" aria-hidden="true" [style.clip-path]="'inset(0 calc(100% - ' + a.direita + 'px) 0 ' + a.esquerda + 'px round 999px)'">
+            @for (s of store.duracoes(); track s) { <span>{{ duracao(s) }}</span> }
+          </span>
+        }
         <button #botaoRegar type="button" class="regar" (click)="regar()" [disabled]="!online()" [attr.aria-disabled]="ocupado() || null"
                 [attr.aria-label]="'Regar ' + nome() + ' por ' + duracao(escolhida())">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="gota" /></svg>Regar
@@ -92,9 +98,19 @@ const DE_COSTUME = 30;
       position: absolute;
       inset: 0.3rem calc(var(--botao) + 0.4rem) 0.3rem 0.3rem;
       display: flex;
+      /* De lado, o dedo leva a cápsula; para cima e para baixo, continua rolando a página */
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
+    .opcoes button[aria-pressed='true']:not(:disabled) { cursor: grab; }
+    .arrastando { --sombra-do-fundo: drop-shadow(0 2px 5px rgb(11 36 71 / 0.38)); }
+    .arrastando button { cursor: grabbing !important; }
+    .coberto { color: var(--texto-na-capsula); pointer-events: none; }
+    .coberto span { flex: 1; display: grid; place-items: center; }
     .opcoes button { flex: 1; border-radius: 999px; transition: color 180ms 50ms; }
-    .opcoes button[aria-pressed='true'] { color: var(--texto-na-capsula); }
+    .opcoes:not(.arrastando) button[aria-pressed='true'] { color: var(--texto-na-capsula); }
 
     .regar, .parar {
       display: inline-flex;
@@ -162,6 +178,20 @@ export class BotoesDeRega {
     const escolha = this.escolha() ?? DE_COSTUME;
     return opcoes.includes(escolha) ? escolha : opcoes[opcoes.length - 1] ?? 0;
   });
+
+  /** A cápsula na mão da pessoa. */
+  protected readonly arrasto = signal<Arrasto | null>(null);
+
+  /** O meio dela, em px a partir do começo da barra: é onde a água para. */
+  protected meioDaCapsula(comeco: number) {
+    const a = this.arrasto();
+    return a && comeco + (a.esquerda + a.direita) / 2;
+  }
+
+  protected arrastar(a: Arrasto | null) {
+    this.arrasto.set(a);
+    if (a) this.escolha.set(this.store.duracoes()[a.indice]);
+  }
 
   private readonly botaoRegar = viewChild.required<ElementRef<HTMLButtonElement>>('botaoRegar');
   private readonly botaoParar = viewChild<ElementRef<HTMLButtonElement>>('botaoParar');
