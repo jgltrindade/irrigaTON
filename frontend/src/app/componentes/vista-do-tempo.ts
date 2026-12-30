@@ -3,6 +3,7 @@ import {
 } from '@angular/core';
 import { HORA, HoraDoTempo, Trecho, tempoDeAgora } from '../dados/tempo';
 import { CapsulasDoTempo } from './capsulas-do-tempo';
+import { FundoQueDesliza } from './fundo-que-desliza';
 import { Caixa, MOSTRADOR, Palco, Peca, abertura, camadas, casasDaTroca, faltaDeslizar } from './do-relogio-a-capsula';
 import { RelogioDoTempo, depoisDoTopo } from './relogio-do-tempo';
 
@@ -40,8 +41,9 @@ function ler(): Vista {
 /** Os dois botões que trocam a vista, com o fundo que desliza de um para o outro. */
 @Component({
   selector: 'app-troca-de-vista',
+  imports: [FundoQueDesliza],
   template: `
-    <div role="group" aria-label="Ver a previsão como" [class.capsulas]="escolha.vista() === 'capsulas'">
+    <div appFundoQueDesliza [folga]="4" role="group" aria-label="Ver a previsão como">
       <button type="button" aria-label="Relógio" [attr.aria-pressed]="escolha.vista() === 'relogio'" (click)="escolha.escolher('relogio')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" /><path d="M12 7.6V12l3 2" /></svg>
       </button>
@@ -51,19 +53,13 @@ function ler(): Vista {
     </div>
   `,
   styles: `
-    div { position: relative; display: flex; border-radius: 99px; background: var(--painel-2); }
-    div::before {
-      content: ''; position: absolute; inset: 4px auto 4px 4px; width: calc(2.75rem - 8px); border-radius: 99px;
-      background: var(--selecionado); transition: transform 420ms var(--curva);
-    }
-    div.capsulas::before { transform: translateX(2.75rem); }
+    div { display: flex; border-radius: 99px; background: var(--painel-2); }
     button {
-      position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
-      border: 0; border-radius: 99px; background: none; color: var(--tinta-suave); cursor: pointer; transition: color 240ms;
+      display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+      border: 0; border-radius: 99px; background: none; color: var(--tinta-suave); cursor: pointer; transition: color 180ms 50ms;
     }
     button[aria-pressed='true'] { color: var(--sobre-selecionado); }
     svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-    @media (prefers-reduced-motion: reduce) { div::before, button { transition: none; } }
   `,
 })
 export class TrocaDeVista {

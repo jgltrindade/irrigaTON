@@ -37,19 +37,13 @@ h1 {
   padding: 0.45rem 1rem;
   border: 0;
   border-radius: 999px;
-  background: var(--painel);
-  box-shadow: var(--sombra);
+  background: none;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 160ms var(--curva), color 160ms var(--curva);
-}
-
-.abas button:hover:not(.ativo) {
-  background: var(--painel-2);
+  transition: color 180ms 50ms;
 }
 
 .abas button.ativo {
-  background: var(--selecionado);
   color: var(--sobre-selecionado);
 }
 

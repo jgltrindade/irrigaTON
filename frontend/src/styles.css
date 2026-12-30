@@ -432,6 +432,63 @@ fieldset {
   overflow-x: auto;
 }
 
+/* ---- O fundo que desliza até a opção escolhida (componentes/fundo-que-desliza.ts) */
+
+.com-fundo {
+  position: relative;
+  isolation: isolate;
+}
+
+.fundo-que-desliza {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  filter: var(--sombra-do-fundo, none);
+  pointer-events: none;
+  transition: opacity 200ms;
+}
+
+.fundo-que-desliza.sem-escolha {
+  opacity: 0;
+}
+
+.fundo-que-desliza span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.fundo-que-desliza span span {
+  background: var(--cor-do-fundo, var(--selecionado));
+}
+
+/* Cápsulas soltas, cada uma com o próprio fundo: ele fica atrás do que desliza, e o texto na frente dos dois */
+.soltas > :is(a, button) {
+  position: relative;
+}
+
+.soltas > :is(a, button)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background: var(--painel);
+  box-shadow: var(--sombra);
+  transition: background-color 160ms var(--curva), opacity 240ms;
+}
+
+.soltas > :is(a, button):hover::before {
+  background: var(--painel-2);
+}
+
+/* Embaixo da escolhida, o fundo claro apareceria como um fio na borda */
+.soltas > :is([aria-pressed='true'], [aria-current='page'])::before {
+  opacity: 0;
+}
+
 .suave {
   color: var(--tinta-suave);
 }
