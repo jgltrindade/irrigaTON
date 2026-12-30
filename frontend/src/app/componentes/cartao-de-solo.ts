@@ -5,6 +5,8 @@ import { formatarNumero } from '../dados/formatos';
 import { LIMITES_PADRAO } from '../dados/limites';
 import { MediaDosSensores, irrigadorLigado, phMedio, umidadeMedia } from '../dados/mesclagem';
 import { Irrigador, Sensor, Solo } from '../dados/modelos';
+import { Pendencia } from '../dados/pendencias';
+import { AbaDeAvisos } from './aba-de-avisos';
 import { BolhasDaAgua } from './bolhas-da-agua';
 import { BotoesDeRega } from './botoes-de-rega';
 import { CuboDeTerra } from './cubo-de-terra';
@@ -20,13 +22,17 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
  *
  * Um solo pode ter sensores de umidade, de pH ou dos dois, e as medidas têm o mesmo peso: lado a lado, cada
  * uma com a sua situação. Com uma só, uma nota ocupa a outra metade. Sem umidade, o cubo fica sem o nível de água.
+ *
+ * Quem precisa de alguém ganha uma aba por trás do palco, com os motivos. Ela ocupa o vazio acima do cubo:
+ * o bloco fica do mesmo tamanho, com ou sem aviso.
  */
 @Component({
   selector: 'app-cartao-de-solo',
-  imports: [BolhasDaAgua, BotoesDeRega, CuboDeTerra, IconeDeEstado, RouterLink, SuperficieDaAgua],
+  imports: [AbaDeAvisos, BolhasDaAgua, BotoesDeRega, CuboDeTerra, IconeDeEstado, RouterLink, SuperficieDaAgua],
   template: `
     <article [class]="classes()" [style.--cheio]="cheio()">
       <a class="topo" [routerLink]="['/solos', solo().id]">
+        @if (pendencias().length) { <app-aba-de-avisos class="aba" [avisos]="pendencias()" /> }
         <!-- O cubo é enfeite: o número ao lado do nome diz a mesma coisa -->
         <span class="palco">
           <span class="agua" aria-hidden="true">
@@ -93,18 +99,20 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       box-shadow: var(--sombra);
     }
 
-    /* Quem precisa de alguém ganha um contorno inteiro, nunca uma barra de um lado só.
-       Ele fica por cima de tudo, para a água do palco não cobrir a parte de cima. */
-    article::after {
-      content: '';
+    /* A aba de quem precisa de alguém. O palco é recortado para ela aparecer, sem mudar de tamanho. */
+    .pede-atencao { --aba: 2.1rem; --cor-da-aba: var(--aba-atencao); }
+    .pede-critico { --aba: 2.1rem; --cor-da-aba: var(--aba-critico); }
+    .aba {
       position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      pointer-events: none;
-      transition: box-shadow 220ms var(--curva);
+      inset: 0 0 auto;
+      height: var(--aba);
+      padding: 0 1.2rem;
+      color: var(--tinta);
+      background: var(--cor-da-aba);
+      /* Continua por trás dos cantos redondos do palco, sem emenda */
+      box-sizing: content-box;
+      padding-bottom: var(--raio-bloco);
     }
-    .pede-atencao::after { box-shadow: inset 0 0 0 2px var(--contorno-atencao); }
-    .pede-critico::after { box-shadow: inset 0 0 0 2px var(--contorno-critico); }
 
     .agua {
       position: absolute;
@@ -118,7 +126,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
     /* Um pouco de água desde o primeiro segundo, para a caixa já parecer enchendo.
        O relógio anda de segundo em segundo; a transição linear de 1 s liga um passo ao outro. */
     .regando .agua {
-      height: calc(5% + var(--cheio, 0) * 0.95%);
+      height: calc((100% - var(--aba, 0px)) * (0.05 + var(--cheio, 0) * 0.0095));
       transition: height 1s linear;
     }
     /* A superfície (app-superficie-da-agua) aparece com a rega e some depois que a água escoa */
@@ -155,7 +163,8 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       border-bottom: 1px solid var(--linha);
       background: var(--painel);
       /* Quando a rega acaba, o fundo azul espera a água escoar antes de voltar ao do bloco */
-      transition: background-color 600ms var(--curva) 1.4s;
+      transition: background-color 600ms var(--curva) 1.4s, clip-path 420ms var(--curva);
+      clip-path: inset(var(--aba, 0px) 0 0 round var(--raio-bloco) var(--raio-bloco) 0 0);
     }
     .palco app-cubo-de-terra { width: 12rem; margin: 0 auto; }
     .regando .palco {
@@ -242,7 +251,8 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
     /* Sem sensor nenhum, a nota é tudo o que há */
     .nota:only-child { grid-column: 1 / -1; padding: 0.35rem 0; }
 
-    .offline .medidas, .offline .palco, .offline .nome { opacity: 0.55; }
+    /* O que está no palco, e não ele: transparente, a aba apareceria por trás */
+    .offline .medidas, .offline .palco > *, .offline .nome { opacity: 0.55; }
 
     .acao { padding: 0.25rem 1.2rem 0.9rem; }
     .sem-irrigador {
@@ -261,7 +271,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
     .tom-andamento { color: var(--agua); }
 
     @media (prefers-reduced-motion: reduce) {
-      .agua, .regando .agua { transition: none; }
+      .agua, .regando .agua, .palco { transition: none; }
     }
 
     /* Em uma coluna só, o bloco não precisa reservar altura */
@@ -280,8 +290,8 @@ export class CartaoDeSolo {
   readonly agora = input.required<number>();
   readonly validadeMs = input(120_000);
   readonly limites = input(LIMITES_PADRAO);
-  /** A pendência mais grave deste solo, se houver. */
-  readonly pendencia = input<'critico' | 'atencao' | null>(null);
+  /** O que este solo pede, do mais grave para o menos. */
+  readonly pendencias = input<readonly Pendencia[]>([]);
 
   protected readonly umidade = computed(() => umidadeMedia(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
   protected readonly ph = computed(() => phMedio(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
@@ -329,7 +339,9 @@ export class CartaoDeSolo {
   });
   protected readonly estado = computed(() => {
     const i = this.irrigador();
-    return i && estadoDoIrrigador(i, this.umidade().total > 0, this.agora());
+    // Offline já está escrito na aba
+    if (!i || (!i.online && this.pendencias().length)) return null;
+    return estadoDoIrrigador(i, this.umidade().total > 0, this.agora());
   });
   private readonly ultimoComando = computed(() => {
     const i = this.irrigador();
@@ -340,7 +352,7 @@ export class CartaoDeSolo {
   protected readonly classes = computed(() => [
     this.regando() ? 'regando' : '',
     this.irrigador()?.online === false ? 'offline' : '',
-    this.pendencia() ? `pede-${this.pendencia()}` : '',
+    this.pendencias().length ? `pede-${this.pendencias()[0].tom}` : '',
   ].join(' '));
 
   /** Quanto da rega já passou, de 0 a 1; nulo quando não se sabe a duração. */

@@ -18,6 +18,8 @@ export interface Pendencia {
   chave: string;
   tom: 'critico' | 'atencao';
   texto: string;
+  /** O motivo em duas ou três palavras, sem o nome do solo, para a aba do cartão dele. */
+  curto: string;
   detalhe: string;
   /** O solo de que se trata, para marcar o cartão dele. */
   soloId: number | null;
@@ -62,6 +64,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
       avisar({
         chave: `offline-${irrigador.id}`, tom: 'critico',
         texto: `${solo.nome} está com o irrigador offline`,
+        curto: 'Irrigador offline',
         detalhe: 'Ele não recebe comandos nem regas agendadas até reconectar.',
         acao: { tipo: 'abrir' },
       });
@@ -73,6 +76,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
       avisar({
         chave: `sem-sensores-${solo.id}`,
         texto: `${solo.nome} não tem ${irrigador ? 'sensores' : 'nenhum aparelho'}`,
+        curto: irrigador ? 'Sem sensores' : 'Sem aparelhos',
         detalhe: irrigador
           ? 'Sem sensor, a regra automática nunca rega este solo.'
           : 'Associe a ele um irrigador ou os sensores que medem ali.',
@@ -82,6 +86,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
       avisar({
         chave: `sem-leitura-${solo.id}`,
         texto: `${solo.nome} está sem leitura`,
+        curto: 'Sem leitura',
         detalhe: (deUmidade.length === 1
           ? 'O sensor de umidade não mandou leitura válida nos últimos minutos.'
           : `Nenhum dos ${deUmidade.length} sensores de umidade mandou leitura válida nos últimos minutos.`) +
@@ -94,6 +99,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
         avisar({
           chave: `sensor-parado-${s.id}`,
           texto: `${nome(s)}, de ${solo.nome}, parou de medir`,
+          curto: 'Sensor parado',
           detalhe: `Última leitura ${haQuantoTempo(s.ultimaLeituraEm, c.agora)}. A média segue com os outros sensores.`,
           acao: { tipo: 'abrir' },
         });
@@ -106,6 +112,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
       avisar({
         chave: `sensor-parado-${s.id}`,
         texto: `${nome(s)}, de ${solo.nome}, parou de medir`,
+        curto: 'Sensor de pH parado',
         detalhe: `Última leitura ${haQuantoTempo(s.ultimaLeituraEm, c.agora)}. ` +
           (ph.valor === null ? 'O pH deste solo ficou sem medida.' : 'A média do pH segue com os outros sensores.'),
         acao: { tipo: 'abrir' },
@@ -116,6 +123,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
       avisar({
         chave: `ph-${solo.id}`,
         texto: `${solo.nome} com pH ${baixo ? 'baixo' : 'alto'}`,
+        curto: `pH ${baixo ? 'baixo' : 'alto'}`,
         detalhe: `pH ${formatarNumero(ph.valor)}, ${baixo ? 'abaixo' : 'acima'} da faixa de ` +
           `${formatarNumero(limites.ph.minimo)} a ${formatarNumero(limites.ph.maximo)}. Regar não corrige: é preciso tratar o solo.`,
         acao: { tipo: 'abrir' },
@@ -127,6 +135,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
       avisar({
         chave: `umido-${solo.id}`,
         texto: `${solo.nome} com umidade alta`,
+        curto: 'Umidade alta',
         detalhe: `${formatarNumero(u.valor)}%, acima da máxima de ${formatarNumero(maxima)}%. ` + (irrigador
           ? 'A regra não rega assim: veja se há rega demais nos agendamentos ou água acumulada.'
           : 'Veja se há rega demais ou água acumulada.'),
@@ -141,6 +150,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
       avisar({
         chave: `limite-${solo.id}`,
         texto: `${solo.nome} chegou ao limite de rega do dia`,
+        curto: 'Limite do dia',
         detalhe: `Já regou ${formatarTempo(limiteDiario)} hoje e o sensor ainda marca ${formatarNumero(u.valor)}%. ` +
           'A regra só volta a regar amanhã: veja se o sensor está medindo certo ou se falta água na linha.',
         acao: { tipo: 'abrir' },
@@ -154,6 +164,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
       avisar({
         chave: `seco-${solo.id}`, tom: critico ? 'critico' : 'atencao',
         texto: `${solo.nome} com ${critico ? 'umidade crítica' : 'solo seco'}`,
+        curto: critico ? 'Umidade crítica' : 'Solo seco',
         detalhe: `${formatarNumero(u.valor)}% e ` + (irrigador
           ? 'a regra automática está desligada: só rega se alguém mandar ou num agendamento.'
           : 'este solo não tem irrigador: a rega é por sua conta.'),
@@ -176,6 +187,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
     lista.push({
       chave: `comando-${cmd.id}`, tom: 'atencao', soloId: irrigador.soloId,
       texto: `${solo?.nome ?? nome(irrigador)} ${cmd.estado === 'Recusado' ? 'recusou' : 'não confirmou'} o pedido de ${pedido}`,
+      curto: cmd.estado === 'Recusado' ? 'Pedido recusado' : 'Sem resposta',
       detalhe: cmd.erro ? cmd.erro.charAt(0).toUpperCase() + cmd.erro.slice(1) + '.' : 'O irrigador não respondeu.',
       acao: { tipo: 'repetir', comando: cmd },
     });
@@ -187,6 +199,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
     lista.push({
       chave: 'aparelhos-soltos', tom: 'atencao', soloId: null,
       texto: soltos.length === 1 ? `${nome(soltos[0])} não está em nenhum solo` : `${soltos.length} aparelhos não estão em nenhum solo`,
+      curto: 'Fora de um solo',
       detalhe: [
         sensoresSoltos.length ? 'As leituras chegam, mas não entram em nenhuma média.' : '',
         sensoresSoltos.length < soltos.length ? 'Sem solo, um irrigador não rega pela regra nem por agendamento.' : '',

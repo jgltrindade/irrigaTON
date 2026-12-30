@@ -89,7 +89,7 @@
                       [agora]="agora()"
                       [validadeMs]="store.validadeMs()"
                       [limites]="store.limitesPorSolo().get(s.id)!"
-                      [pendencia]="pendenciaPorSolo().get(s.id) ?? null" />
+                      [pendencias]="pendenciasPorSolo().get(s.id) ?? []" />
                   </li>
                 }
               </ul>
