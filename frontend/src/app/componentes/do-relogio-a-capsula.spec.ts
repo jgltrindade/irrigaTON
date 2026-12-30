@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Palco, Peca, abertura, camadas, casasDaTroca, faltaDeslizar } from './do-relogio-a-capsula';
+import { MOSTRADOR, Palco, Peca, abertura, camadas, casasDaTroca, faltaDeslizar, ponta } from './do-relogio-a-capsula';
 
 const PALCO: Palco = {
   largura: 390,
@@ -46,6 +46,23 @@ describe('do relógio à cápsula', () => {
       }
     });
   }
+
+  it('a divisória entre dois tempos avança no meio do anel e volta a ser reta na cápsula', () => {
+    const { dentro, fora } = MOSTRADOR;
+    expect([ponta(dentro), ponta(fora)]).toEqual([0, 0]);
+    expect(ponta((dentro + fora) / 2)).toBeGreaterThan(0.05);
+
+    // A hora que fica embaixo anda para a esquerda: com a ponta, ela chega mais longe
+    const reta = pecas(0.5);
+    const comPonta = reta.map((p) => ({ ...p, vaoAntes: true, vaoDepois: true }));
+    const esquerda = (lista: Peca[], andou: number, i: number) => caixa(camadas(lista[i], andou, lista[0], PALCO)[0].d).esquerda;
+    expect(esquerda(comPonta, 0, 5)).toBeLessThan(esquerda(reta, 0, 5) - 1);
+    const fim = casasDaTroca(reta, PALCO);
+    expect(esquerda(comPonta, fim, 5)).toBeCloseTo(esquerda(reta, fim, 5), 5);
+    // A primeira começa no agora, em cima, com o corte reto
+    const topo = 30 + 0.945 * 175;
+    expect(esquerda(comPonta, 0, 0)).toBeGreaterThan(topo);
+  });
 
   it('não dá saltos no caminho', () => {
     const todas = pecas(4.5);

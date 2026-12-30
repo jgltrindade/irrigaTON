@@ -57,7 +57,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `avisos-da-fazenda` | **Precisa de você**: uma linha com o total e o aviso mais grave, que abre a lista num painel, vindo do pé da tela no celular e da direita no computador. No painel, dá para deixar na página só os solos com aviso ou offline |
 | `previsao-do-tempo` | O tempo das próximas 12 h, no relógio ou em cápsulas, até quando tem sol, a chuva e o que a previsão muda na rega. No computador, é um cartão ao lado dos setores |
 | `chuva-flutuante` | O mesmo tempo nas telas de uma coluna (até 840 px): um botão à esquerda da cápsula das seções, que abre a previsão num painel, junto com as regas agendadas |
-| `relogio-do-tempo` | As próximas 12 h numa volta de relógio, com cada trecho na cor do tempo e o de agora no meio |
+| `relogio-do-tempo` | As próximas 12 h numa roda que começa em cima, no agora, e segue para a direita: cada trecho na cor do tempo, a hora de cada mudança do lado de fora e o tempo de agora no meio. As divisórias entre dois tempos têm uma ponta de seta leve, que mostra o sentido. Ao abrir, cada tempo chega no sentido da roda; a chuva cai e a água balança no trecho dela, como nas cápsulas |
 | `capsulas-do-tempo` | As mesmas 12 h em cápsulas, uma por hora, com a de agora maior: o sol sobe e desce, a chuva enche a dela e uma gota marca as regas agendadas |
 | `vista-do-tempo` | A troca entre o relógio e as cápsulas: o anel se desenrola como uma fita (a conta está em `do-relogio-a-capsula.ts`). A escolha fica no navegador |
 | `desenho-do-tempo` | O sol, a lua, as nuvens e a chuva, no traço dos cubos |

@@ -71,6 +71,35 @@ describe('ChuvaFlutuante', () => {
     expect(el.querySelector('.abrir')!.getAttribute('aria-label')).toContain('Sol até as 18h');
   });
 
+  it('a roda começa no agora, em cima, com as horas das mudanças e as divisórias apontando o sentido do tempo', async () => {
+    const el = await abrir(PREVISAO);
+    const rotulos = [...el.querySelectorAll('app-relogio-do-tempo .hora')];
+    // São 13h20: sol até as 18h, chuva até as 19h e noite. A do quarto de volta às 16h fica, sem mudança por perto
+    expect(rotulos.map((r) => r.textContent)).toEqual(['agora', '18h', '19h', '16h', '22h']);
+    expect(rotulos.map((r) => r.classList.contains('forte'))).toEqual([true, true, true, false, false]);
+    const x = (texto: string) => Number(rotulos.find((r) => r.textContent === texto)!.getAttribute('x'));
+    expect([x('agora'), x('19h')]).toEqual([175, 175]);
+    expect(x('16h')).toBeGreaterThan(300);
+    expect(x('22h')).toBeLessThan(50);
+
+    // Quanto o meio de cada divisória anda à frente das beiradas dela, em graus, no começo e no fim de cada fatia
+    const pontas = [...el.querySelectorAll('app-relogio-do-tempo .fatia > path:first-child')].map((p) => {
+      const cantos = p.getAttribute('d')!.match(/[\d.]+ [\d.]+(?=[ALZ])/g)!.map((v) => v.split(' ').map(Number));
+      const [comecoFora, fimFora, fimMeio, , , comecoMeio] = cantos.map(([x, y]) => (Math.atan2(x - 175, 158 - y) * 180) / Math.PI);
+      return [comecoMeio - comecoFora, fimMeio - fimFora].map((g) => Math.round(((g + 540) % 360) - 180) || 0);
+    });
+    // Sol, chuva e noite: no agora, onde a roda começa e acaba, o corte é reto
+    expect(pontas).toEqual([[0, 4], [4, 4], [4, 0]]);
+
+    // Só o trecho de chuva tem gotas e água, recortadas na forma dele, e cada trecho entra depois do anterior
+    const fatias = [...el.querySelectorAll<SVGGElement>('app-relogio-do-tempo .fatia')];
+    expect(fatias.map((f) => f.querySelectorAll('.caindo, .onda').length)).toEqual([0, 3, 0]);
+    const recorte = fatias[1].querySelector('clipPath')!;
+    expect(recorte.querySelector('path')!.getAttribute('d')).toBe(fatias[1].querySelector('path')!.getAttribute('d'));
+    expect(fatias[1].querySelector('[clip-path]')!.getAttribute('clip-path')).toBe(`url(#${recorte.id})`);
+    expect(fatias.map((f) => f.style.getPropertyValue('--i'))).toEqual(['0', '1', '2']);
+  });
+
   it('na página, mostra o mesmo tempo sem repetir as regas, que têm o cartão delas', async () => {
     previsao.set(PREVISAO);
     const p = TestBed.createComponent(PrevisaoDoTempo);
