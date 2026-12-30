@@ -24,7 +24,7 @@ frontend/src/
 | `/` | `PaginaFazenda` | Operação do dia a dia: resumo, régua das próximas horas, blocos por setor, pendências, água por setor. No celular, as abas dos setores ficam presas abaixo do header |
 | `/solos/:id` | `PaginaSolo` | Um solo: medidas, rega (se tiver irrigador), sensores, gráficos de 30 min (umidade e pH), água por dia, agendamentos, comandos e decisões |
 | `/agendamentos` | `PaginaAgendamentos` | Lista e formulário de agendamentos |
-| `/cadastro` | `PaginaCadastro` | Setores, solos, irrigadores, sensores e associações. `?solo=3` já abre a edição do solo. `/aparelhos`, o endereço antigo, leva para cá |
+| `/cadastro` | `PaginaCadastro` | Setores, solos, irrigadores, sensores e associações, nas abas Solos e Aparelhos. `?solo=3` já abre o painel do solo. `/aparelhos`, o endereço antigo, leva para cá |
 
 ### `dados/`
 
@@ -36,6 +36,7 @@ frontend/src/
 | `modelos.ts` | Os tipos que a API devolve |
 | `mesclagem.ts` | Funções puras para juntar um evento ao estado: substituir um item, mesclar um comando, andar as séries de umidade e de pH, calcular as médias de umidade e de pH |
 | `limites.ts` | Os limites que valem em cada solo, os próprios ou os padrões, e a conferência deles no formulário, igual à da API |
+| `cadastro.ts` | As listas do Cadastro: os solos por setor, a busca sem acento, os filtros e quem precisa de alguém |
 | `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, umidade acima da máxima, pH fora da faixa, solo seco que chegou ao limite de rega do dia, comando recusado ou sem resposta, aparelhos sem solo |
 | `consumo.ts` | As somas da água, por dia, por solo e por setor, e o texto delas: em litros ou, sem vazão informada, em tempo |
 | `tempo.ts` | A previsão hora a hora em trechos de sol, nuvens, chuva e noite, e em palavras: até quando tem sol, quando ele volta, quando chove |
@@ -59,7 +60,11 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `capsulas-do-tempo` | As mesmas 12 h em cápsulas, uma por hora, com a de agora maior: o sol sobe e desce, a chuva enche a dela e uma gota marca as regas agendadas |
 | `vista-do-tempo` | A troca entre o relógio e as cápsulas: o anel se desenrola como uma fita (a conta está em `do-relogio-a-capsula.ts`). A escolha fica no navegador |
 | `desenho-do-tempo` | O sol, a lua, as nuvens e a chuva, no traço dos cubos |
-| `folha-do-pe` | O painel que sobe do pé da tela, usado pelos avisos e pela chuva |
+| `folha-do-pe` | O painel que sobe do pé da tela, usado pelos avisos, pela chuva e pelo Cadastro. Em telas largas, entra pela direita |
+| `painel-do-cadastro` | Tudo o que se faz com um solo, um aparelho ou um setor: ver, associar, criar, editar e excluir. As telas de dentro se empilham, e a seta volta uma |
+| `linha-de-solo`, `linha-de-aparelho` | Cada solo e cada aparelho numa linha das listas do Cadastro, com o estilo comum em `linha-do-cadastro.css` |
+| `planta-da-cultura` | A planta da cultura num quadrinho, com os mesmos desenhos de `plantas.ts` |
+| `recado` | O balão com o resultado de uma ação no Cadastro. O que deu certo some sozinho; um erro fica |
 | `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
 | `cubo-de-terra` | O cubo em si, usado no bloco e na tela do solo, com a planta da cultura, a mangueira, os sensores (estaca azul com gota para umidade, roxa com "pH" para pH, cinza com luz vermelha sem sinal) e a água. Os desenhos das plantas ficam em `plantas.ts`: uma cultura nova sem desenho aparece como uma muda |
 | `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas dos limites do solo. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
