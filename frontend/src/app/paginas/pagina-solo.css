@@ -267,7 +267,7 @@ section > h2 {
   font-weight: 600;
 }
 
-.retorno > :first-child {
+.retorno > .curto {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

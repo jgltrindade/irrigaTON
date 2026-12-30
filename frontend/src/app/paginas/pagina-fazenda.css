@@ -249,10 +249,10 @@ h1 {
   font-weight: 800;
 }
 
-/* Sobre o fundo cinza, as fichas de duração do setor são brancas */
+/* Com lugar para "Parar" ao lado da barra: ele aparece sem mexer no topo do setor */
 .do-setor {
   margin-left: auto;
-  --rega-fundo: var(--painel);
+  width: 22rem;
 }
 
 .conta {

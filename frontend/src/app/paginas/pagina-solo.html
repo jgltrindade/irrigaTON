@@ -52,8 +52,8 @@
               <button type="submit" class="botao" [disabled]="!outra || ligado() || !irrigador.online">Regar</button>
             </form>
             <!-- Uma linha só, reservada, como nos cartões da Fazenda -->
-            <p [class]="'retorno tom-' + (linha()?.tom ?? 'neutro')" role="status" [title]="linha()?.texto ?? ''">
-              <span aria-hidden="true">{{ linha()?.curto }}</span><span class="sr-only">{{ linha()?.texto }}</span>
+            <p class="retorno" role="status" [title]="linha()?.texto ?? ''">
+              @if (linha(); as l) { <span [class]="'curto tom-' + l.tom" aria-hidden="true" animate.leave="sumindo">{{ l.curto }}</span><span class="sr-only">{{ l.texto }}</span> }
             </p>
           </div>
         } @else {

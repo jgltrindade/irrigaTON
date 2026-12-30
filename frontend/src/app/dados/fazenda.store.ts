@@ -19,6 +19,8 @@ const LIMITE_DA_LISTA = 30;
 const COMANDOS_DA_FAZENDA = 50;
 /** De quanto em quanto tempo tentar de novo quando o navegador desiste da conexão. */
 const NOVA_TENTATIVA_MS = 3000;
+/** Quanto a falha de um pedido fica embaixo dos botões de rega. */
+const FALHA_NA_TELA_MS = 20_000;
 const DIAS_DE_CONSUMO = 7;
 /** As durações oferecidas nos botões de rega. */
 const DURACOES = [10, 30, 60];
@@ -137,8 +139,9 @@ export class FazendaStore {
 
   /** Quem está esperando a resposta da API ("irrigador:id" ou "setor:id"). */
   readonly enviando = signal<ReadonlySet<string>>(new Set());
-  /** O último erro de cada alvo, até a próxima tentativa. */
+  /** O último erro de cada alvo. Some sozinho depois de um tempo, menos o de "Parar todos", que é um aviso até a próxima tentativa. */
   readonly falhas = signal<Readonly<Record<string, string>>>({});
+  private readonly somem = new Map<string, ReturnType<typeof setTimeout>>();
   /** O que deu certo ou errado na última ação, para o balão no alto da tela: assim nenhum cartão cresce para dizer. */
   readonly recado = signal<{ texto: string; erro: boolean } | null>(null);
 
@@ -178,9 +181,15 @@ export class FazendaStore {
     });
   }
 
+  private esquecerFalha(alvo: string) {
+    clearTimeout(this.somem.get(alvo));
+    this.somem.delete(alvo);
+    this.falhas.update(({ [alvo]: _, ...resto }) => resto);
+  }
+
   private async comandar(alvo: string, enviar: () => Promise<Comando | Comando[]>) {
     this.enviando.update((s) => new Set(s).add(alvo));
-    this.falhas.update(({ [alvo]: _, ...resto }) => resto);
+    this.esquecerFalha(alvo);
     this.recado.set(null);
     try {
       const resultado = await enviar();
@@ -189,7 +198,10 @@ export class FazendaStore {
       const texto = mensagemDeErro(e);
       this.falhas.update((f) => ({ ...f, [alvo]: texto }));
       // "Parar todos" que falha vira um aviso em "Precisa de você"
-      if (alvo !== 'todos') this.recado.set({ texto, erro: true });
+      if (alvo !== 'todos') {
+        this.recado.set({ texto, erro: true });
+        this.somem.set(alvo, setTimeout(() => this.esquecerFalha(alvo), FALHA_NA_TELA_MS));
+      }
     } finally {
       this.enviando.update((s) => {
         const novo = new Set(s);

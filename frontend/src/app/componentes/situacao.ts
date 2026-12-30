@@ -61,11 +61,14 @@ const DE_QUEM = { Manual: 'seu pedido', Regra: 'regra', Agendamento: 'agendament
 /** O texto inteiro e a versão que cabe numa linha do cartão. */
 export interface Retorno { tom: Tom; texto: string; curto: string }
 
-/** O caminho do último comando, numa frase curta, enquanto ainda é novidade (1 min). */
+/** Quanto o retorno fica na tela: o que deu certo some logo; o que deu errado fica mais, para dar tempo de ver. */
+const NOVIDADE_MS: Partial<Record<Comando['estado'], number>> = { Confirmado: 8_000, Recusado: 20_000, SemResposta: 20_000 };
+
+/** O caminho do último comando, numa frase curta, enquanto ainda é novidade. Esperando a resposta, até 1 min. */
 export function retornoDoComando(c: Comando | undefined, agora: number): Retorno | null {
   if (!c) return null;
   const desde = Date.parse(c.respondidoEm ?? c.criadoEm);
-  if (agora - desde > 60_000) return null;
+  if (agora - desde > (NOVIDADE_MS[c.estado] ?? 60_000)) return null;
 
   // O resultado vem primeiro: no cartão mais estreito, é o que não pode sumir
   const curto = `${DE_QUEM[c.origem]}${c.acao === 'Ligar' ? `, ${formatarDuracao(c.duracaoSegundos ?? 0)}` : ' para parar'}`;
