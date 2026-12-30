@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { emMeio } from '../dados/formatos';
 import { Pendencia } from '../dados/pendencias';
 import { IconeDeEstado } from './icone-de-estado';
 
@@ -74,7 +75,7 @@ export class AbaDeAvisos {
 
   /** Dois sensores parados são um motivo só. Do segundo em diante, a vírgula vem junto, para a largura ser a do que aparece. */
   protected readonly textos = computed(() => [...new Set(this.avisos().map((p) => p.curto))]
-    .map((t, i) => (i ? `, ${t.charAt(0).toLowerCase()}${t.slice(1)}` : t)));
+    .map((t, i) => (i ? `, ${emMeio(t)}` : t)));
   protected readonly cabem = signal(Infinity);
 
   private readonly linha = viewChild.required<ElementRef<HTMLElement>>('linha');

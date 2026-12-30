@@ -58,9 +58,32 @@
   color: var(--tinta-suave);
 }
 
-.estado {
+/* O estado de agora numa coluna de largura fixa: quando algo fica offline, o nome não quebra e a linha não cresce */
+.agora {
+  display: grid;
   flex: none;
+  justify-items: end;
+  gap: 0.1rem;
+  width: 5.25rem;
+  text-align: right;
+}
+
+.agora .estado {
+  font-size: 0.8125rem;
   font-weight: 700;
+}
+
+.agora small {
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  color: var(--tinta-suave);
+}
+
+@media (max-width: 350px) {
+  :host {
+    gap: 0.5rem;
+    padding-inline: 0.5rem;
+  }
 }
 
 .seta {

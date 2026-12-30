@@ -145,8 +145,6 @@
     </form>
   }
 
-  <p class="aviso" aria-live="polite">{{ aviso() }}</p>
-
   <ul class="lista">
     @for (a of lista(); track a.id) {
       <li [class.pausado]="!a.ativo">

@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FazendaStore } from '../dados/fazenda.store';
-import { plural } from '../dados/formatos';
+import { emMeio, plural } from '../dados/formatos';
 import { Comando } from '../dados/modelos';
 import { BotoesDeRega } from './botoes-de-rega';
 import { FolhaDoPe } from './folha-do-pe';
@@ -23,7 +23,7 @@ import { IconeDeEstado } from './icone-de-estado';
         <span [class]="'bola ' + p.tom" aria-hidden="true"><app-icone-de-estado [tom]="p.tom" /></span>
         <span class="texto">
           <strong>Precisa de você <span class="conta">{{ total() }}</span></strong>
-          <span class="resumo">{{ p.texto }}</span>
+          <span class="resumo">{{ resumo() }}</span>
         </span>
         <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5" /></svg>
       </button>
@@ -130,7 +130,8 @@ import { IconeDeEstado } from './icone-de-estado';
     .texto > span { font-size: 0.875rem; line-height: 1.45; color: var(--tinta-suave); }
     .texto > strong { line-height: 1.35; }
     strong { font-weight: 750; }
-    .texto > .resumo { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
+    /* Sempre numa linha, para os solos não descerem quando o aviso muda */
+    .texto > .resumo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
 
     .conta {
       display: inline-grid; place-items: center; min-width: 1.6em; margin-left: 0.25rem; padding: 0.05rem 0.5rem;
@@ -183,6 +184,13 @@ export class AvisosDaFazenda {
   protected readonly total = computed(() => this.store.pendencias().length + (this.falhaAoParar() ? 1 : 0));
   /** O mais grave: a lista já vem com os críticos na frente. */
   protected readonly primeiro = computed(() => this.falhaAoParar() ?? this.store.pendencias()[0] ?? null);
+
+  /** O mais grave em poucas palavras: "Feijão carioca: irrigador offline". A frase inteira está na lista. */
+  protected readonly resumo = computed(() => {
+    const p = this.primeiro();
+    const solo = p && 'soloId' in p && p.soloId !== null ? this.store.nomeDoSolo().get(p.soloId) : null;
+    return p && 'curto' in p && solo ? `${solo}: ${emMeio(p.curto)}` : p?.texto;
+  });
 
   protected ver(filtro: 'pendentes' | 'offline') {
     this.folha().fechar();

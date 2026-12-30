@@ -95,3 +95,6 @@ export function formatarTempo(segundos: number): string {
 
 /** "1 sensor", "3 sensores". */
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Um texto curto no meio de uma frase: "Solo seco" vira "solo seco", e "pH alto" fica igual. */
+export const emMeio = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);

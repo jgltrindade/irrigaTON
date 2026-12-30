@@ -17,19 +17,9 @@ export function formatarDuracao(segundos: number): string {
 @Component({
   selector: 'app-botoes-de-rega',
   template: `
-    <div class="controle" [class.grande]="grande()">
-      @if (regandoAgora()) {
-        @if (comEstado()) {
-          <span class="regando" role="status">
-            <span class="gotas" aria-hidden="true"></span>
-            Regando@if (desligaEm(); as fim) {, desliga {{ fim }}}
-          </span>
-        }
-        <button type="button" class="parar" (click)="parar()" [disabled]="ocupado() || !online()"
-                [attr.aria-label]="'Parar ' + nome()">
-          {{ comEstado() ? 'Parar' : 'Parar a rega' }}
-        </button>
-      } @else {
+    <div class="camadas" [class.grande]="grande()">
+      <!-- As durações guardam o lugar enquanto rega: quem está em volta não muda de tamanho -->
+      <div class="controle" [class.guardado]="regandoAgora()">
         <span class="rotulo" [id]="rotuloId()">Regar</span>
         <span class="opcoes" role="group" [attr.aria-labelledby]="rotuloId()">
           @for (s of store.duracoes(); track s) {
@@ -44,17 +34,31 @@ export function formatarDuracao(segundos: number): string {
             Parar
           </button>
         }
+      </div>
+      @if (regandoAgora()) {
+        <div class="controle">
+          <span class="regando">
+            <span class="gotas" aria-hidden="true"></span>
+            @if (desligaEm(); as fim) { <span><span class="sr-only">Regando. </span>Desliga {{ fim }}</span> } @else { Regando }
+          </span>
+          <button type="button" class="parar" (click)="parar()" [disabled]="ocupado() || !online()"
+                  [attr.aria-label]="'Parar ' + nome()">Parar</button>
+        </div>
       }
     </div>
-    @if (falha(); as f) {
+    @if (comFalha() && falha(); as f) {
       <p class="falha" role="alert">{{ f }}</p>
-    } @else if (retorno(); as r) {
-      <p class="retorno" role="status">{{ r }}</p>
     }
   `,
   styles: `
     :host { display: block; }
-    .controle { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; }
+    .camadas { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .controle { grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0.4rem 0.5rem; }
+    .guardado { visibility: hidden; }
+    /* Nos mais estreitos, "Parar" ao lado das durações do setor não cabe com o rótulo: ele fica só para o leitor de tela */
+    @media (max-width: 350px) {
+      .controle:has(.opcoes ~ .parar) .rotulo { position: absolute; clip-path: inset(50%); }
+    }
     .rotulo { font-weight: 700; font-size: 0.8125rem; }
 
     /* Cada duração é uma ficha redonda; o azul da água aparece ao apontar */
@@ -88,9 +92,7 @@ export function formatarDuracao(segundos: number): string {
     .grande .opcoes button, .grande .parar { min-height: 2.75rem; padding: 0.5rem 1.15rem; font-size: 1rem; }
     .grande .rotulo, .grande .regando { font-size: 1rem; }
 
-    .falha, .retorno { margin-top: 0.35rem; font-size: 0.8125rem; font-weight: 600; }
-    .falha { color: var(--critico); }
-    .retorno { color: var(--tinta-suave); }
+    .falha { margin-top: 0.35rem; font-size: 0.8125rem; font-weight: 600; color: var(--critico); }
   `,
 })
 export class BotoesDeRega {
@@ -102,8 +104,8 @@ export class BotoesDeRega {
   readonly nome = input('');
   readonly online = input(true);
   readonly grande = input(false);
-  /** Mostra "Regando, desliga em..." ao lado do botão. O cartão já diz isso na etiqueta. */
-  readonly comEstado = input(true);
+  /** Mostra o erro embaixo dos botões. Num cartão, ele fica no balão do alto e na linha reservada, para o cartão não crescer. */
+  readonly comFalha = input(true);
 
   protected readonly duracao = formatarDuracao;
 
@@ -112,10 +114,6 @@ export class BotoesDeRega {
   protected readonly rotuloId = computed(() => `regar-${this.alvo().replace(':', '-')}`);
   protected readonly ocupado = computed(() => this.store.enviando().has(this.alvo()));
   protected readonly falha = computed(() => this.store.falhas()[this.alvo()] ?? null);
-  protected readonly retorno = computed(() => {
-    const r = this.store.retorno();
-    return r?.alvo === this.alvo() ? r.texto : null;
-  });
 
   private readonly irrigador = computed(() => this.store.irrigadores().find((i) => i.id === this.irrigadorId()) ?? null);
 

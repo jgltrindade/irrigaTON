@@ -12,7 +12,7 @@ import { BotoesDeRega } from './botoes-de-rega';
 import { CuboDeTerra } from './cubo-de-terra';
 import { IconeDeEstado } from './icone-de-estado';
 import { SuperficieDaAgua } from './superficie-da-agua';
-import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando, situacaoDaUmidade, situacaoDoPh } from './situacao';
+import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, situacaoDoPh } from './situacao';
 
 /**
  * Um solo na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
@@ -45,11 +45,6 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
         </span>
         <span class="cabeca">
           <span class="nome">{{ solo().nome }}@if (solo().cultura; as c) { <span class="sr-only">, plantado com {{ c.toLowerCase() }}</span> }</span>
-          @if (estado(); as e) {
-            <span [class]="'ficha ficha-' + e.tom">
-              @if (e.tom === 'andamento') { <span class="sr-only">Regando. </span> }{{ e.texto }}
-            </span>
-          }
         </span>
         <span class="medidas">
           @for (m of medidas(); track m.rotulo) {
@@ -60,7 +55,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
                 <app-icone-de-estado [tom]="m.situacao.tom" />
                 {{ m.situacao.curto }}
               </span>
-              @if (m.falta) { <span class="falta">{{ m.falta }}</span> }
+              @if (m.falta) { <span class="sr-only">{{ m.falta }}</span> }
             </span>
           }
           @if (nota(); as n) { <span class="nota">{{ n }}</span> }
@@ -69,9 +64,11 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
 
       <div class="acao">
         @if (irrigador(); as i) {
-          <app-botoes-de-rega [irrigadorId]="i.id" [nome]="solo().nome" [online]="i.online" [comEstado]="false" />
-          <!-- A linha fica reservada, para o bloco não crescer quando o retorno aparece -->
-          <p [class]="'retorno tom-' + (retorno()?.tom ?? 'neutro')" role="status">{{ retorno()?.texto }}</p>
+          <app-botoes-de-rega [irrigadorId]="i.id" [nome]="solo().nome" [online]="i.online" [comFalha]="false" />
+          <!-- Uma linha só, reservada, para o bloco não crescer quando o retorno aparece. O leitor de tela ouve o texto inteiro -->
+          <p [class]="'retorno tom-' + (linha()?.tom ?? 'neutro')" role="status" [title]="linha()?.texto ?? ''">
+            <span aria-hidden="true">{{ linha()?.curto }}</span><span class="sr-only">{{ linha()?.texto }}</span>
+          </p>
         } @else {
           <p class="sem-irrigador">
             Sem irrigador.
@@ -91,7 +88,8 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
          quando um botão dentro dele recebe o foco */
       overflow: clip;
       display: grid;
-      grid-template-rows: 1fr auto;
+      /* minmax: um texto comprido leva reticências em vez de alargar o bloco */
+      grid-template: 1fr auto / minmax(0, 1fr);
       height: 100%;
       min-height: 15rem;
       border-radius: var(--raio-bloco);
@@ -140,6 +138,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
     }
 
     .topo {
+      container-type: inline-size;
       display: grid;
       align-content: start;
       padding: 0 1.2rem 0.5rem;
@@ -172,14 +171,8 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       transition-delay: 0s;
     }
 
-    /* O nome e, à direita, só o que está fora do normal: regando, offline ou sem a regra */
-    .cabeca {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      min-height: 1.6rem;
-    }
+    /* O nome fica sozinho na linha: uma etiqueta ao lado dele o quebraria em duas quando aparecesse */
+    .cabeca { min-height: 1.6rem; }
     .nome {
       min-width: 0;
       font-size: 1.125rem;
@@ -187,18 +180,6 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       overflow-wrap: anywhere;
     }
     .topo:hover .nome { text-decoration: underline; text-underline-offset: 0.2em; }
-
-    .ficha {
-      flex: none;
-      padding: 0.15rem 0.6rem;
-      border-radius: 999px;
-      font-size: 0.8125rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .ficha-atencao { background: var(--atencao-fundo); color: var(--atencao); }
-    .ficha-critico { background: var(--critico-fundo); color: var(--critico); }
-    .ficha-andamento { background: var(--agua-clara); color: var(--agua); }
 
     /* Umidade e pH com o mesmo peso, cada um na sua metade. Com um só, a outra metade explica o que falta. */
     .medidas {
@@ -234,11 +215,7 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       align-items: center;
       gap: 0.35rem;
       font-weight: 650;
-      color: var(--tinta-suave);
-    }
-    .falta {
-      font-size: 0.8125rem;
-      line-height: 1.3;
+      white-space: nowrap;
       color: var(--tinta-suave);
     }
     .nota {
@@ -254,6 +231,13 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
     /* O que está no palco, e não ele: transparente, a aba apareceria por trás */
     .offline .medidas, .offline .palco > *, .offline .nome { opacity: 0.55; }
 
+    /* No bloco mais estreito, com três por linha, "Adequado" e "Sem leitura" ainda cabem numa linha */
+    @container (max-width: 270px) {
+      .medidas > * { padding-right: 0; }
+      .medidas > * + * { padding-left: 0.75rem; }
+      .situacao { gap: 0.25rem; font-size: 0.875rem; line-height: 1.7; }
+    }
+
     .acao { padding: 0.25rem 1.2rem 0.9rem; }
     .sem-irrigador {
       display: flex;
@@ -264,7 +248,8 @@ import { descreverSensores, estadoDoIrrigador, progressoDaRega, retornoDoComando
       color: var(--tinta-suave);
     }
     .sem-irrigador a { font-weight: 700; }
-    .retorno { margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
+    .retorno { position: relative; margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
+    .retorno > :first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tom-bom { color: var(--bom); }
     .tom-critico { color: var(--critico); }
     .tom-atencao { color: var(--atencao); }
@@ -337,17 +322,15 @@ export class CartaoDeSolo {
     const i = this.irrigador();
     return i !== null && irrigadorLigado(i, this.agora());
   });
-  protected readonly estado = computed(() => {
-    const i = this.irrigador();
-    // Offline já está escrito na aba
-    if (!i || (!i.online && this.pendencias().length)) return null;
-    return estadoDoIrrigador(i, this.umidade().total > 0, this.agora());
-  });
   private readonly ultimoComando = computed(() => {
     const i = this.irrigador();
     return i ? this.store.ultimoComando().get(i.id) : undefined;
   });
-  protected readonly retorno = computed(() => retornoDoComando(this.ultimoComando(), this.agora()));
+  /** O que a linha reservada embaixo dos botões diz. */
+  protected readonly linha = computed(() => {
+    const i = this.irrigador();
+    return i && linhaDaRega(i, `irrigador:${i.id}` in this.store.falhas(), this.ultimoComando(), this.umidade().total > 0, this.agora());
+  });
 
   protected readonly classes = computed(() => [
     this.regando() ? 'regando' : '',

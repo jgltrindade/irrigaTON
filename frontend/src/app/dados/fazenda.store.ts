@@ -139,8 +139,8 @@ export class FazendaStore {
   readonly enviando = signal<ReadonlySet<string>>(new Set());
   /** O último erro de cada alvo, até a próxima tentativa. */
   readonly falhas = signal<Readonly<Record<string, string>>>({});
-  /** Uma frase sobre a última ação em lote (setor ou "parar todos"). */
-  readonly retorno = signal<{ alvo: string; texto: string } | null>(null);
+  /** O que deu certo ou errado na última ação, para o balão no alto da tela: assim nenhum cartão cresce para dizer. */
+  readonly recado = signal<{ texto: string; erro: boolean } | null>(null);
 
   regar(irrigadorId: string, segundos: number) {
     return this.comandar(`irrigador:${irrigadorId}`, () => this.api.comandarIrrigador(irrigadorId, 'Ligar', segundos));
@@ -161,8 +161,8 @@ export class FazendaStore {
       const resposta = await this.api.comandarSetor(setorId, acao, segundos);
       const n = resposta.comandos.length;
       const fora = resposta.offline.map((id) => this.nomeDoIrrigador().get(id) ?? id);
-      this.retorno.set({
-        alvo,
+      this.recado.set({
+        erro: false,
         texto: `${acao === 'Ligar' ? `Regando ${n === 1 ? '1 irrigador' : `${n} irrigadores`} por ${segundos} s` : `Parando ${n === 1 ? '1 irrigador' : `${n} irrigadores`}`}.` +
           (fora.length ? ` ${juntar(fora)} ${fora.length === 1 ? 'está offline e ficou' : 'estão offline e ficaram'} de fora.` : ''),
       });
@@ -173,21 +173,23 @@ export class FazendaStore {
   /** Desliga todos os irrigadores que estão regando agora. */
   async pararTodos() {
     const alvos = this.regando().filter((i) => i.online);
-    await this.comandar('todos', async () => {
-      const comandos = await Promise.all(alvos.map((i) => this.api.comandarIrrigador(i.id, 'Desligar')));
-      this.retorno.set({ alvo: 'todos', texto: `Parando ${alvos.length === 1 ? '1 irrigador' : `${alvos.length} irrigadores`}.` });
-      return comandos;
+    await this.comandar('todos', () => {
+      return Promise.all(alvos.map((i) => this.api.comandarIrrigador(i.id, 'Desligar')));
     });
   }
 
   private async comandar(alvo: string, enviar: () => Promise<Comando | Comando[]>) {
     this.enviando.update((s) => new Set(s).add(alvo));
     this.falhas.update(({ [alvo]: _, ...resto }) => resto);
+    this.recado.set(null);
     try {
       const resultado = await enviar();
       (Array.isArray(resultado) ? resultado : [resultado]).forEach((c) => this.registrarComando(c));
     } catch (e) {
-      this.falhas.update((f) => ({ ...f, [alvo]: mensagemDeErro(e) }));
+      const texto = mensagemDeErro(e);
+      this.falhas.update((f) => ({ ...f, [alvo]: texto }));
+      // "Parar todos" que falha vira um aviso em "Precisa de você"
+      if (alvo !== 'todos') this.recado.set({ texto, erro: true });
     } finally {
       this.enviando.update((s) => {
         const novo = new Set(s);

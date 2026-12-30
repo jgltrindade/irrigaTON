@@ -9,7 +9,7 @@ import { IconeDeEstado } from '../componentes/icone-de-estado';
 import { ListaDeDecisoes } from '../componentes/lista-de-decisoes';
 import { LeituraDoSensor, MedidorDeSolo } from '../componentes/medidor-de-solo';
 import { TabelaDeComandos } from '../componentes/tabela-de-comandos';
-import { descreverSensores, progressoDaRega, retornoDoComando } from '../componentes/situacao';
+import { descreverSensores, linhaDaRega, progressoDaRega } from '../componentes/situacao';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { deHoje, porDia } from '../dados/consumo';
 import { FazendaStore } from '../dados/fazenda.store';
@@ -38,7 +38,6 @@ export class PaginaSolo implements OnDestroy {
   protected readonly numero = formatarNumero;
   protected readonly horaCurta = formatarHoraCurta;
   protected readonly haQuanto = haQuantoTempo;
-  protected readonly erro = signal<string | null>(null);
 
   protected readonly solo = computed(() => this.store.solos().find((s) => s.id === this.id()) ?? null);
   /** Nulo num solo que só mede. */
@@ -118,9 +117,11 @@ export class PaginaSolo implements OnDestroy {
     return progresso === null || progresso === undefined ? null : progresso * 100;
   });
 
-  protected readonly retorno = computed(() => {
+  /** O que a linha reservada embaixo dos botões diz. */
+  protected readonly linha = computed(() => {
     const i = this.irrigador();
-    return i && retornoDoComando(this.store.ultimoComando().get(i.id), this.agora());
+    // A regra desligada já aparece logo abaixo, na caixa dela
+    return i && linhaDaRega(i, `irrigador:${i.id}` in this.store.falhas(), this.store.ultimoComando().get(i.id), false, this.agora());
   });
 
   protected outra: number | null = null;
@@ -163,12 +164,12 @@ export class PaginaSolo implements OnDestroy {
     const irrigador = this.irrigador();
     if (!irrigador) return;
     const regaAutomatica = (evento.target as HTMLInputElement).checked;
-    this.erro.set(null);
+    this.store.recado.set(null);
     try {
       this.store.atualizarLocal(await this.api.atualizarIrrigador(irrigador, { regaAutomatica }));
     } catch (e) {
       (evento.target as HTMLInputElement).checked = !regaAutomatica;
-      this.erro.set(mensagemDeErro(e));
+      this.store.recado.set({ texto: mensagemDeErro(e), erro: true });
     }
   }
 }

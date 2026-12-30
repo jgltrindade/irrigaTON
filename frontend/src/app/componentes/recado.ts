@@ -5,7 +5,10 @@ export interface TextoDoRecado {
   erro: boolean;
 }
 
-/** O que deu certo ou errado, num balão no alto. O que deu certo some sozinho; um erro fica até a próxima ação. */
+/**
+ * O que deu certo ou errado, num balão no alto. O que deu certo some sozinho; um erro fica até a próxima ação
+ * ou, com erroSome, some depois de um tempo maior.
+ */
 @Component({
   selector: 'app-recado',
   host: { role: 'status', '[class.visivel]': 'visivel()', '[class.erro]': 'recado()?.erro' },
@@ -25,6 +28,7 @@ export interface TextoDoRecado {
 })
 export class Recado {
   readonly recado = input.required<TextoDoRecado | null>();
+  readonly erroSome = input(false);
   /** O recado que já cumpriu o tempo dele. */
   private readonly passou = signal<TextoDoRecado | null>(null);
   protected readonly visivel = computed(() => this.recado() !== null && this.recado() !== this.passou());
@@ -32,8 +36,9 @@ export class Recado {
   constructor() {
     effect((aoLimpar) => {
       const r = this.recado();
-      if (!r || r.erro) return;
-      const espera = setTimeout(() => this.passou.set(r), 4000);
+      if (!r || (r.erro && !this.erroSome())) return;
+      // Um texto comprido fica mais, para dar tempo de ler
+      const espera = setTimeout(() => this.passou.set(r), Math.max(r.erro ? 8000 : 4000, r.texto.length * 75));
       aoLimpar(() => clearTimeout(espera));
     });
   }

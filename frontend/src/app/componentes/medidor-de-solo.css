@@ -74,12 +74,33 @@ figcaption {
   background: var(--painel);
 }
 
+/* A situação fica ao lado do número ou, sem largura, embaixo da legenda. O lugar depende só da largura, nunca do
+   texto: "Sem leitura" ocupa o mesmo que "Umidade adequada", e o cartão não muda de tamanho */
 .leitura {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 1rem;
+}
+
+.leitura > div {
+  display: contents;
+}
+
+.legenda {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+.leitura .estado {
+  grid-area: 1 / 2;
+}
+
+@container (max-width: 320px) {
+  .leitura:not(.junto .leitura) .estado {
+    grid-area: 3 / 1 / auto / -1;
+    justify-self: start;
+    margin-top: 0.5rem;
+  }
 }
 
 .valor {
@@ -109,10 +130,6 @@ figcaption {
 .ph.junto {
   padding-top: 0.875rem;
   border-top: 1px solid var(--linha);
-}
-
-.ph.junto .leitura {
-  align-items: center;
 }
 
 .ph.junto .valor {

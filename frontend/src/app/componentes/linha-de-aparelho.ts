@@ -22,16 +22,18 @@ import { IconeDeEstado } from './icone-de-estado';
       } @else if (onde() === 'mostrar') {
         <span class="detalhe" [class.sem-solo]="!solo()">{{ solo() ?? 'Sem solo' }}</span>
       }
-      @if (parado(); as p) { <span class="detalhe">{{ p }}</span> }
     </span>
     @if (onde() === 'escolher') {
       <svg class="seta mais" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
     } @else {
-      @if (!aparelho().online) {
-        <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
-      } @else if (medida()) {
-        <span class="medida" [class.de-ph]="tipo() === 'Ph'" [class.velha]="parado() || tipo() === 'Irrigador'">{{ medida() }}</span>
-      }
+      <span class="agora">
+        @if (!aparelho().online) {
+          <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
+        } @else if (medida()) {
+          <span class="medida" [class.de-ph]="tipo() === 'Ph'" [class.velha]="parado() || tipo() === 'Irrigador'">{{ medida() }}</span>
+        }
+        @if (parado(); as p) { <small><span class="sr-only">Última leitura: </span>{{ p }}</small> }
+      </span>
       <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
     }
   `,
@@ -70,6 +72,6 @@ export class LinhaDeAparelho {
   protected readonly parado = computed(() => {
     const a = this.aparelho();
     if (a.tipo === 'Irrigador' || leituraRecente(a, this.agora(), this.store.validadeMs())) return null;
-    return a.ultimaLeituraEm ? `Sem leitura ${haQuantoTempo(a.ultimaLeituraEm, this.agora())}` : 'Nunca mandou leitura';
+    return a.ultimaLeituraEm ? haQuantoTempo(a.ultimaLeituraEm, this.agora()) : 'nunca leu';
   });
 }

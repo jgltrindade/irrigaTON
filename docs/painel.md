@@ -67,7 +67,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `painel-do-cadastro` | Tudo o que se faz com um solo, um aparelho ou um setor: ver, associar, criar, editar e excluir. As telas de dentro se empilham, e a seta volta uma |
 | `linha-de-solo`, `linha-de-aparelho` | Cada solo e cada aparelho numa linha das listas do Cadastro, com o estilo comum em `linha-do-cadastro.css` |
 | `planta-da-cultura` | A planta da cultura num quadrinho, com os mesmos desenhos de `plantas.ts` |
-| `recado` | O balão com o resultado de uma ação no Cadastro. O que deu certo some sozinho; um erro fica |
+| `recado` | O balão com o resultado de uma ação, no alto da tela. O que deu certo some sozinho; um erro fica até a próxima ação no Cadastro e, no resto do painel, some depois de alguns segundos |
 | `cubo-de-terra` | O cubo em si, usado no bloco e na tela do solo, com a planta da cultura, a mangueira, os sensores (estaca azul com gota para umidade, roxa com "pH" para pH, cinza com luz vermelha sem sinal) e a água. Os desenhos das plantas ficam em `plantas.ts`: uma cultura nova sem desenho aparece como uma muda |
 | `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas dos limites do solo. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
 | `icone-de-aparelho` | O ícone e a cor de cada tipo de aparelho no Cadastro: aspersor, gota (umidade) e frasco (pH) |
@@ -114,7 +114,7 @@ sequenceDiagram
 
 ### Comandos
 
-`regar`, `parar`, `comandarSetor` e `pararTodos` mostram o andamento de cada pedido. O store guarda quem está enviando (`enviando`), a última falha de cada alvo (`falhas`) e uma frase sobre a última ação em lote (`retorno`). O andamento depois disso vem dos eventos `comando`: esperando, confirmado, recusado ou sem resposta.
+`regar`, `parar`, `comandarSetor` e `pararTodos` mostram o andamento de cada pedido. O store guarda quem está enviando (`enviando`), a última falha de cada alvo (`falhas`) e o resultado da última ação (`recado`), que o app mostra num balão. O andamento depois disso vem dos eventos `comando`: esperando, confirmado, recusado ou sem resposta.
 
 ## Tema claro e escuro
 
