@@ -24,11 +24,10 @@
       </div>
     </div>
 
-    <!-- O resumo numa barra só, sempre com as mesmas quatro partes, para a página não pular.
-         Cada parte com número filtra os blocos; Parar todos fica na ponta, apagado quando ninguém rega. -->
+    <!-- O resumo em duas partes iguais: o que precisa de alguém e quem rega. Uma embaixo da outra numa coluna só,
+         lado a lado no computador -->
     <div class="resumo" role="group" aria-label="Resumo da fazenda">
-      <!-- Numa coluna só, os avisos cabem nesta linha e abrem num painel; a lista ao lado dos setores some -->
-      <app-avisos-no-celular class="avisos" [solos]="contagem().pendentes" [offline]="contagem().offline"
+      <app-avisos-da-fazenda class="avisos" [solos]="contagem().pendentes" [offline]="contagem().offline"
                              (filtrar)="filtro.set($event)" />
 
       <!-- Quem rega, com o mesmo desenho da linha dos avisos. Os offline já estão nos avisos -->
@@ -44,74 +43,27 @@
             } @else {
               <strong>Nada regando agora</strong>
             }
-            <span [class]="'tom-' + rega().tom" role="status">{{ rega().texto }}</span>
+            <span role="status">
+              @if (rega().nomes; as nomes) { <span class="nomes">{{ nomes }}</span><span class="total">{{ rega().texto }}</span> }
+              @else { {{ rega().texto }} }
+            </span>
           </span>
         </button>
         @if (contagem().regando; as n) {
           <button type="button" class="parar" (click)="store.pararTodos()" [disabled]="ocupadoParandoTodos()">
-            {{ n === 1 ? 'Parar' : 'Parar todos' }}
+            Parar@if (n > 1) {<span class="todos">&ngsp;todos</span>}
           </button>
         }
       </div>
-
-      <button type="button" class="parte regando" [class.ativo]="filtro() === 'regando'" [attr.aria-pressed]="filtro() === 'regando'"
-              (click)="alternar('regando')" [disabled]="!contagem().regando && filtro() !== 'regando'">
-        <span class="bola agua" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg></span>
-        <span class="texto" [class.zero]="!contagem().regando">
-          <strong>{{ contagem().regando }} regando</strong>
-          <span [class]="'tom-' + resumo().regando.tom" role="status">{{ resumo().regando.texto }}</span>
-        </span>
-      </button>
-
-      <button type="button" class="parte" [class.ativo]="filtro() === 'pendentes'" [attr.aria-pressed]="filtro() === 'pendentes'"
-              (click)="alternar('pendentes')" [disabled]="!contagem().pendentes && filtro() !== 'pendentes'">
-        @if (contagem().pendentes) {
-          <span class="bola atencao" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19Z" /></svg></span>
-        } @else {
-          <span class="bola bom" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>
-        }
-        <span class="texto" [class.zero]="!contagem().pendentes">
-          <strong>{{ contagem().pendentes }} {{ contagem().pendentes === 1 ? 'precisa' : 'precisam' }} de você</strong>
-          <span>{{ resumo().pendentes }}</span>
-        </span>
-      </button>
-
-      <button type="button" class="parte" [class.ativo]="filtro() === 'offline'" [attr.aria-pressed]="filtro() === 'offline'"
-              (click)="alternar('offline')" [disabled]="!contagem().offline && filtro() !== 'offline'">
-        <span class="bola" [class.critico]="contagem().offline" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></span>
-        <span class="texto" [class.zero]="!contagem().offline">
-          <strong>{{ contagem().offline }} offline</strong>
-          <span>{{ resumo().offline }}</span>
-        </span>
-      </button>
-
-      <div class="parte info">
-        <span class="bola" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M7 17a4.5 4.5 0 0 1 .6-9A6 6 0 0 1 19 9.5a3.8 3.8 0 0 1-.5 7.5Z" />
-            @if (chuva().chove) { <path d="m9 20-.8 2M13 20l-.8 2M17 20l-.8 2" /> }
-          </svg>
-        </span>
-        <span class="texto"><strong>{{ chuva().titulo }}</strong><span>{{ chuva().detalhe }}</span></span>
-      </div>
-
-      <button type="button" class="parar-todos" (click)="store.pararTodos()"
-              [disabled]="!store.regando().length || ocupadoParandoTodos()">
-        Parar todos
-      </button>
     </div>
 
-    <!-- No celular, o filtro que veio do painel de avisos, para tirar com um toque -->
+    <!-- O filtro que veio do painel de avisos, para tirar com um toque -->
     @if (filtro() === 'pendentes' || filtro() === 'offline') {
       <button type="button" class="filtrado" (click)="filtro.set('todos')">
         <span>Mostrando só {{ filtro() === 'offline' ? 'solos offline' : 'solos com aviso' }}</span>
         <strong>Mostrar todos</strong>
       </button>
     }
-
-    <!-- No celular, a régua fica no painel da chuva -->
-    <section class="cartao dia" aria-label="Próximas horas">
-      <app-regua-do-dia [agora]="agora()" [previsao]="store.previsao()" [agendadas]="naRegua()" />
-    </section>
 
     <div class="corpo">
       <div class="setores" #setores>
@@ -154,47 +106,13 @@
       </div>
 
       <aside>
-        <!-- O que o sistema não resolve sozinho -->
-        <section class="cartao pendencias" aria-labelledby="titulo-pendencias">
-          @if (store.pendencias().length) {
-            <h2 id="titulo-pendencias">Precisa de você <span class="conta laranja">{{ store.pendencias().length }}</span></h2>
-            <ul>
-              @for (p of store.pendencias(); track p.chave) {
-                <li [class]="'tom-' + p.tom">
-                  <span class="bola" [class.atencao]="p.tom === 'atencao'" [class.critico]="p.tom === 'critico'" aria-hidden="true">
-                    <app-icone-de-estado [tom]="p.tom" />
-                  </span>
-                  <div class="texto">
-                    <strong>{{ p.texto }}</strong>
-                    <span>{{ p.detalhe }}</span>
-                  </div>
-                  <div class="resolver">
-                    @switch (p.acao.tipo) {
-                      @case ('regar') {
-                        <app-botoes-de-rega [irrigadorId]="p.acao.irrigadorId" [nome]="nome(p.acao.irrigadorId)" />
-                      }
-                      @case ('repetir') {
-                        @let c = $any(p.acao).comando;
-                        <button type="button" class="botao" (click)="store.repetir(c)"
-                                [disabled]="store.enviando().has('irrigador:' + c.irrigadorId)">Pedir de novo</button>
-                      }
-                      @case ('abrir') {
-                        <a class="botao" [routerLink]="['/solos', p.soloId]">Ver solo</a>
-                      }
-                      @default {
-                        <a class="botao" routerLink="/cadastro" [queryParams]="{ solo: p.soloId }">Resolver no Cadastro</a>
-                      }
-                    }
-                  </div>
-                </li>
-              }
-            </ul>
-          } @else {
-            <h2 id="titulo-pendencias" class="tudo-certo">
-              <span class="bola bom" aria-hidden="true"><app-icone-de-estado tom="bom" /></span> Nada precisa de você agora
-            </h2>
-            <p class="suave">A regra e os agendamentos estão cuidando da fazenda. Problemas e falhas aparecem aqui.</p>
-          }
+        <!-- No celular, o tempo fica no botão flutuante (app-chuva-flutuante) -->
+        <section class="cartao tempo" aria-labelledby="titulo-tempo">
+          <header>
+            <h2 id="titulo-tempo">{{ tempo.titulo() }}</h2>
+            @if (tempo.trechos().length) { <app-troca-de-vista /> }
+          </header>
+          <app-previsao-do-tempo />
         </section>
 
         <section class="cartao" aria-labelledby="titulo-agua">

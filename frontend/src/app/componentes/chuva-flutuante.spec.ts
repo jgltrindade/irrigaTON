@@ -5,6 +5,7 @@ import { FazendaStore } from '../dados/fazenda.store';
 import { Agendamento, Previsao } from '../dados/modelos';
 import { Relogio } from '../dados/relogio';
 import { ChuvaFlutuante } from './chuva-flutuante';
+import { PrevisaoDoTempo } from './previsao-do-tempo';
 import { CHAVE_DA_VISTA } from './vista-do-tempo';
 
 const HORA = 3_600_000;
@@ -43,7 +44,10 @@ describe('ChuvaFlutuante', () => {
     });
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   async function abrir(p: Previsao | null) {
     previsao.set(p);
@@ -65,6 +69,35 @@ describe('ChuvaFlutuante', () => {
       expect(texto).toContain(t);
     }
     expect(el.querySelector('.abrir')!.getAttribute('aria-label')).toContain('Sol até as 18h');
+  });
+
+  it('na página, mostra o mesmo tempo sem repetir as regas, que têm o cartão delas', async () => {
+    previsao.set(PREVISAO);
+    const p = TestBed.createComponent(PrevisaoDoTempo);
+    await p.whenStable();
+    const texto = (p.nativeElement as HTMLElement).textContent!;
+    for (const t of ['até as 18h', '1,4 mm', 'rega normalmente', 'Previsão consultada']) expect(texto).toContain(t);
+    expect(texto).not.toContain('Regas agendadas');
+  });
+
+  it('o mouse arrasta a fila de cápsulas, e só enquanto segura', async () => {
+    localStorage.setItem(CHAVE_DA_VISTA, 'capsulas');
+    const el = await abrir(PREVISAO);
+    const fila = el.querySelector<HTMLElement>('app-capsulas-do-tempo ol')!;
+    fila.setPointerCapture = () => undefined;
+    const evento = (tipo: string, clientX: number, pointerType = 'mouse') =>
+      fila.dispatchEvent(Object.assign(new MouseEvent(tipo, { clientX, bubbles: true }), { pointerType, pointerId: 1 }));
+
+    evento('pointerdown', 200, 'touch');
+    evento('pointermove', 100, 'touch');
+    expect(fila.scrollLeft).toBe(0);
+
+    evento('pointerdown', 200);
+    evento('pointermove', 140);
+    expect(fila.scrollLeft).toBe(60);
+    evento('lostpointercapture', 140);
+    evento('pointermove', 100);
+    expect(fila.scrollLeft).toBe(60);
   });
 
   it('troca o relógio pelas cápsulas, uma por hora, e guarda a escolha', async () => {
@@ -89,6 +122,8 @@ describe('ChuvaFlutuante', () => {
   });
 
   it('no fim da troca, a vista que sai continua invisível até sair da tela', async () => {
+    // O jsdom não calcula o layout, e escondida a vista troca sem animar
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const el = await abrir(PREVISAO);
     const trocar = async (nome: string, sai: string) => {

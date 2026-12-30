@@ -63,7 +63,7 @@
 }
 
 /* O seletor das seções: um trilho cinza com a página atual em relevo */
-/* No computador, só o seletor conta no header; a chuva já está no resumo da fazenda */
+/* No computador, só o seletor conta no header; o tempo tem um cartão na Fazenda */
 .pe {
   display: contents;
 }
@@ -247,7 +247,7 @@ nav a.ativo {
   }
 }
 
-/* A Fazenda numa coluna só não tem a chuva no resumo: ela vem para um botão flutuante */
+/* A Fazenda numa coluna só não tem o cartão do tempo: ele vem para um botão flutuante */
 @media (max-width: 840px) {
   app-chuva-flutuante {
     display: block;
@@ -395,12 +395,10 @@ nav a.ativo {
 }
 
 /* O fundo que acompanha os setores presos (pagina-fazenda.css) passa por trás dos avisos do alto da página */
-@media (max-width: 600px) {
-  .faixa-demo,
-  .faixa-erro {
-    position: relative;
-    z-index: 6;
-  }
+.faixa-demo,
+.faixa-erro {
+  position: relative;
+  z-index: 6;
 }
 
 /* A cápsula com "Agendamentos" aberto e o botão da chuva só cabem lado a lado um pouco mais justos */
