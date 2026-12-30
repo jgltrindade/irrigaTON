@@ -21,7 +21,7 @@ frontend/src/
 
 | Rota | Tela | O que faz |
 | --- | --- | --- |
-| `/` | `PaginaFazenda` | Operação do dia a dia: resumo, régua das próximas horas, blocos por setor, pendências, água por setor. No celular, as abas dos setores ficam presas abaixo do header |
+| `/` | `PaginaFazenda` | Operação do dia a dia: avisos, quem está regando, blocos por setor, tempo das próximas 12 h, água por setor, próximas regas e comandos recentes. As abas dos setores ficam presas abaixo do header |
 | `/solos/:id` | `PaginaSolo` | Um solo: medidas, rega (se tiver irrigador), sensores, gráficos de 30 min (umidade e pH), água por dia, agendamentos, comandos e decisões |
 | `/agendamentos` | `PaginaAgendamentos` | Lista e formulário de agendamentos |
 | `/cadastro` | `PaginaCadastro` | Setores, solos, irrigadores, sensores e associações, nas abas Solos e Aparelhos. `?solo=3` já abre o painel do solo. `/aparelhos`, o endereço antigo, leva para cá |
@@ -54,8 +54,9 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `tela-de-entrada` | Usuário e senha, no lugar da página enquanto não há sessão |
 | `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega |
 | `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do solo |
-| `avisos-no-celular` | **Precisa de você** nas telas de uma coluna (até 840 px): uma linha com o total e o aviso mais grave, que abre a lista num painel vindo do pé da tela. No computador, a lista fica ao lado dos setores, na própria página |
-| `chuva-flutuante` | O tempo nas telas de uma coluna: um botão à esquerda da cápsula das seções, que abre o tempo das próximas 12 h, no relógio ou em cápsulas, até quando tem sol, a chuva, as regas agendadas e o que a previsão muda na rega |
+| `avisos-da-fazenda` | **Precisa de você**: uma linha com o total e o aviso mais grave, que abre a lista num painel, vindo do pé da tela no celular e da direita no computador. No painel, dá para deixar na página só os solos com aviso ou offline |
+| `previsao-do-tempo` | O tempo das próximas 12 h, no relógio ou em cápsulas, até quando tem sol, a chuva e o que a previsão muda na rega. No computador, é um cartão ao lado dos setores |
+| `chuva-flutuante` | O mesmo tempo nas telas de uma coluna (até 840 px): um botão à esquerda da cápsula das seções, que abre a previsão num painel, junto com as regas agendadas |
 | `relogio-do-tempo` | As próximas 12 h numa volta de relógio, com cada trecho na cor do tempo e o de agora no meio |
 | `capsulas-do-tempo` | As mesmas 12 h em cápsulas, uma por hora, com a de agora maior: o sol sobe e desce, a chuva enche a dela e uma gota marca as regas agendadas |
 | `vista-do-tempo` | A troca entre o relógio e as cápsulas: o anel se desenrola como uma fita (a conta está em `do-relogio-a-capsula.ts`). A escolha fica no navegador |
@@ -65,7 +66,6 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `linha-de-solo`, `linha-de-aparelho` | Cada solo e cada aparelho numa linha das listas do Cadastro, com o estilo comum em `linha-do-cadastro.css` |
 | `planta-da-cultura` | A planta da cultura num quadrinho, com os mesmos desenhos de `plantas.ts` |
 | `recado` | O balão com o resultado de uma ação no Cadastro. O que deu certo some sozinho; um erro fica |
-| `regua-do-dia` | A régua das próximas 12 h, com a janela da chuva e as regas agendadas |
 | `cubo-de-terra` | O cubo em si, usado no bloco e na tela do solo, com a planta da cultura, a mangueira, os sensores (estaca azul com gota para umidade, roxa com "pH" para pH, cinza com luz vermelha sem sinal) e a água. Os desenhos das plantas ficam em `plantas.ts`: uma cultura nova sem desenho aparece como uma muda |
 | `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas dos limites do solo. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
 | `icone-de-aparelho` | O ícone e a cor de cada tipo de aparelho no Cadastro: aspersor, gota (umidade) e frasco (pH) |
@@ -126,9 +126,9 @@ Os componentes usam só os tokens (`var(--painel)`, `var(--agua)`...), nunca cor
 
 - Cada estado tem ícone e texto, além da cor.
 - Os botões com ícone têm `aria-label`. As áreas que mudam sozinhas, como o retorno de um pedido, usam `role="status"`.
-- O foco do teclado é visível em tudo que é clicável. A régua do dia mostra o detalhe de cada rega também no foco, não só no mouse.
+- O foco do teclado é visível em tudo que é clicável. A fila de cápsulas do tempo rola com o dedo, com o mouse e com as setas do teclado.
 - Com "reduzir movimento" ligado no sistema, a água do bloco não ondula e as transições somem.
-- O resumo da Fazenda tem sempre as mesmas quatro partes, para a página não pular quando algo muda.
+- O resumo da Fazenda tem sempre as mesmas duas partes, os avisos e quem rega, para a página não pular quando algo muda.
 
 ## Build e servidor
 

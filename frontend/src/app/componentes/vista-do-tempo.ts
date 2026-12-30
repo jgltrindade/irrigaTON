@@ -132,7 +132,8 @@ export class VistaDoTempo {
   private trocar() {
     // No meio de uma troca, os quadros em andamento já seguem a vista nova
     if (this.trocando()) return;
-    if (typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Escondida (no celular, o cartão da página), não há o que medir: troca na hora, como com movimento reduzido
+    if (!this.raiz.offsetWidth || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.posicao = this.mostrada === 'capsulas' ? 1 : 0;
       return;
     }

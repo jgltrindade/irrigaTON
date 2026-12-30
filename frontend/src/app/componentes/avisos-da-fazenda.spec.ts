@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FazendaStore } from '../dados/fazenda.store';
 import { Pendencia } from '../dados/pendencias';
-import { AvisosNoCelular } from './avisos-no-celular';
+import { AvisosDaFazenda } from './avisos-da-fazenda';
 
 const comando = { id: 'c1', irrigadorId: 'irrigador-02' };
 const AVISOS = [
@@ -13,7 +13,7 @@ const AVISOS = [
   { chave: 'c', tom: 'atencao', texto: 'Abóbora não tem nenhum aparelho', detalhe: 'Associe um.', soloId: 8, acao: { tipo: 'cadastro' } },
 ] as unknown as Pendencia[];
 
-describe('AvisosNoCelular', () => {
+describe('AvisosDaFazenda', () => {
   const pendencias = signal<Pendencia[]>([]);
   const repetir = vi.fn();
   const pararTodos = vi.fn();
@@ -22,7 +22,7 @@ describe('AvisosNoCelular', () => {
 
   async function montar(avisos: Pendencia[]) {
     pendencias.set(avisos);
-    const f = TestBed.createComponent(AvisosNoCelular);
+    const f = TestBed.createComponent(AvisosDaFazenda);
     await f.whenStable();
     const el = f.nativeElement as HTMLElement;
     const painel = el.querySelector('dialog')!;

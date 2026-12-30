@@ -44,7 +44,7 @@ let proximo = 0;
   selector: 'app-capsulas-do-tempo',
   imports: [DesenhoDoTempo],
   template: `
-    <ol tabindex="0" aria-label="O tempo hora a hora" (scroll)="deslizar($event)">
+    <ol tabindex="0" aria-label="O tempo hora a hora" (scroll)="deslizar($event)" (pointerdown)="arrastar($event)">
       @for (c of capsulas(); track c.inicio) {
         <li [class.agora]="$first" [style.--i]="$index">
           <svg class="capsula" viewBox="0 0 44 264" role="img" [attr.aria-label]="c.descricao">
@@ -90,6 +90,7 @@ let proximo = 0;
       list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
     }
     ol::-webkit-scrollbar { display: none; }
+    @media (hover: hover) { ol { cursor: grab; } ol.arrastando { cursor: grabbing; user-select: none; } }
     ol:focus-visible { outline-offset: -2px; }
     li { flex: none; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; height: 100%; }
     /* A de agora se destaca no tamanho: as outras são um pouco menores, com o pé na mesma linha */
@@ -180,5 +181,20 @@ export class CapsulasDoTempo {
   protected deslizar(e: Event) {
     const lista = e.currentTarget as HTMLElement;
     lista.style.setProperty('--rolagem', String(lista.scrollLeft));
+  }
+
+  /** O mouse puxa a fila para o lado, como o dedo já faz: a barra de rolagem fica escondida. */
+  protected arrastar(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const lista = e.currentTarget as HTMLElement;
+    const inicio = lista.scrollLeft + e.clientX;
+    const solta = new AbortController();
+    lista.setPointerCapture(e.pointerId);
+    lista.classList.add('arrastando');
+    lista.addEventListener('pointermove', (m) => (lista.scrollLeft = inicio - m.clientX), { signal: solta.signal });
+    lista.addEventListener('lostpointercapture', () => {
+      solta.abort();
+      lista.classList.remove('arrastando');
+    }, { signal: solta.signal });
   }
 }

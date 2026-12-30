@@ -8,14 +8,14 @@ import { FolhaDoPe } from './folha-do-pe';
 import { IconeDeEstado } from './icone-de-estado';
 
 /**
- * "Precisa de você" no celular: uma linha com o total e o aviso mais grave, que abre a lista inteira num
- * painel vindo do pé da tela. Assim os solos ficam perto do topo, tenha a fazenda um aviso ou vinte.
+ * "Precisa de você": uma linha com o total e o aviso mais grave, que abre a lista inteira num painel, do pé da
+ * tela no celular e pela direita no computador. Assim os solos ficam perto do topo, tenha a fazenda um aviso ou vinte.
  *
  * No painel, o aviso que se resolve em outra tela é um toque na linha toda; o que se resolve ali mesmo
  * (regar, pedir de novo) traz os botões.
  */
 @Component({
-  selector: 'app-avisos-no-celular',
+  selector: 'app-avisos-da-fazenda',
   imports: [BotoesDeRega, FolhaDoPe, IconeDeEstado, RouterLink],
   template: `
     @if (primeiro(); as p) {
@@ -40,7 +40,7 @@ import { IconeDeEstado } from './icone-de-estado';
     <app-folha-do-pe #folha titulo="Precisa de você">
       <span conta class="conta">{{ total() }}</span>
       @if (folha.montado()) {
-          <!-- Os mesmos filtros do resumo no computador: fecham o painel e deixam na página só esses solos -->
+          <!-- Fecham o painel e deixam na página só esses solos -->
           @if (solos()) {
             <div class="filtros" role="group" aria-label="Mostrar na página">
               <button type="button" (click)="ver('pendentes')">Ver só {{ plural(solos(), 'solo', 'solos') }} com aviso</button>
@@ -116,6 +116,7 @@ import { IconeDeEstado } from './icone-de-estado';
     }
     button.linha { cursor: pointer; }
     button.linha:active, a.aviso:active { background: var(--painel-2); }
+    @media (hover: hover) { button.linha:hover, a.aviso:hover { background: var(--painel-2); } }
 
     .bola {
       display: grid; place-items: center; flex: none;
@@ -164,7 +165,7 @@ import { IconeDeEstado } from './icone-de-estado';
     .nada { padding: 1rem 0.625rem 1.5rem; color: var(--tinta-suave); }
   `,
 })
-export class AvisosNoCelular {
+export class AvisosDaFazenda {
   protected readonly store = inject(FazendaStore);
   protected readonly plural = plural;
   /** Quantos solos têm aviso e quantos estão offline: um solo pode ter mais de um aviso. */

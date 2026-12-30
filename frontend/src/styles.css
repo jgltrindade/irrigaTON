@@ -167,6 +167,11 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
+/* A Fazenda tem os setores presos embaixo do header em qualquer largura */
+html:has(app-pagina-fazenda) {
+  scroll-padding-top: 8.5rem;
+}
+
 /* No celular, a Fazenda e o Cadastro também têm cápsulas presas embaixo do header: o foco do teclado para abaixo delas */
 @media (max-width: 600px) {
   html:has(app-pagina-fazenda, app-pagina-cadastro) {
