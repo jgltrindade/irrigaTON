@@ -41,6 +41,8 @@ export class AguaNaBarra {
   readonly opcoes = input.required<HTMLElement>();
   readonly duracoes = input.required<readonly number[]>();
   readonly escolhida = input.required<number>();
+  /** Onde está a cápsula que a pessoa arrasta, em px a partir do começo da barra: a água vai junto. */
+  readonly arrasto = input<number | null>(null);
   readonly regando = input(false);
   /** Quando a rega acaba; nulo se não se sabe. */
   readonly desligaEm = input<string | null>(null);
@@ -78,6 +80,7 @@ export class AguaNaBarra {
     effect(() => {
       this.duracoes();
       this.escolhida();
+      this.arrasto();
       this.regando();
       this.desligaEm();
       this.seguir();
@@ -102,6 +105,8 @@ export class AguaNaBarra {
   }
 
   private destino(): number {
+    const arrasto = this.arrasto();
+    if (arrasto !== null && !this.regando()) return arrasto;
     const fim = this.regando() ? this.desligaEm() : null;
     const segundos = fim ? Math.max(0, Date.parse(fim) - Date.now()) / 1000 : this.escolhida();
     return lugarDaAgua(segundos, this.marcas, this.largura * 0.7);
@@ -116,14 +121,15 @@ export class AguaNaBarra {
       const dt = Math.min(0.05, (agora - this.antes) / 1000);
       this.antes = agora;
       const destino = this.destino();
-      this.x = this.x === null || calmo ? destino : this.x + (destino - this.x) * (1 - Math.exp(-dt * FORCA));
-      this.agito = calmo ? 0 : this.agito + ((this.regando() ? 1 : 0) - this.agito) * (1 - Math.exp(-dt * 4));
+      const naMao = this.arrasto() !== null && !this.regando();
+      this.x = this.x === null || calmo || naMao ? destino : this.x + (destino - this.x) * (1 - Math.exp(-dt * FORCA));
+      this.agito = calmo ? 0 : this.agito + ((this.regando() || naMao ? 1 : 0) - this.agito) * (1 - Math.exp(-dt * 4));
       this.desenhar(calmo ? 0 : agora / 1000 + this.fase);
 
       if (calmo) {
         clearTimeout(this.espera);
         if (this.regando()) this.espera = setTimeout(() => this.seguir(), 1000);
-      } else if (this.regando() || this.agito > 0.01 || Math.abs(destino - this.x) > 0.2) this.seguir();
+      } else if (this.regando() || naMao || this.agito > 0.01 || Math.abs(destino - this.x) > 0.2) this.seguir();
     });
   }
 
