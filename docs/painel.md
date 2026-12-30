@@ -52,7 +52,8 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | Componente | Onde aparece |
 | --- | --- |
 | `tela-de-entrada` | Usuário e senha, no lugar da página enquanto não há sessão |
-| `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega |
+| `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega. Quem precisa de alguém ganha uma aba no topo, no vazio acima do cubo, sem mudar o tamanho do bloco |
+| `aba-de-avisos` | A aba do bloco de um solo que precisa de alguém: os motivos em sequência, do mais grave para o menos. Os que não cabem inteiros viram uma conta, como **+2** |
 | `botoes-de-rega` | As durações prontas (10 s, 30 s, 1 min) e **Parar**, no bloco, no setor e na tela do solo |
 | `avisos-da-fazenda` | **Precisa de você**: uma linha com o total e o aviso mais grave, que abre a lista num painel, vindo do pé da tela no celular e da direita no computador. No painel, dá para deixar na página só os solos com aviso ou offline |
 | `previsao-do-tempo` | O tempo das próximas 12 h, no relógio ou em cápsulas, até quando tem sol, a chuva e o que a previsão muda na rega. No computador, é um cartão ao lado dos setores |

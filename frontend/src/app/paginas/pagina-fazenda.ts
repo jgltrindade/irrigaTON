@@ -13,6 +13,7 @@ import { FazendaStore } from '../dados/fazenda.store';
 import { daquiAQuanto, formatarHora, formatarHoraCurta, formatarNumero, formatarQuando, plural } from '../dados/formatos';
 import { descreverAlvos } from '../dados/mesclagem';
 import { Comando, EstadoDoComando, Irrigador, Solo } from '../dados/modelos';
+import { Pendencia } from '../dados/pendencias';
 import { agendamentosAtivos } from '../dados/proximas-regas';
 import { Relogio } from '../dados/relogio';
 import { TempoDaFazenda } from '../dados/tempo-da-fazenda';
@@ -100,11 +101,11 @@ export class PaginaFazenda {
     return abas;
   });
 
-  /** A pendência mais grave de cada solo, para marcar o cartão. */
-  protected readonly pendenciaPorSolo = computed(() => {
-    const mapa = new Map<number, 'critico' | 'atencao'>();
+  /** As pendências de cada solo, da mais grave para a menos, para a aba do cartão. */
+  protected readonly pendenciasPorSolo = computed(() => {
+    const mapa = new Map<number, Pendencia[]>();
     for (const p of this.store.pendencias()) {
-      if (p.soloId !== null && mapa.get(p.soloId) !== 'critico') mapa.set(p.soloId, p.tom);
+      if (p.soloId !== null) mapa.set(p.soloId, [...(mapa.get(p.soloId) ?? []), p]);
     }
     return mapa;
   });
@@ -114,7 +115,7 @@ export class PaginaFazenda {
 
   protected readonly contagem = computed(() => ({
     irrigadores: this.store.irrigadorPorSolo().size,
-    pendentes: this.pendenciaPorSolo().size,
+    pendentes: this.pendenciasPorSolo().size,
     regando: this.store.regando().length,
     offline: this.offline().length,
   }));
@@ -138,7 +139,7 @@ export class PaginaFazenda {
 
   private passa(s: Solo): boolean {
     switch (this.filtro()) {
-      case 'pendentes': return this.pendenciaPorSolo().has(s.id);
+      case 'pendentes': return this.pendenciasPorSolo().has(s.id);
       case 'regando': return this.store.regando().some((i) => i.soloId === s.id);
       case 'offline': return this.offline().some((i) => i.soloId === s.id);
       default: return true;

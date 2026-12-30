@@ -76,6 +76,17 @@ describe('calcularPendencias', () => {
     ]);
   });
 
+  it('cada aviso tem um motivo curto, sem o nome do solo, na ordem de gravidade', () => {
+    const pendencias = calcularPendencias(contexto({
+      irrigadores: [irrigador('a', { regaAutomatica: false }), irrigador('b', { online: false }), irrigador('c')],
+      sensores: [sensor('s1', 'a', 25), sensorDePh('p1', 'a', 7.2)],
+      comandos: [comando('a', 30, 'SemResposta')],
+    }));
+    expect(pendencias.map((p) => [p.soloId, p.curto])).toEqual([
+      [2, 'Irrigador offline'], [1, 'pH alto'], [1, 'Solo seco'], [3, 'Sem sensores'], [1, 'Sem resposta'],
+    ]);
+  });
+
   it('irrigador offline só aparece como offline', () => {
     expect(chaves(contexto({ irrigadores: [irrigador('a', { online: false })] }))).toEqual(['offline-a']);
   });

@@ -68,7 +68,9 @@
   --bom-fundo: #e2f4e7;
   --atencao-fundo: #fff0d9;
   --critico-fundo: #fde6e5;
-  --contorno-atencao: #f29a1f;  /* o contorno do bloco que precisa de alguém */
+  --aba-atencao: #ffdc8f;     /* a aba do bloco que precisa de alguém */
+  --aba-critico: #f8b9b5;
+  --aba-conta: rgb(21 23 28 / 0.12);
   --contorno-critico: #e0453f;
   --borda-campo: #8b919d;     /* campos e botões claros: 3:1 contra o branco */
 
@@ -140,7 +142,9 @@
   --bom-fundo: #16301f;
   --atencao-fundo: #3a2a12;
   --critico-fundo: #3d1b1a;
-  --contorno-atencao: #ffb44d;
+  --aba-atencao: #6b4a14;
+  --aba-critico: #7a2f2b;
+  --aba-conta: rgb(255 255 255 / 0.18);
   --contorno-critico: #ff7b75;
   --borda-campo: #6b717c;
   --sombra: 0 0 #0000; /* sem sombra, mas válida numa lista: "none" anularia os contornos que somam sombras */
