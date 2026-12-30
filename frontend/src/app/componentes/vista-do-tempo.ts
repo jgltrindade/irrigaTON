@@ -4,7 +4,7 @@ import {
 import { HORA, HoraDoTempo, Trecho, tempoDeAgora } from '../dados/tempo';
 import { CapsulasDoTempo } from './capsulas-do-tempo';
 import { Caixa, MOSTRADOR, Palco, Peca, abertura, camadas, casasDaTroca, faltaDeslizar } from './do-relogio-a-capsula';
-import { RelogioDoTempo, noMostrador } from './relogio-do-tempo';
+import { RelogioDoTempo, depoisDoTopo } from './relogio-do-tempo';
 
 export type Vista = 'relogio' | 'capsulas';
 export const CHAVE_DA_VISTA = 'irrigaton.vista-do-tempo';
@@ -151,6 +151,9 @@ export class VistaDoTempo {
     // O sol e a água de cada cápsula entram quando a fita acaba de deixá-la no lugar
     if (this.mostrada === 'capsulas') itens.forEach((li, i) => li.style.setProperty('--espera', `${Math.round(DURACAO_MS * quando((pecas[i].casa + 1.4) / casas))}ms`));
 
+    // Na volta, o que se move na roda entra quando a fita já se enrolou
+    else relogio.style.setProperty('--espera', `${Math.round(DURACAO_MS * 0.85)}ms`);
+
     let antes = performance.now();
     const quadro = (agora: number) => {
       const passo = Math.min(agora - antes, 40) / DURACAO_MS;
@@ -191,7 +194,7 @@ export class VistaDoTempo {
       ({ x: x - origem.x + width / 2, y: y - origem.y + height / 2, largura: width, altura: height }));
     const passo = c.x - b.x;
 
-    const primeira = noMostrador(horas[0].inicio) + 0.5;
+    const primeira = depoisDoTopo(horas[0].inicio, this.agora()) + 0.5;
     const seguidas = (i: number) => horas[i - 1]?.tempo === horas[i]?.tempo && horas[i - 1]?.inicio + HORA === horas[i]?.inicio;
     return {
       pecas: horas.map((h, i) => ({ tempo: h.tempo, casa: primeira + i, vaoAntes: !seguidas(i), vaoDepois: !seguidas(i + 1) })),

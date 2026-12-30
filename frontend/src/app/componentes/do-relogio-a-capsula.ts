@@ -5,6 +5,12 @@ export const MOSTRADOR = { largura: 370, altura: 318, esquerda: -10, cx: 175, cy
 /** O vão entre dois trechos do anel, em horas. */
 export const VAO = 0.045;
 
+/** O quanto as divisórias do anel avançam no meio dele, em horas: a ponta de seta que mostra o sentido do tempo. */
+const PONTA = 0.13;
+/** O avanço da divisória a r do centro: nada nas beiradas do anel, tudo no meio. */
+export const ponta = (r: number) =>
+  PONTA * (1 - Math.abs(2 * r - MOSTRADOR.dentro - MOSTRADOR.fora) / (MOSTRADOR.fora - MOSTRADOR.dentro));
+
 /** As cores de cada tempo: no anel, a clara e a de dentro; na cápsula, os três degraus do céu e a lateral dela. */
 export const CORES: Record<Tempo, { anel: [string, string]; ceu: [string, string, string]; lateral: string }> = {
   sol: { anel: ['#ffd964', '#ffc928'], ceu: ['#b9daff', '#cfe6ff', '#e4f1ff'], lateral: '#8fbdf0' },
@@ -104,19 +110,23 @@ export function camadas(p: Peca, andou: number, primeira: Peca, palco: Palco): {
   const de = -15 + (p.vaoAntes ? VAO * 30 : -0.3);
   const ate = 15 - (p.vaoDepois ? VAO * 30 : -0.3);
   const raio = destino.largura / 2;
+  // Só as divisórias entre dois tempos têm ponta: no agora, onde a volta começa e acaba, o corte é reto
+  const pontaAntes = p.vaoAntes && p.casa > 1 ? 30 : 0;
+  const pontaDepois = p.vaoDepois && p.casa < 11 ? 30 : 0;
 
   /** u vai de um lado (-1) ao outro (1) e v, de cima (0) a baixo (1). */
   const ponto = (u: number, v: number) => {
-    const a = (entre(de, ate, (u + 1) / 2) * Math.PI) / 180;
+    const lado = (u + 1) / 2;
     const r = entre(fora, dentro, v);
+    const a = ((entre(de, ate, lado) + entre(pontaAntes, pontaDepois, lado) * ponta(r)) * Math.PI) / 180;
     const daPonta = Math.min(v, 1 - v) * destino.altura;
     const meiaLargura = daPonta >= raio ? raio : Math.sqrt(raio ** 2 - (raio - daPonta) ** 2);
     const lx = entre(r * Math.sin(a) * dial.escala, u * meiaLargura, t);
     const ly = entre((meio - r * Math.cos(a)) * dial.escala, (v - 0.5) * destino.altura, t);
     return `${(x + lx * cos - ly * sen).toFixed(1)} ${(y + lx * sen + ly * cos).toFixed(1)}`;
   };
-  const ponta = CURVA_DA_PONTA.map((c) => (c * raio) / destino.altura);
-  const alturas = [...ponta, 0.5, ...ponta.map((v) => 1 - v).reverse()];
+  const redondo = CURVA_DA_PONTA.map((c) => (c * raio) / destino.altura);
+  const alturas = [...redondo, 0.5, ...redondo.map((v) => 1 - v).reverse()];
   const daliParaBaixo = (v0: number) => {
     const vs = alturas.filter((v) => v > v0);
     return 'M' + [
