@@ -1,0 +1,375 @@
+.tela {
+  display: grid;
+  gap: 1rem;
+  padding: 0.25rem 1.25rem 0.5rem;
+}
+
+h3 {
+  margin-bottom: 0.35rem;
+  font-size: 0.9375rem;
+  font-weight: 750;
+}
+
+section {
+  min-width: 0;
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.campo > span:first-child {
+  font-weight: 700;
+}
+
+.campo input,
+.campo select,
+li select {
+  width: 100%;
+  min-height: 2.9rem;
+}
+
+.tela .botao {
+  min-height: 2.9rem;
+}
+
+.par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.par .botao {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.botao-perigo.cheio {
+  border-color: transparent;
+  background: var(--critico-fundo);
+}
+
+/* ---- As linhas vão de uma borda à outra do painel */
+
+.linhas {
+  margin-inline: -1.25rem;
+}
+
+.linhas > * {
+  padding-inline: 1.25rem;
+}
+
+.linhas > * + * {
+  border-top: 1px solid var(--linha);
+}
+
+.linhas > .suave {
+  font-size: 0.9375rem;
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.9rem;
+  padding-block: 0.45rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linha:active {
+  background: var(--painel-2);
+}
+
+@media (hover: hover) {
+  .linha:hover {
+    background: var(--painel-2);
+  }
+}
+
+.linha:focus-visible {
+  outline-offset: -3px;
+}
+
+.linha.associar {
+  color: var(--agua);
+  font-weight: 750;
+}
+
+.linha.associar .mais {
+  width: 2.5rem;
+}
+
+.quem {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.quem strong {
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.detalhe {
+  color: var(--tinta-suave);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.seta,
+.mais,
+.bola > svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.seta {
+  width: 1rem;
+  height: 1rem;
+  color: var(--tinta-suave);
+}
+
+.bola {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--painel-2);
+  color: var(--tinta-suave);
+}
+
+.bola.de-umidade {
+  background: var(--agua-clara);
+}
+
+.bola.de-ph {
+  background: var(--ph-clara);
+}
+
+ul {
+  margin: 0 -1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding-bottom: 0.85rem;
+  border-top: 1px solid var(--linha);
+}
+
+li button {
+  padding-inline: 1.25rem;
+}
+
+li select {
+  display: block;
+  width: calc(100% - 2.5rem);
+  margin-inline: 1.25rem;
+}
+
+/* ---- A regra e a situação de um aparelho */
+
+.caixa {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 16px;
+  background: var(--painel-2);
+}
+
+.caixa .estado {
+  font-weight: 700;
+}
+
+.leitura {
+  justify-items: end;
+  text-align: right;
+}
+
+.leitura strong {
+  font-size: 1.125rem;
+}
+
+.leitura .de-ph {
+  color: var(--ph);
+}
+
+.leitura .velha {
+  color: var(--tinta-suave);
+}
+
+/* Um checkbox de verdade, desenhado como interruptor */
+.chave {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--tinta-suave);
+  cursor: pointer;
+}
+
+.chave.caixa {
+  gap: 0.75rem;
+  color: inherit;
+}
+
+.chave input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.trilho {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--borda-campo);
+  transition: background-color 180ms var(--curva);
+}
+
+.trilho::after {
+  content: '';
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: var(--painel);
+  transition: transform 180ms var(--curva);
+}
+
+.chave input:checked + .trilho {
+  background: var(--bom);
+}
+
+.chave input:checked + .trilho::after {
+  transform: translateX(1.15rem);
+}
+
+.chave input:focus-visible + .trilho {
+  outline: 2px solid var(--agua);
+  outline-offset: 2px;
+}
+
+/* ---- O formulário de um solo */
+
+.campos {
+  display: grid;
+  gap: 1rem;
+}
+
+.escolha {
+  min-width: 0;
+}
+
+.escolha legend {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.escolha .suave {
+  font-size: 0.875rem;
+}
+
+.fichas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ficha {
+  --cor: var(--agua);
+  --cor-clara: var(--agua-clara);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.3rem 0.95rem 0.3rem 0.8rem;
+  border-radius: 1.4rem;
+  box-shadow: inset 0 0 0 1px var(--borda-campo);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.ficha.de-ph {
+  --cor: var(--ph);
+  --cor-clara: var(--ph-clara);
+}
+
+.ficha:has(:checked) {
+  background: var(--cor-clara);
+  box-shadow: inset 0 0 0 2px var(--cor);
+}
+
+.ficha:has(:focus-visible) {
+  outline: 2px solid var(--agua);
+  outline-offset: 2px;
+}
+
+.ficha input {
+  flex: none;
+  accent-color: var(--cor);
+}
+
+.onde {
+  color: var(--tinta-suave);
+  font-weight: 550;
+}
+
+details {
+  margin-top: 0.25rem;
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 2.75rem;
+  color: var(--agua);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.limites {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.erro-de-campo {
+  margin-top: 0.55rem;
+}

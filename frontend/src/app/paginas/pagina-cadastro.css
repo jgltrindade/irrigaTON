@@ -1,682 +1,471 @@
 main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 1rem;
-}
-
-/* Título, explicação curta e as três ações de criar */
-.cabeca {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 1rem;
-}
-
-.titulo {
-  flex: 1 1 28rem;
-  max-width: 70ch;
 }
 
 h1 {
   font-size: 2rem;
   font-weight: 800;
   letter-spacing: -0.025em;
-  margin-bottom: 0.25rem;
 }
 
-.acoes-topo {
-  display: flex;
-  gap: 0.5rem;
-  margin-left: auto;
+.preso,
+.barra,
+.lista {
+  grid-column: 1 / -1;
 }
 
-.botao.aberto {
-  background: var(--selecionado);
-  border-color: var(--selecionado);
-  color: var(--sobre-selecionado);
-}
-
-.aviso {
-  min-height: 1.5em;
-  color: var(--bom);
-  font-weight: 600;
-}
-
-.aviso:empty {
-  min-height: 0;
-  margin-top: -1rem;
-}
-
-.aviso.erro {
-  color: var(--critico);
-}
-
-.cartao {
-  background: var(--painel);
-  border-radius: var(--raio-cartao);
-  box-shadow: var(--sombra);
-  padding: 1.1rem 1.25rem;
-  min-width: 0;
-}
-
-h2 {
-  font-size: 1.125rem;
-  font-weight: 800;
-}
-
-/* Formulários em linha: campos lado a lado, botões alinhados embaixo */
-.campos,
-.edicao {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
-}
-
-.campos {
-  margin-top: 0.85rem;
-}
-
-.edicao {
-  flex-basis: 100%;
-  padding: 0.85rem;
-  border-radius: 16px;
-  background: var(--painel-2);
-}
-
-.edicao input,
-.edicao select {
-  background: var(--painel);
-}
-
-/* Empurra o que vem depois para a ponta: a ação destrutiva fica longe de Salvar */
-.empurra {
-  margin-left: auto;
-}
-
-/* ---- Cadastro */
-
-.cadastro-cabeca {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-}
-
-.tipo {
-  display: inline-flex;
-  gap: 0.25rem;
+/* Solos ou Aparelhos */
+.abas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-width: 20rem;
   padding: 0.25rem;
   border-radius: 999px;
-  background: var(--painel-2);
+  background: var(--painel);
+  box-shadow: var(--sombra);
 }
 
-.tipo button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 2.25rem;
-  padding: 0.3rem 0.95rem;
+.abas button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
   border: 0;
   border-radius: 999px;
   background: none;
-  color: var(--tinta-suave);
+  font-weight: 750;
+  cursor: pointer;
+  transition: background-color 160ms var(--curva), color 160ms var(--curva);
+}
+
+.abas span {
+  margin-left: 0.2rem;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.capsulas {
+  position: relative; /* a conta de rolar até a cápsula escolhida parte daqui */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.capsulas button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--painel);
+  box-shadow: var(--sombra);
   font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--curva), color 160ms var(--curva);
+}
+
+.abas .ativo,
+.capsulas .ativo {
+  background: var(--selecionado);
+  color: var(--sobre-selecionado);
+}
+
+/* ---- Busca e Novo */
+
+.barra {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.busca {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  max-width: 30rem;
+  min-height: 2.9rem;
+  padding: 0 0.25rem 0 1rem;
+  border-radius: 999px;
+  background: var(--painel);
+  box-shadow: var(--sombra);
+  color: var(--tinta-suave);
+}
+
+.busca:focus-within {
+  outline: 3px solid var(--agua);
+  outline-offset: 1px;
+}
+
+.busca input[type='search'] {
+  flex: 1;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--tinta);
+  appearance: none;
+}
+
+.busca input::placeholder {
+  color: var(--tinta-suave);
+  opacity: 1;
+}
+
+.busca input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.busca button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
   cursor: pointer;
 }
 
-.tipo button.ativo {
+.novo {
+  min-height: 2.9rem;
+  margin-left: auto;
+  padding-inline: 0.9rem 1.15rem;
+}
+
+svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- As listas */
+
+.lista {
+  display: grid;
+  gap: 0.75rem;
+  scroll-margin-top: calc(var(--altura-do-topo) + 0.5rem);
+}
+
+section {
+  min-width: 0;
+}
+
+.cartao {
+  border-radius: var(--raio-cartao);
   background: var(--painel);
-  color: var(--tinta);
-  box-shadow: var(--sombra), inset 0 0 0 1px var(--linha);
+  box-shadow: var(--sombra);
+  overflow: hidden; /* as linhas vão até a borda */
 }
 
-/* No celular, as três opções dividem a largura do cartão, e a mais comprida usa duas linhas */
-@media (max-width: 480px) {
-  .tipo {
-    display: flex;
-    width: 100%;
-    gap: 0;
-    border-radius: 1.5rem;
-  }
-
-  .tipo button {
-    flex: 1 1 0;
-    flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.45rem 0.4rem;
-    border-radius: 1.25rem;
-    font-size: 0.875rem;
-    line-height: 1.2;
-    text-wrap: balance;
-  }
+.linhas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* ---- Aparelhos soltos: contorno inteiro de atenção, nunca uma barra de um lado só */
-
-.soltos {
-  box-shadow: inset 0 0 0 2px var(--contorno-atencao), var(--sombra);
+.linhas li + li,
+.setor .linhas {
+  border-top: 1px solid var(--linha);
 }
 
-.soltos-cabeca {
+.titulo {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding-left: 0.35rem;
 }
 
-.soltos-cabeca p {
+.titulo h2 {
+  font-weight: 800;
+}
+
+.titulo span {
+  color: var(--tinta-suave);
   font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.lapis {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--tinta-suave);
+  cursor: pointer;
+}
+
+.lapis:hover {
+  background: var(--painel);
+}
+
+.lista .botao-texto {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding-inline: 0.35rem;
+  text-align: left;
+}
+
+.vazio {
+  padding: 1.25rem;
+  color: var(--tinta-suave);
+}
+
+.comeco {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.comeco p {
+  max-width: 65ch;
+}
+
+.quem {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.quem strong {
+  font-weight: 750;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.detalhe {
+  color: var(--tinta-suave);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.seta {
+  width: 1rem;
+  height: 1rem;
+  color: var(--tinta-suave);
+}
+
+.soltos,
+.cabeca {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.45rem 0.9rem 0.45rem 0.7rem;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .bola {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 50%;
-}
-
-.bola svg {
-  width: 1.05rem;
-  height: 1.05rem;
-  fill: currentColor;
-}
-
-.bola.atencao {
   background: var(--atencao-fundo);
-  color: var(--contorno-atencao);
+  color: var(--atencao);
+  font-size: 1.15rem;
 }
 
-.tipo-de-aparelho {
-  background: var(--cor-clara, var(--painel-2));
-}
+/* ---- Um setor: fechado, é uma linha; aberto, mostra os solos dele */
 
-/* A cor de cada tipo de sensor, a mesma do cubo e dos gráficos: azul na umidade, roxo no pH */
-.de-umidade {
-  --cor: var(--agua);
-  --cor-clara: var(--agua-clara);
-}
-
-.de-ph {
-  --cor: var(--ph);
-  --cor-clara: var(--ph-clara);
-}
-
-.lista-soltos {
-  list-style: none;
-  margin: 0.75rem 0 0;
-  padding: 0;
-}
-
-.lista-soltos li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.7rem 0;
-  border-top: 1px solid var(--linha);
-}
-
-.lista-soltos .quem {
-  flex: 1 1 10rem;
-}
-
-.leitura {
-  font-size: 0.875rem;
-  white-space: nowrap;
-}
-
-.leitura.velho {
-  color: var(--tinta-suave);
-}
-
-.associar {
-  display: flex;
-  gap: 0.5rem;
-  max-width: 100%;
-}
-
-/* Largura fixa, não a da opção mais longa: com nomes compridos, o botão sairia do cartão */
-.associar select {
-  width: 14rem;
-  min-width: 0;
-}
-
-/* ---- Setores */
-
-.setor-cabeca {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  margin-bottom: 0.35rem;
-}
-
-.conta {
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  background: var(--painel-2);
-  color: var(--tinta-suave);
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
-
-.setor-cabeca .suave {
-  font-size: 0.875rem;
-}
-
-.vazio {
-  padding: 0.75rem 0 0.25rem;
-  border-top: 1px solid var(--linha);
-}
-
-/* Um solo: quem é, a regra do irrigador dele e Editar numa linha; os aparelhos logo abaixo */
-.solo {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.6rem 1rem;
-  padding: 0.85rem 0;
-  border-top: 1px solid var(--linha);
-  /* Quem chega de outra página para editar este solo rola até aqui, abaixo do header */
+.setor {
+  /* Ao abrir, a linha do setor para embaixo do header e das cápsulas */
   scroll-margin-top: calc(var(--altura-do-topo) + 0.5rem);
 }
 
-.solo > .editar {
-  grid-column: -2;
-}
-
-.icone {
-  display: grid;
-  place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 50%;
-  background: var(--painel-2);
-  color: var(--tinta-suave);
-}
-
-.icone svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linejoin: round;
-}
-
-.icone svg path:first-child {
-  fill: currentColor;
-}
-
-.quem {
-  display: grid;
-  min-width: 0;
-}
-
-.quem strong {
+.setor h2 {
   font-size: 1rem;
-  overflow-wrap: anywhere;
+  letter-spacing: normal;
 }
 
-.id {
-  font-size: 0.8125rem;
-  color: var(--tinta-suave);
+.cabeca {
+  min-height: 4.6rem;
+  background: none;
+  font-weight: 400;
 }
 
-/* O que está plantado, antes de "Ver medidas" */
-.id .cultura {
-  margin-right: 0.6rem;
-  color: var(--bom);
+.cabeca strong {
+  font-size: 1.1rem;
+}
+
+.cabeca .estado {
+  margin-top: 0.2rem;
   font-weight: 700;
 }
 
-a.quem {
-  width: fit-content;
-  color: inherit;
-  text-decoration: none;
+.cabeca .seta {
+  transition: transform 200ms var(--curva);
 }
 
-a.quem .id {
-  color: var(--agua);
+.aberto .cabeca .seta {
+  transform: rotate(180deg);
 }
 
-a.quem:hover .id {
-  text-decoration: underline;
+/* As linhas encostam na borda do cartão, que corta: o contorno do foco fica por dentro */
+.cabeca:focus-visible,
+.pe button:focus-visible {
+  outline-offset: -3px;
 }
 
-.solo > .edicao,
-.solo > .aparelhos {
-  grid-column: 2 / -1;
-}
-
-/* A chave da regra: um checkbox de verdade, desenhado como interruptor */
-.chave {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-size: 0.875rem;
-  font-weight: 650;
-  color: var(--tinta-suave);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.chave input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.trilho {
-  position: relative;
+.plantas {
+  display: flex;
   flex: none;
-  width: 2.4rem;
-  height: 1.4rem;
-  border-radius: 999px;
-  background: var(--borda-campo);
-  transition: background-color 180ms var(--curva);
+  min-width: 4.8rem;
 }
 
-.trilho::after {
-  content: '';
-  position: absolute;
-  top: 0.2rem;
-  left: 0.2rem;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 50%;
-  background: var(--painel);
-  transition: transform 180ms var(--curva);
+.plantas app-planta-da-cultura {
+  width: 2.5rem;
+  height: 2.5rem;
+  box-shadow: 0 0 0 2px var(--painel);
 }
 
-.chave input:checked + .trilho {
-  background: var(--bom);
+.plantas app-planta-da-cultura + app-planta-da-cultura {
+  margin-left: -1.35rem;
 }
 
-.chave input:checked + .trilho::after {
-  transform: translateX(1rem);
+.setor .vazio {
+  border-top: 1px solid var(--linha);
 }
 
-.chave input:focus-visible + .trilho {
-  outline: 2px solid var(--agua);
-  outline-offset: 2px;
-}
-
-.editar {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 2.25rem;
-  padding: 0.3rem 0.8rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--painel-2);
-  color: var(--tinta);
-  font-weight: 700;
-  font-size: 0.875rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 160ms var(--curva);
-}
-
-.editar:hover {
-  background: var(--linha);
-}
-
-.lapis {
-  width: 0.95rem;
-  height: 0.95rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Os aparelhos do solo como fichas: tocar numa abre a edição dela */
-.aparelhos {
+.pe {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.aparelho {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2rem;
-  padding: 0.25rem 0.8rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--cor-clara, var(--painel-2));
-  color: var(--tinta);
-  font-size: 0.8125rem;
-  font-weight: 650;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 160ms var(--curva), box-shadow 160ms var(--curva);
-}
-
-.aparelho:hover {
-  box-shadow: inset 0 0 0 1px var(--cor, var(--borda-campo));
-}
-
-.aparelho strong {
-  font-weight: 800;
-}
-
-strong.de-ph {
-  color: var(--ph);
-}
-
-.aparelho .quando {
-  color: var(--tinta-suave);
-  font-weight: 600;
-}
-
-.aparelho.aberto {
-  box-shadow: inset 0 0 0 2px var(--cor, var(--tinta-suave));
-}
-
-.aparelho.velho strong {
-  color: var(--tinta-suave);
-}
-
-.ponto {
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--bom);
-}
-
-.ponto.desligado {
-  background: var(--critico);
-}
-
-/* ---- O formulário de um solo: os campos, os sensores para marcar e as ações */
-
-.form-solo {
-  display: grid;
-  gap: 1rem;
-  flex: 1;
-  min-width: 0;
-}
-
-.form-solo .campos {
-  margin-top: 0;
-}
-
-.cartao > h2 + .form-solo {
-  margin-top: 0.85rem;
-}
-
-.escolha {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.escolha legend {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-bottom: 0.4rem;
-  padding: 0;
-  font-size: 0.875rem;
-  font-weight: 650;
-}
-
-.escolha .suave {
-  font-size: 0.875rem;
-}
-
-.fichas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.ficha {
-  display: inline-flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
-  min-height: 2.25rem;
-  padding: 0.3rem 0.85rem 0.3rem 0.7rem;
+  padding: 0.25rem 0.35rem;
+  border-top: 1px solid var(--linha);
+}
+
+.pe button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.65rem;
+  border: 0;
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--borda-campo);
-  background: var(--painel);
-  font-size: 0.875rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.ficha:has(:checked) {
-  background: var(--cor-clara, var(--agua-clara));
-  box-shadow: inset 0 0 0 2px var(--cor, var(--agua));
-}
-
-.ficha:has(:focus-visible) {
-  outline: 2px solid var(--agua);
-  outline-offset: 2px;
-}
-
-.ficha input {
-  margin: 0;
-  accent-color: var(--cor, var(--agua));
-}
-
-.onde {
-  color: var(--tinta-suave);
-  font-weight: 550;
-}
-
-.escolha details {
-  margin-top: 0.5rem;
-}
-
-.escolha summary {
-  width: fit-content;
-  padding: 0.3rem 0;
-  color: var(--tinta-suave);
-  font-size: 0.875rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.escolha details .fichas {
-  margin-top: 0.4rem;
-}
-
-.escolha > .chave + * {
-  margin-top: 0.55rem;
-}
-
-.limites {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-  gap: 0.75rem;
-  max-width: 34rem;
-}
-
-.limites .campo {
-  align-content: start;
-}
-
-.cultura-pronta {
-  max-width: 24rem;
-}
-
-.limites input {
-  width: 100%;
-}
-
-.escolha .erro-de-campo {
-  margin-top: 0.55rem;
-}
-
-/* "+ Associar aparelho": um select de verdade, desenhado como ficha tracejada */
-select.mais {
-  /* Largura do rótulo, não da opção mais longa da lista */
-  width: 12.5rem;
-  min-height: 2rem;
-  padding: 0.2rem 2rem 0.2rem 0.8rem;
-  border: 1px dashed var(--borda-campo);
-  border-radius: 999px;
-  background-color: transparent;
-  color: var(--tinta-suave);
-  font-size: 0.8125rem;
+  background: none;
+  font-size: 0.9375rem;
   font-weight: 700;
   cursor: pointer;
 }
 
-/* No celular: Editar fica na linha do nome, e a regra desce */
-@media (max-width: 700px) {
-  .solo {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+@media (hover: hover) {
+  .soltos:hover,
+  .cabeca:hover,
+  .pe button:hover,
+  .capsulas button:hover:not(.ativo),
+  .abas button:hover:not(.ativo) {
+    background: var(--painel-2);
   }
+}
 
-  .solo > .editar {
-    grid-area: 1 / 3;
-  }
-
-  .solo > .chave {
-    grid-column: 1 / -1;
-  }
-
-  /* O nome do setor e Editar na mesma linha; a contagem desce */
-  .setor-cabeca {
+/* Com espaço, os solos e os aparelhos ficam lado a lado */
+@media (min-width: 841px) {
+  .linhas {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: -1px; /* a linha de baixo da última fileira some na borda do cartão */
   }
 
-  .setor-cabeca .conta {
-    grid-row: 2;
-    justify-self: start;
+  .linhas li,
+  .linhas li + li {
+    border: 0 solid var(--linha);
+    border-width: 0 1px 1px 0;
   }
 
-  .solo > .edicao,
-  .solo > .aparelhos {
+  .linhas li:nth-child(2n) {
+    border-right-width: 0;
+  }
+}
+
+@media (min-width: 1200px) {
+  .linhas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .linhas li:nth-child(2n) {
+    border-right-width: 1px;
+  }
+
+  .linhas li:nth-child(3n) {
+    border-right-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  main {
+    gap: 0.75rem;
+  }
+
+  /* A cápsula no pé da tela já diz em que página se está */
+  h1 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  /* Acima do fundo das cápsulas presas, que sobe até o alto da tela e a cobriria */
+  .abas {
+    position: relative;
+    z-index: 6;
     grid-column: 1 / -1;
+    min-width: 0;
   }
 
-  .acoes-topo {
-    width: 100%;
+  .preso {
+    position: sticky;
+    top: 4rem;
+    z-index: 5;
+    min-width: 0;
   }
 
-  .acoes-topo .botao {
-    flex: 1 1 auto;
-    padding-inline: 0.6rem;
+  /* O fundo da página atrás delas, desde o alto da tela: as linhas somem por baixo, sem aparecer entre as cápsulas */
+  .preso::before {
+    content: '';
+    position: absolute;
+    inset: -4rem calc(-1 * var(--margem-da-pagina)) -0.625rem;
+    z-index: -1;
+    background: linear-gradient(to top, transparent, var(--pedra) 0.75rem);
+    pointer-events: none;
   }
 
-  /* Nos formulários, Remover desce para a linha de baixo, alinhado à esquerda */
-  .edicao .empurra,
-  .form-solo .empurra {
-    margin-left: 0;
+  /* Uma fileira só, que rola de lado até a borda da tela */
+  .capsulas {
+    flex-wrap: nowrap;
+    margin: -0.25rem calc(-1 * var(--margem-da-pagina));
+    padding: 0.25rem var(--margem-da-pagina);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .capsulas button {
+    flex: none;
+  }
+
+  .lista,
+  .setor {
+    scroll-margin-top: 7.75rem;
   }
 }

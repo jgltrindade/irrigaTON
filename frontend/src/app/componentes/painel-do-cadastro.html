@@ -1,0 +1,392 @@
+<app-folha-do-pe [titulo]="titulo()" [sub]="sub()" [podeVoltar]="podeVoltar()" (voltou)="voltar()" (fechou)="aoFechar()">
+  <app-recado [recado]="aberto() ? recado() : null" />
+
+  <ng-container antes>
+    @switch (tela()?.tipo) {
+      @case ('solo') { <app-planta-da-cultura [cultura]="solo()?.cultura ?? null" /> }
+      @case ('aparelho') { @if (aparelho(); as a) { <ng-container [ngTemplateOutlet]="bola" [ngTemplateOutletContext]="{ $implicit: tipoDe(a) }" /> } }
+      @case ('novo-aparelho') { <ng-container [ngTemplateOutlet]="bola" [ngTemplateOutletContext]="{ $implicit: $any(tela()).qual }" /> }
+    }
+  </ng-container>
+
+  <div class="tela">
+    @switch (tela()?.tipo) {
+      <!-- Um solo: a regra dele e quem está nele -->
+      @case ('solo') {
+        @if (solo(); as s) {
+          @let irrigador = irrigadorDo(s.id);
+          @let aqui = aparelhosDo(s.id);
+          @if (irrigador) {
+            <label class="chave caixa">
+              <span class="quem">
+                <strong>Regra automática</strong>
+                <span class="detalhe">{{ irrigador.regaAutomatica ? 'Rega sozinha quando a terra seca' : 'Só rega por pedido ou agendamento' }}</span>
+              </span>
+              <input type="checkbox" role="switch" [checked]="irrigador.regaAutomatica" [disabled]="salvando()" (change)="mudarRegra(s, $event)" />
+              <span class="trilho" aria-hidden="true"></span>
+            </label>
+          }
+          <section>
+            <h3>{{ aqui.length ? plural(aqui.length, 'aparelho', 'aparelhos') : 'Nenhum aparelho ainda' }}</h3>
+            <div class="linhas">
+              @for (a of aqui; track a.tipo + a.id) { <button app-linha-de-aparelho [aparelho]="a" (click)="abrirAparelho(a)"></button> }
+              <button type="button" class="linha associar" (click)="associarA(s.id)"><ng-container [ngTemplateOutlet]="mais" /> Associar aparelho</button>
+            </div>
+          </section>
+          <div class="par">
+            <button type="button" class="botao botao-agua" (click)="editarSolo(s)">Editar solo</button>
+            <a class="botao" [routerLink]="['/solos', s.id]" (click)="fechar()">Ver medidas</a>
+          </div>
+        }
+      }
+
+      <!-- O formulário de um solo, novo ou em edição: quem é e quem está nele -->
+      @case ('form-solo') {
+        <form class="form-solo" (ngSubmit)="salvarSolo(solo())">
+          <div class="campos">
+            <label class="campo">
+              <span>Nome do solo</span>
+              <input name="solo-nome" [(ngModel)]="rascunhoDeSolo.nome" maxlength="80" placeholder="Ex.: Estufa do pepino" />
+            </label>
+            <label class="campo">
+              <span>Setor</span>
+              <select name="solo-setor" [(ngModel)]="rascunhoDeSolo.setorId">
+                <option [ngValue]="null">Sem setor</option>
+                @for (x of store.setores(); track x.id) { <option [ngValue]="x.id">{{ x.nome }}</option> }
+              </select>
+            </label>
+            <label class="campo">
+              <span>Irrigador</span>
+              <select name="solo-irrigador" [(ngModel)]="rascunhoDeSolo.irrigadorId">
+                <option [ngValue]="null">Sem irrigador, só medir</option>
+                @for (i of irrigadoresParaEscolher(); track i.id) {
+                  <option [ngValue]="i.id">{{ chamar(i) }}{{ i.soloId !== null && i.soloId !== solo()?.id ? ' (hoje em ' + nomeDoSolo(i.soloId) + ')' : '' }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          <div class="escolha">
+            <label class="campo cultura-pronta">
+              <span>Cultura</span>
+              <select name="solo-cultura" [ngModel]="rascunhoDeSolo.cultura" (ngModelChange)="escolherCultura($event)">
+                <option [ngValue]="null">Nenhuma</option>
+                @for (c of culturas(); track c) { <option [ngValue]="c">{{ c }}</option> }
+              </select>
+              <span class="ajuda">{{ ajudaDaCultura() }}</span>
+            </label>
+          </div>
+
+          @for (t of tiposDeSensor; track t.mede) {
+            @let opcoes = sensoresParaEscolher(t.mede, solo());
+            <fieldset class="escolha">
+              <legend><app-icone-de-aparelho [tipo]="t.mede" /> {{ t.titulo }}</legend>
+              <div class="fichas">
+                @for (x of opcoes.aMao; track x.id) {
+                  <ng-container [ngTemplateOutlet]="fichaDeSensor" [ngTemplateOutletContext]="{ $implicit: x }" />
+                } @empty {
+                  <span class="suave">Nenhum livre.</span>
+                }
+              </div>
+              @if (opcoes.emOutros.length) {
+                <details>
+                  <summary>Trazer de outro solo ({{ opcoes.emOutros.length }})</summary>
+                  <div class="fichas">
+                    @for (x of opcoes.emOutros; track x.id) {
+                      <ng-container [ngTemplateOutlet]="fichaDeSensor" [ngTemplateOutletContext]="{ $implicit: x, onde: nomeDoSolo(x.soloId) }" />
+                    }
+                  </div>
+                </details>
+              }
+            </fieldset>
+          }
+
+          <fieldset class="escolha">
+            <legend>Limites de umidade</legend>
+            <label class="chave">
+              <input type="checkbox" role="switch" [checked]="rascunhoDeSolo.limitesDeUmidade !== null"
+                     (change)="definirUmidade($any($event.target).checked)" />
+              <span class="trilho" aria-hidden="true"></span>
+              Definir para este solo
+            </label>
+            @if (rascunhoDeSolo.limitesDeUmidade; as l) {
+              <div class="limites">
+                <label class="campo">
+                  <span>Mínima (%)</span>
+                  <input name="umidade-minima" type="number" inputmode="decimal" step="any" [(ngModel)]="l.minima" />
+                  <span class="ajuda">Abaixo dela, a regra rega.</span>
+                </label>
+                <label class="campo">
+                  <span>Máxima (%)</span>
+                  <input name="umidade-maxima" type="number" inputmode="decimal" step="any" [(ngModel)]="l.maxima" placeholder="Sem" />
+                  <span class="ajuda">Opcional. Acima dela, o painel avisa.</span>
+                </label>
+                <label class="campo">
+                  <span>Crítica (%)</span>
+                  <input name="umidade-critica" type="number" inputmode="decimal" step="any" [(ngModel)]="l.critica" />
+                  <span class="ajuda">Abaixo dela, rega mesmo com chuva.</span>
+                </label>
+              </div>
+              @if (erroDeUmidade(); as erro) { <p class="erro-de-campo" role="status">{{ erro }}</p> }
+            } @else {
+              <p class="suave">Usa o padrão da fazenda: {{ descreverUmidade(store.limitesPadrao().umidade) }}.</p>
+            }
+          </fieldset>
+
+          <fieldset class="escolha">
+            <legend>Faixa boa de pH</legend>
+            <label class="chave">
+              <input type="checkbox" role="switch" [checked]="rascunhoDeSolo.faixaDePh !== null"
+                     (change)="definirPh($any($event.target).checked)" />
+              <span class="trilho" aria-hidden="true"></span>
+              Definir para este solo
+            </label>
+            @if (rascunhoDeSolo.faixaDePh; as f) {
+              <div class="limites">
+                <label class="campo">
+                  <span>Mínimo</span>
+                  <input name="ph-minimo" type="number" inputmode="decimal" step="any" [(ngModel)]="f.minimo" />
+                </label>
+                <label class="campo">
+                  <span>Máximo</span>
+                  <input name="ph-maximo" type="number" inputmode="decimal" step="any" [(ngModel)]="f.maximo" />
+                </label>
+              </div>
+              @if (erroDePh(); as erro) { <p class="erro-de-campo" role="status">{{ erro }}</p> }
+            } @else {
+              <p class="suave">Usa o padrão da fazenda: de {{ numero(store.limitesPadrao().ph.minimo) }} a {{ numero(store.limitesPadrao().ph.maximo) }}.</p>
+            }
+          </fieldset>
+
+          @if (rascunhoDeSolo.irrigadorId) {
+            <fieldset class="escolha">
+              <legend>Limite diário de rega</legend>
+              <label class="chave">
+                <input type="checkbox" role="switch" [checked]="rascunhoDeSolo.limiteDiario !== null"
+                       (change)="definirLimiteDiario($any($event.target).checked)" />
+                <span class="trilho" aria-hidden="true"></span>
+                Definir para este solo
+              </label>
+              @if (rascunhoDeSolo.limiteDiario; as l) {
+                <div class="limites">
+                  <label class="campo">
+                    <span>Minutos por dia</span>
+                    <input name="limite-diario" type="number" inputmode="numeric" min="1" max="1440" [(ngModel)]="l.minutos" />
+                    <span class="ajuda">Ao chegar nele, a regra para até o dia seguinte.</span>
+                  </label>
+                </div>
+                @if (erroDoLimiteDiario(); as erro) { <p class="erro-de-campo" role="status">{{ erro }}</p> }
+              } @else {
+                <p class="suave">{{ limiteDiarioPadrao() }}</p>
+              }
+            </fieldset>
+          }
+
+          <button type="submit" class="botao botao-agua" [disabled]="!podeSalvarSolo() || salvando()">{{ solo() ? 'Salvar solo' : 'Criar solo' }}</button>
+          @if (solo(); as s) { <button type="button" class="botao botao-perigo" (click)="excluirSolo(s)">Excluir solo</button> }
+        </form>
+      }
+
+      <!-- Um irrigador ou um sensor: como ele está, o nome e o solo -->
+      @case ('aparelho') {
+        @if (aparelho(); as a) {
+          <div class="caixa">
+            @if (a.online) {
+              <span class="estado estado-bom"><app-icone-de-estado tom="bom" /> Online</span>
+            } @else {
+              <span class="estado estado-critico"><app-icone-de-estado tom="critico" /> Offline</span>
+            }
+            <span class="quem leitura">
+              @if (a.tipo === 'Irrigador') {
+                <span class="detalhe">{{ !a.online ? 'Não rega até reconectar' : a.ligado ? 'Regando agora' : 'Pronto para regar' }}</span>
+              } @else if (valor(a) !== null) {
+                <strong [class.de-ph]="a.mede === 'Ph'" [class.velha]="semLeitura(a)">{{ medida(a.mede, valor(a)!) }}</strong>
+                <span class="detalhe">Leitura de {{ haQuanto(a.ultimaLeituraEm, agora()) }}</span>
+              } @else {
+                <span class="detalhe">Nunca mandou leitura</span>
+              }
+            </span>
+          </div>
+          <form (ngSubmit)="salvarEdicao(a)">
+            <label class="campo">
+              <span>Nome</span>
+              <input name="nome-aparelho" [(ngModel)]="rascunho.nome" maxlength="80" [placeholder]="a.id" />
+              <span class="ajuda">No broker, ele é {{ a.id }}.</span>
+            </label>
+            @if (a.tipo === 'Irrigador') {
+              <label class="campo">
+                <span>Vazão (L/min)</span>
+                <input name="vazao-aparelho" type="number" inputmode="decimal" step="any" min="0" [(ngModel)]="rascunho.vazaoLitrosPorMinuto" placeholder="Não informada" />
+                <span class="ajuda">Com ela, o painel mostra a água em litros.</span>
+              </label>
+            }
+            <label class="campo">
+              <span>Solo</span>
+              <select name="solo-aparelho" [(ngModel)]="rascunho.soloId">
+                <option [ngValue]="null">Nenhum solo</option>
+                @for (s of solos(); track s.id) {
+                  @let cheio = a.tipo === 'Irrigador' && ocupado(s.id, a);
+                  <option [ngValue]="s.id" [disabled]="cheio">{{ s.nome }}{{ cheio ? ' (já tem irrigador)' : '' }}</option>
+                }
+              </select>
+            </label>
+            <button type="submit" class="botao botao-agua" [disabled]="salvando()">Salvar</button>
+          </form>
+          <button type="button" class="botao botao-perigo" (click)="remover(a)">Remover {{ a.tipo === 'Sensor' ? 'sensor' : 'irrigador' }}</button>
+        }
+      }
+
+      <!-- Quem pode vir para este solo -->
+      @case ('associar') {
+        @if (solo(); as s) {
+          @let opcoes = paraAssociar(s.id);
+          @if (irrigadorDo(s.id)) { <p class="suave">Ele já tem irrigador. Para trocar, use Editar solo.</p> }
+          <section>
+            <h3>Livres</h3>
+            <div class="linhas">
+              @for (a of opcoes.livres; track a.tipo + a.id) {
+                <button app-linha-de-aparelho [aparelho]="a" onde="escolher" [disabled]="salvando()" (click)="associar(a, s.id)"></button>
+              } @empty { <p class="suave">Nenhum aparelho livre agora.</p> }
+            </div>
+          </section>
+          <button type="button" class="botao" (click)="abrirNovo(s.id)"><ng-container [ngTemplateOutlet]="mais" /> Cadastrar aparelho novo</button>
+          @if (opcoes.emOutros.length) {
+            <details>
+              <summary>Trazer de outro solo ({{ opcoes.emOutros.length }})</summary>
+              <div class="linhas">
+                @for (a of opcoes.emOutros; track a.tipo + a.id) {
+                  <button app-linha-de-aparelho [aparelho]="a" onde="escolher" [disabled]="salvando()" (click)="associar(a, s.id)"></button>
+                }
+              </div>
+            </details>
+          }
+        }
+      }
+
+      @case ('novo') {
+        @let para = $any(tela()).solo;
+        <div class="linhas">
+          @if (para === null) {
+            <button type="button" class="linha" (click)="novoSolo()">
+              <span class="bola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 9 4.7-9 4.7-9-4.7Z" /><path d="m3 12.4 9 4.7 9-4.7M3 16.4l9 4.7 9-4.7" /></svg></span>
+              <span class="quem"><strong>Solo</strong><span class="detalhe">Uma linha, um canteiro, um viveiro</span></span>
+              <ng-container [ngTemplateOutlet]="seta" />
+            </button>
+            <button type="button" class="linha" (click)="abrirSetor(null)">
+              <span class="bola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2ZM15.5 3.5h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2ZM5.5 13.5h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2ZM15.5 13.5h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Z" /></svg></span>
+              <span class="quem"><strong>Setor</strong><span class="detalhe">Um grupo de solos</span></span>
+              <ng-container [ngTemplateOutlet]="seta" />
+            </button>
+          }
+          @if (para === null || !irrigadorDo(para)) {
+            <button type="button" class="linha" (click)="novoAparelho('Irrigador', para)">
+              <ng-container [ngTemplateOutlet]="bola" [ngTemplateOutletContext]="{ $implicit: 'Irrigador' }" />
+              <span class="quem"><strong>Irrigador</strong><span class="detalhe">Rega um solo</span></span>
+              <ng-container [ngTemplateOutlet]="seta" />
+            </button>
+          }
+          <button type="button" class="linha" (click)="novoAparelho('Umidade', para)">
+            <ng-container [ngTemplateOutlet]="bola" [ngTemplateOutletContext]="{ $implicit: 'Umidade' }" />
+            <span class="quem"><strong>Sensor de umidade</strong><span class="detalhe">Diz quando a terra está seca</span></span>
+            <ng-container [ngTemplateOutlet]="seta" />
+          </button>
+          <button type="button" class="linha" (click)="novoAparelho('Ph', para)">
+            <ng-container [ngTemplateOutlet]="bola" [ngTemplateOutletContext]="{ $implicit: 'Ph' }" />
+            <span class="quem"><strong>Sensor de pH</strong><span class="detalhe">Mede a acidez da terra</span></span>
+            <ng-container [ngTemplateOutlet]="seta" />
+          </button>
+        </div>
+        <p class="suave">Um aparelho que se conecta ao broker entra sozinho, sem solo: não precisa cadastrar antes.</p>
+      }
+
+      @case ('novo-aparelho') {
+        @let qual = $any(tela()).qual;
+        <form (ngSubmit)="cadastrar(qual)">
+          <label class="campo">
+            <span>Id</span>
+            <input name="aparelho-id" [(ngModel)]="novo.id" maxlength="64" autocapitalize="off" autocomplete="off" spellcheck="false"
+                   [placeholder]="'Ex.: ' + (qual === 'Irrigador' ? 'gotejo' : qual === 'Ph' ? 'ph' : 'umidade') + '-pepino'" />
+            <span class="ajuda">O mesmo do tópico MQTT do aparelho.</span>
+          </label>
+          <label class="campo">
+            <span>Nome</span>
+            <input name="aparelho-nome" [(ngModel)]="novo.nome" maxlength="80"
+                   [placeholder]="'Ex.: ' + (qual === 'Irrigador' ? 'Gotejo' : qual === 'Ph' ? 'pH' : 'Sensor') + ' do pepino'" />
+          </label>
+          @if (qual === 'Irrigador') {
+            <label class="campo">
+              <span>Vazão (L/min)</span>
+              <input name="aparelho-vazao" type="number" inputmode="decimal" step="any" min="0" [(ngModel)]="novo.vazaoLitrosPorMinuto" placeholder="Ex.: 30" />
+              <span class="ajuda">Opcional. Com ela, o painel mostra a água em litros.</span>
+            </label>
+          }
+          <label class="campo">
+            <span>Solo</span>
+            <select name="aparelho-solo" [(ngModel)]="novo.soloId">
+              <option [ngValue]="null">Nenhum por enquanto</option>
+              @for (s of solos(); track s.id) {
+                @let cheio = qual === 'Irrigador' && ocupado(s.id);
+                <option [ngValue]="s.id" [disabled]="cheio">{{ s.nome }}{{ cheio ? ' (já tem irrigador)' : '' }}</option>
+              }
+            </select>
+          </label>
+          <button type="submit" class="botao botao-agua" [disabled]="!novo.id.trim() || salvando()">Cadastrar {{ qual === 'Irrigador' ? 'irrigador' : 'sensor' }}</button>
+        </form>
+      }
+
+      @case ('setor') {
+        <form (ngSubmit)="salvarSetor(setor())">
+          <label class="campo">
+            <span>Nome do setor</span>
+            <input name="nome-setor" [(ngModel)]="rascunho.nome" maxlength="80" placeholder="Ex.: Pomar de baixo" />
+          </label>
+          <button type="submit" class="botao botao-agua" [disabled]="!rascunho.nome.trim() || salvando()">{{ setor() ? 'Salvar' : 'Criar setor' }}</button>
+        </form>
+        @if (setor(); as s) { <button type="button" class="botao botao-perigo" (click)="excluirSetor(s)">Excluir setor</button> }
+      }
+
+      <!-- Aparelhos fora de qualquer solo: não regam sozinhos nem entram em média até alguém escolher onde ficam -->
+      @case ('soltos') {
+        <p class="suave">Fora de um solo, a leitura não entra em média e o irrigador não rega sozinho.</p>
+        <ul>
+          @for (a of soltos(); track a.tipo + a.id) {
+            <li>
+              <button app-linha-de-aparelho [aparelho]="a" (click)="abrirAparelho(a)"></button>
+              <select #alvo [attr.aria-label]="'Solo para ' + chamar(a)" [disabled]="salvando()" (change)="alvo.value && associar(a, +alvo.value)">
+                <option value="">Escolher solo</option>
+                @for (s of solos(); track s.id) {
+                  @let cheio = a.tipo === 'Irrigador' && ocupado(s.id);
+                  <option [value]="s.id" [disabled]="cheio">{{ s.nome }}{{ cheio ? ' (já tem irrigador)' : '' }}</option>
+                }
+              </select>
+            </li>
+          } @empty { <li>Todos os aparelhos já têm solo.</li> }
+        </ul>
+      }
+
+      @case ('confirmar') {
+        @let c = $any(tela());
+        <p>{{ c.texto }}</p>
+        <div class="par">
+          <button type="button" class="botao" (click)="voltar()">Cancelar</button>
+          <button type="button" class="botao botao-perigo cheio" [disabled]="salvando()" (click)="c.fazer()">{{ c.botao }}</button>
+        </div>
+      }
+    }
+  </div>
+</app-folha-do-pe>
+
+<!-- Um sensor para marcar no formulário do solo -->
+<ng-template #fichaDeSensor let-x let-onde="onde">
+  <label class="ficha" [class.de-ph]="x.mede === 'Ph'">
+    <input type="checkbox" [checked]="rascunhoDeSolo.sensorIds.includes(x.id)" (change)="alternarSensor(x.id)" />
+    {{ chamar(x) }}@if (onde) { <span class="onde">em {{ onde }}</span> }
+  </label>
+</ng-template>
+
+<ng-template #bola let-tipo>
+  <span class="bola" [class.de-umidade]="tipo === 'Umidade'" [class.de-ph]="tipo === 'Ph'"><app-icone-de-aparelho [tipo]="tipo" /></span>
+</ng-template>
+
+<ng-template #mais><svg class="mais" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></ng-template>
+<ng-template #seta><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></ng-template>
