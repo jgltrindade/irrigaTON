@@ -11,7 +11,9 @@ frontend/src/
 └── app/
     ├── app.*             a moldura: o header com a logo, as seções, o estado da conexão e os botões de tema e de sair.
     │                     Sem sessão, mostra a tela de entrada no lugar da página
-    ├── app.routes.ts     as quatro telas, carregadas sob demanda
+    ├── app.routes.ts     as quatro telas, baixadas logo depois da primeira
+    ├── navegacao.ts      a troca de tela: se uma não abre porque saiu uma versão nova, o endereço é carregado de novo;
+    │                     sem conexão, a tela aberta fica e um recado avisa
     ├── dados/            estado, chamadas à API e contas, sem nada de tela
     ├── componentes/      peças reutilizadas pelas telas
     ├── fazenda-3d/       a fazenda inteira em 3D, a outra vista dos solos na tela Fazenda
