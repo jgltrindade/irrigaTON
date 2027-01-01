@@ -1,9 +1,8 @@
 import { Component, ElementRef, afterNextRender, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FazendaStore } from '../dados/fazenda.store';
-import { formatarNumero } from '../dados/formatos';
 import { LIMITES_PADRAO } from '../dados/limites';
-import { MediaDosSensores, irrigadorLigado, phMedio, umidadeMedia } from '../dados/mesclagem';
+import { irrigadorLigado, phMedio, semSinal, umidadeMedia } from '../dados/mesclagem';
 import { Irrigador, Sensor, Solo } from '../dados/modelos';
 import { Pendencia } from '../dados/pendencias';
 import { AbaDeAvisos } from './aba-de-avisos';
@@ -12,7 +11,7 @@ import { BotoesDeRega } from './botoes-de-rega';
 import { CuboDeTerra } from './cubo-de-terra';
 import { IconeDeEstado } from './icone-de-estado';
 import { SuperficieDaAgua } from './superficie-da-agua';
-import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, situacaoDoPh } from './situacao';
+import { linhaDaRega, medidasDoSolo, notaDoSolo, progressoDaRega } from './situacao';
 
 /**
  * Um solo na visão da fazenda, como um aparelho num app de casa: no topo, o cubo de terra com a
@@ -333,41 +332,10 @@ export class CartaoDeSolo {
   protected readonly ph = computed(() => phMedio(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
 
   protected readonly grandezas = computed(() => this.sensoresDoSolo().map((s) => s.mede));
-  protected readonly semSinal = computed(() => this.sensoresDoSolo().map((s) =>
-    !s.online || s.ultimaLeituraEm === null || this.agora() - Date.parse(s.ultimaLeituraEm) > this.validadeMs()));
+  protected readonly semSinal = computed(() => this.sensoresDoSolo().map((s) => semSinal(s, this.agora(), this.validadeMs())));
 
-  /** O que o solo tem de sensor, na ordem: umidade e pH. */
-  protected readonly medidas = computed(() => {
-    const [umidade, ph] = [this.umidade(), this.ph()];
-    const juntas = umidade.total > 0 && ph.total > 0;
-    // Com uma medida só, quantos sensores leram vai na nota ao lado
-    const falta = (m: MediaDosSensores) => (juntas && m.usados > 0 && m.usados < m.total ? descreverSensores(m) : null);
-    return [
-      ...(umidade.total ? [{
-        rotulo: 'Umidade',
-        valor: umidade.valor === null ? '—' : `${formatarNumero(umidade.valor)}%`,
-        situacao: situacaoDaUmidade(umidade.valor, this.limites().umidade),
-        falta: falta(umidade),
-      }] : []),
-      ...(ph.total ? [{
-        rotulo: 'pH do solo',
-        valor: ph.valor === null ? '—' : formatarNumero(ph.valor),
-        situacao: situacaoDoPh(ph.valor, this.limites().ph),
-        falta: falta(ph),
-      }] : []),
-    ];
-  });
-
-  /** O que ocupa a outra metade quando o solo não tem as duas medidas. */
-  protected readonly nota = computed(() => {
-    const [umidade, ph] = [this.umidade(), this.ph()];
-    if (umidade.total && ph.total) return null;
-    if (umidade.total) return descreverSensores(umidade);
-    if (!this.irrigador()) return ph.total ? 'Sem sensor de umidade.' : 'Nenhum sensor associado.';
-    return ph.total
-      ? 'Sem sensor de umidade: a regra não rega.'
-      : 'Nenhum sensor associado: só rega por agendamento ou por você.';
-  });
+  protected readonly medidas = computed(() => medidasDoSolo(this.umidade(), this.ph(), this.limites()));
+  protected readonly nota = computed(() => notaDoSolo(this.umidade(), this.ph(), this.irrigador() !== null));
 
   protected readonly regando = computed(() => {
     const i = this.irrigador();

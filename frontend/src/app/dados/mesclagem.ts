@@ -44,6 +44,11 @@ export function leituraValida(s: Sensor, agora: number, validadeMs: number): boo
     agora - Date.parse(s.ultimaLeituraEm) <= validadeMs;
 }
 
+/** Offline, ou calado há mais tempo do que a leitura vale: aparece apagado no desenho do solo. */
+export function semSinal(s: Sensor, agora: number, validadeMs: number): boolean {
+  return !s.online || s.ultimaLeituraEm === null || agora - Date.parse(s.ultimaLeituraEm) > validadeMs;
+}
+
 function mediaDe(mede: Grandeza, sensores: readonly Sensor[], agora: number, validadeMs: number): MediaDosSensores {
   const todos = sensores.filter((s) => s.mede === mede);
   const validos = todos.filter((s) => leituraValida(s, agora, validadeMs));

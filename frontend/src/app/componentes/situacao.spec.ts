@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Comando, Irrigador } from '../dados/modelos';
-import { linhaDaRega, progressoDaRega, situacaoDaUmidade, situacaoDoPh } from './situacao';
+import { linhaDaRega, medidasDoSolo, notaDoSolo, progressoDaRega, situacaoDaUmidade, situacaoDoPh } from './situacao';
 
 const agora = Date.parse('2026-12-19T12:00:00Z');
 const daqui = (segundos: number) => new Date(agora + segundos * 1000).toISOString();
@@ -92,5 +92,31 @@ describe('progressoDaRega', () => {
   it('é nulo quando o irrigador não está regando', () => {
     expect(progressoDaRega(irrigador({ ligado: false }), ligar(30), agora)).toBeNull();
     expect(progressoDaRega(irrigador({ desligaEm: daqui(-1) }), ligar(30), agora)).toBeNull();
+  });
+});
+
+describe('as medidas de um solo', () => {
+  const limites = { umidade: { minima: 30, critica: 15, maxima: null }, ph: { minimo: 5.5, maximo: 7 } };
+  const media = (valor: number | null, usados: number, total: number) => ({ valor, usados, total });
+  const nenhuma = media(null, 0, 0);
+
+  it('vêm na ordem umidade e pH, só as que o solo tem', () => {
+    const textos = (u: typeof nenhuma, p: typeof nenhuma) => medidasDoSolo(u, p, limites).map((m) => `${m.rotulo} ${m.valor} ${m.situacao.curto}`);
+    expect(textos(media(41.6, 2, 2), media(6.2, 1, 1))).toEqual(['Umidade 41,6% Adequada', 'pH do solo 6,2 Adequado']);
+    expect(textos(nenhuma, media(7.4, 1, 1))).toEqual(['pH do solo 7,4 Alto']);
+    expect(textos(media(null, 0, 1), nenhuma)).toEqual(['Umidade — Sem leitura']);
+  });
+
+  it('com as duas, cada uma diz se faltou sensor na conta', () => {
+    expect(medidasDoSolo(media(30, 1, 2), media(6, 1, 1), limites).map((m) => m.falta)).toEqual(['1 de 2 sensores com leitura', null]);
+  });
+
+  it('com uma só, a nota explica o que falta', () => {
+    expect(notaDoSolo(media(30, 1, 1), media(6, 1, 1), true)).toBeNull();
+    expect(notaDoSolo(media(30, 2, 2), nenhuma, true)).toBe('Média de 2 sensores');
+    expect(notaDoSolo(nenhuma, media(6, 1, 1), true)).toBe('Sem sensor de umidade: a regra não rega.');
+    expect(notaDoSolo(nenhuma, media(6, 1, 1), false)).toBe('Sem sensor de umidade.');
+    expect(notaDoSolo(nenhuma, nenhuma, true)).toBe('Nenhum sensor associado: só rega por agendamento ou por você.');
+    expect(notaDoSolo(nenhuma, nenhuma, false)).toBe('Nenhum sensor associado.');
   });
 });

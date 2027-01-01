@@ -7,6 +7,7 @@ import { CartaoDeSolo } from '../componentes/cartao-de-solo';
 import { FundoQueDesliza } from '../componentes/fundo-que-desliza';
 import { IconeDeEstado, Tom } from '../componentes/icone-de-estado';
 import { PrevisaoDoTempo } from '../componentes/previsao-do-tempo';
+import { TrocaDeVistaDaFazenda, VistaDaFazenda } from '../componentes/vista-da-fazenda';
 import { TrocaDeVista } from '../componentes/vista-do-tempo';
 import { deHoje, descreverAgua, somar } from '../dados/consumo';
 import { FazendaStore } from '../dados/fazenda.store';
@@ -17,6 +18,7 @@ import { Pendencia } from '../dados/pendencias';
 import { agendamentosAtivos } from '../dados/proximas-regas';
 import { Relogio } from '../dados/relogio';
 import { TempoDaFazenda } from '../dados/tempo-da-fazenda';
+import { Fazenda3d } from '../fazenda-3d/fazenda-3d';
 
 const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
   Pendente: { texto: 'Na fila', tom: 'andamento' },
@@ -44,7 +46,7 @@ const emLista = (nomes: string[]) => `${nomes.slice(0, -1).join(', ')} e ${nomes
 
 @Component({
   selector: 'app-pagina-fazenda',
-  imports: [AguaDosSetores, AvisosDaFazenda, BotoesDeRega, CartaoDeSolo, FundoQueDesliza, IconeDeEstado, PrevisaoDoTempo, RouterLink, TrocaDeVista],
+  imports: [AguaDosSetores, AvisosDaFazenda, BotoesDeRega, CartaoDeSolo, Fazenda3d, FundoQueDesliza, IconeDeEstado, PrevisaoDoTempo, RouterLink, TrocaDeVista, TrocaDeVistaDaFazenda],
   templateUrl: './pagina-fazenda.html',
   styleUrl: './pagina-fazenda.css',
 })
@@ -52,6 +54,8 @@ export class PaginaFazenda {
   protected readonly store = inject(FazendaStore);
   protected readonly agora = inject(Relogio).agora;
   protected readonly tempo = inject(TempoDaFazenda);
+  /** Os solos em cards ou a fazenda inteira em 3D: as abas, o resumo e os filtros valem para as duas vistas. */
+  protected readonly vista = inject(VistaDaFazenda);
 
   protected readonly numero = formatarNumero;
   protected readonly hora = formatarHora;
@@ -67,9 +71,8 @@ export class PaginaFazenda {
   private readonly cabeca = viewChild<ElementRef<HTMLElement>>('cabeca');
   private readonly setores = viewChild<ElementRef<HTMLElement>>('setores');
 
-  /** Abre a aba. Traz a escolhida para o meio da fileira e, se a página já desceu, volta ao começo da lista. */
+  /** Abre a aba e traz a escolhida para o meio da fileira. */
   protected abrirAba(aba: number | 'soltos' | 'todos', alvo: EventTarget | null) {
-    const inicio = this.inicioDaLista();
     this.aba.set(aba);
 
     const botao = alvo as HTMLElement | null;
@@ -78,7 +81,19 @@ export class PaginaFazenda {
       const meio = botao.offsetLeft - (fileira.clientWidth - botao.offsetWidth) / 2;
       fileira.scrollTo?.({ left: meio, behavior: 'smooth' });
     }
-    // Só depois de a lista trocar: antes, a página ainda tem a altura da aba anterior
+    this.voltarAoComeco();
+  }
+
+  /** A fazenda inteira de volta, com a fileira de abas no começo. */
+  protected mostrarTodosOsSetores() {
+    this.aba.set('todos');
+    this.cabeca()?.nativeElement.querySelector('.abas')?.scrollTo?.({ left: 0, behavior: 'smooth' });
+  }
+
+  /** Ao trocar o que a lista mostra, com a página já descida, volta ao começo dela. */
+  protected voltarAoComeco() {
+    const inicio = this.inicioDaLista();
+    // Só depois de a lista trocar: antes, a página ainda tem a altura da anterior
     if (inicio !== null) afterNextRender(() => scrollTo({ top: inicio }), { injector: this.injector });
   }
 
@@ -146,24 +161,35 @@ export class PaginaFazenda {
     }
   }
 
-  protected readonly grupos = computed((): Grupo[] => {
+  /** Os setores na ordem do cadastro e, no fim, os solos sem setor. */
+  protected readonly todosOsGrupos = computed((): Grupo[] => {
     const grupo = (id: number | null, nome: string): Grupo => {
       const solos = this.store.solos().filter((s) => s.setorId === id);
       const agua = somar(solos.map((s) => deHoje(this.store.consumo(), s.id)));
       return {
         agua: agua.segundos ? descreverAgua(agua) : null,
-        id, nome, total: solos.length, solos: solos.filter((s) => this.passa(s)),
+        id, nome, solos, total: solos.length,
         rega: solos.some((s) => this.store.irrigadorPorSolo().has(s.id)),
       };
     };
     const grupos = this.store.setores().map((s) => grupo(s.id, s.nome));
     const soltos = grupo(null, 'Sem setor');
     if (soltos.total) grupos.push(soltos);
+    return grupos;
+  });
+
+  /** O que a aba e o filtro deixam na página. */
+  protected readonly grupos = computed((): Grupo[] => {
     const aba = this.aba();
-    const daAba = aba === 'todos' ? grupos : grupos.filter((g) => (aba === 'soltos' ? g.id === null : g.id === aba));
+    const daAba = this.todosOsGrupos()
+      .filter((g) => aba === 'todos' || (aba === 'soltos' ? g.id === null : g.id === aba))
+      .map((g) => ({ ...g, solos: g.solos.filter((s) => this.passa(s)) }));
     // Com filtro, setores sem nenhum solo que passe somem
     return this.filtro() === 'todos' ? daAba : daAba.filter((g) => g.solos.length);
   });
+
+  /** Os mesmos solos, para a vista em 3D: ela mostra a fazenda inteira e apaga os outros. */
+  protected readonly acesos = computed(() => new Set(this.grupos().flatMap((g) => g.solos.map((s) => s.id))));
 
   private readonly ativas = computed(() => agendamentosAtivos(this.store.agendamentos()));
 

@@ -16,6 +16,7 @@ import { IconeDeEstado } from './icone-de-estado';
  */
 @Component({
   selector: 'app-avisos-da-fazenda',
+  host: { '[class.compacta]': 'compacta()' },
   imports: [BotoesDeRega, FolhaDoPe, IconeDeEstado, RouterLink],
   template: `
     @if (primeiro(); as p) {
@@ -133,6 +134,17 @@ import { IconeDeEstado } from './icone-de-estado';
     /* Sempre numa linha, para os solos não descerem quando o aviso muda */
     .texto > .resumo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
 
+    @media (max-width: 840px) {
+      :host(.compacta) .linha { gap: 0.5rem; min-height: 2.75rem; padding: 0 0.4rem; }
+      :host(.compacta) .linha .bola { width: 1.9rem; height: 1.9rem; font-size: 1rem; }
+      :host(.compacta) .linha .resumo { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+      :host(.compacta) .linha strong { white-space: nowrap; font-size: 0.9375rem; }
+      :host(.compacta) .linha .conta { margin-left: 0; }
+    }
+    /* Com alguém regando ao lado, a seta é a primeira a sair; depois, as letras encolhem */
+    @media (max-width: 380px) { :host(.compacta) .linha .seta { display: none; } }
+    @media (max-width: 350px) { :host(.compacta) .linha strong { font-size: 0.8125rem; } }
+
     .conta {
       display: inline-grid; place-items: center; min-width: 1.6em; margin-left: 0.25rem; padding: 0.05rem 0.5rem;
       border-radius: 999px; background: var(--atencao-fundo); color: var(--atencao);
@@ -172,6 +184,8 @@ export class AvisosDaFazenda {
   /** Quantos solos têm aviso e quantos estão offline: um solo pode ter mais de um aviso. */
   readonly solos = input(0);
   readonly offline = input(0);
+  /** Só o total, numa linha mais baixa, na vista em 3D do celular. O aviso mais grave continua na lista e no leitor de tela. */
+  readonly compacta = input(false);
   readonly filtrar = output<'pendentes' | 'offline'>();
   private readonly folha = viewChild.required(FolhaDoPe);
 

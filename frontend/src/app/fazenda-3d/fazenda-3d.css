@@ -1,0 +1,305 @@
+/* Ocupa o palco da página, no lugar dos cards */
+:host {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: clip;
+  container: cena / inline-size;
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  /* De perto, os blocos somem nas bordas em vez de serem cortados nelas */
+  mask: linear-gradient(to right, transparent, #000 1.25rem calc(100% - 1.25rem), transparent) intersect,
+    linear-gradient(transparent, #000 1.25rem);
+}
+
+canvas:active {
+  cursor: grabbing;
+}
+
+/* ---- As etiquetas, uma por solo, que a cena leva para cima do bloco dela */
+.etiquetas {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: clip;
+  pointer-events: none;
+  transition: opacity 250ms;
+}
+
+.etiquetas[inert] {
+  opacity: 0;
+}
+
+.rotulo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+  pointer-events: auto;
+  will-change: transform;
+  transition: opacity 250ms;
+}
+
+/* A etiqueta coberta pela vizinha vem para a frente */
+.rotulo:is(:hover, :focus-visible) {
+  z-index: 5000 !important;
+}
+
+.rotulo[inert] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.etiquetas[inert] .rotulo {
+  pointer-events: none;
+}
+
+.pilula {
+  display: flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--painel);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.22);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  white-space: nowrap;
+  /* Sobe quando a etiqueta da frente a taparia (etiquetas.ts) */
+  transition: translate 0.2s ease-out;
+}
+
+/* O foco contorna a etiqueta, e não a área de toque em volta dela */
+.rotulo:focus-visible {
+  outline: none;
+}
+
+.rotulo:focus-visible .pilula {
+  outline: 3px solid var(--agua);
+  outline-offset: 2px;
+}
+
+.pilula.atencao {
+  background: var(--aba-atencao);
+  color: var(--tinta-na-aba);
+}
+
+.pilula.critico {
+  background: var(--aba-critico);
+  color: var(--tinta-na-aba);
+}
+
+.nome {
+  margin-right: 0.15rem;
+  font-weight: 650;
+}
+
+.longe .pilula {
+  padding: 0.08rem 0.42rem;
+  font-size: 0.78rem;
+}
+
+.longe .nome {
+  display: none;
+}
+
+/* Numa fazenda muito grande vista inteira, só quem precisa de alguém continua com etiqueta */
+.miudas .pilula:not(.atencao, .critico) {
+  opacity: 0;
+}
+
+/* ---- Os botões e a ficha do solo aberto */
+.embaixo {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.controles {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 1.6rem 0 0.25rem;
+  background: linear-gradient(transparent, var(--pedra) 45%);
+}
+
+/* Com um fundo leve, para se ler por cima dos blocos quando eles estão perto */
+.dica {
+  padding: 0.05rem 0.7rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pedra) 84%, transparent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+
+.fileira {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  pointer-events: auto;
+}
+
+.fileira button {
+  border: 0;
+  background: none;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fileira .redondo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex: none;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--painel);
+  box-shadow: var(--sombra);
+}
+
+.redondo svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fileira .simplificar {
+  padding: 0 1.1rem 0 0.9rem;
+}
+
+.medida {
+  display: flex;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--painel);
+  box-shadow: var(--sombra);
+}
+
+.medida button {
+  min-height: 2.5rem;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  color: var(--tinta-suave);
+  transition: color 180ms 50ms;
+}
+
+.medida button[aria-pressed='true'] {
+  color: var(--sobre-selecionado);
+}
+
+app-ficha-do-solo {
+  margin: 0 1rem 1rem;
+  width: calc(100% - 2rem);
+}
+
+/* Numa cena larga, a ficha fica à direita do bloco: embaixo, não sobraria altura para ele */
+@container cena (min-width: 46rem) {
+  .embaixo.com-ficha {
+    /* Alinhada com a coluna da página, mesmo numa janela bem mais larga do que ela */
+    inset: 0 max(var(--margem-da-pagina), 50% - 640px) 0 auto;
+    align-items: center;
+    width: 24rem;
+  }
+
+  app-ficha-do-solo {
+    margin: 0;
+    width: 100%;
+  }
+}
+
+/* Mais larga ainda, sobra vazio nos cantos: os botões vão para um deles, e a fazenda cresce até o pé da cena */
+@container cena (min-width: 72rem) {
+  .embaixo:not(.com-ficha) {
+    inset: auto auto 1.25rem max(var(--margem-da-pagina), 50% - 640px);
+  }
+
+  .controles {
+    justify-items: start;
+    padding: 0;
+    background: none;
+  }
+}
+
+/* Numa coluna só, a cena ocupa o que sobra da tela (styles.css tira a rolagem da página) e vai de borda a borda */
+@media (max-width: 840px) {
+  :host {
+    flex: 1 0 21rem;
+  }
+
+  canvas {
+    mask: linear-gradient(transparent, #000 1rem);
+  }
+
+  /* Por cima da cápsula das seções, que some enquanto a ficha está aberta (styles.css) */
+  .embaixo.com-ficha {
+    z-index: 11;
+  }
+
+  .controles {
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  app-ficha-do-solo {
+    margin-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* As seções flutuam no pé da tela: os botões ficam logo acima delas */
+@media (max-width: 760px) {
+  .controles {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 600px) {
+  .fileira .simplificar {
+    padding: 0;
+  }
+
+  .simplificar span {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .fileira {
+    gap: 0.5rem;
+  }
+
+  .medida button {
+    padding: 0 0.8rem;
+  }
+}
+
+/* Deitado, o celular não tem altura para a cena: a página volta a rolar, e o dedo na vertical é da rolagem */
+@media (max-height: 520px) {
+  canvas,
+  .rotulo {
+    touch-action: pan-y;
+  }
+}

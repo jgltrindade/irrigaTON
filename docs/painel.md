@@ -14,6 +14,7 @@ frontend/src/
     ├── app.routes.ts     as quatro telas, carregadas sob demanda
     ├── dados/            estado, chamadas à API e contas, sem nada de tela
     ├── componentes/      peças reutilizadas pelas telas
+    ├── fazenda-3d/       a fazenda inteira em 3D, a outra vista dos solos na tela Fazenda
     ├── paginas/          uma pasta de arquivos por tela
     ├── ambiente.ts       como o painel fala com a API (o build da demonstração troca pelo ambiente.demo.ts)
     └── demo/             a fazenda simulada da demonstração, que faz o papel da API
@@ -21,7 +22,7 @@ frontend/src/
 
 | Rota | Tela | O que faz |
 | --- | --- | --- |
-| `/` | `PaginaFazenda` | Operação do dia a dia: avisos, quem está regando, blocos por setor, tempo das próximas 12 h, água por setor, próximas regas e comandos recentes. As abas dos setores ficam presas abaixo do header |
+| `/` | `PaginaFazenda` | Operação do dia a dia: avisos, quem está regando, blocos por setor ou a fazenda em 3D, tempo das próximas 12 h, água por setor, próximas regas e comandos recentes. As abas dos setores ficam presas abaixo do header |
 | `/solos/:id` | `PaginaSolo` | Um solo: medidas, rega (se tiver irrigador), sensores, gráficos de 30 min (umidade e pH), água por dia, agendamentos, comandos e decisões |
 | `/agendamentos` | `PaginaAgendamentos` | Lista e formulário de agendamentos |
 | `/cadastro` | `PaginaCadastro` | Setores, solos, irrigadores, sensores e associações, nas abas Solos e Aparelhos. `?solo=3` já abre o painel do solo. `/aparelhos`, o endereço antigo, leva para cá |
@@ -62,6 +63,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `relogio-do-tempo` | As próximas 12 h numa roda que começa em cima, no agora, e segue para a direita: cada trecho na cor do tempo, a hora de cada mudança do lado de fora e o tempo de agora no meio. As divisórias entre dois tempos têm uma ponta de seta leve, que mostra o sentido. Ao abrir, cada tempo chega no sentido da roda; a chuva cai e a água balança no trecho dela, como nas cápsulas |
 | `capsulas-do-tempo` | As mesmas 12 h em cápsulas, uma por hora, com a de agora maior: o sol sobe e desce, a chuva enche a dela e uma gota marca as regas agendadas |
 | `vista-do-tempo` | A troca entre o relógio e as cápsulas: o anel se desenrola como uma fita (a conta está em `do-relogio-a-capsula.ts`). A escolha fica no navegador |
+| `vista-da-fazenda` | A troca entre os cards e a fazenda em 3D, na linha dos setores. Começa nos cards, e a escolha fica no navegador |
 | `desenho-do-tempo` | O sol, a lua, as nuvens e a chuva, no traço dos cubos |
 | `fundo-que-desliza` | O fundo da opção escolhida, que desliza até a nova nos seletores e nas cápsulas (seções, Solos e Aparelhos, setores, filtros e tempo). Só usa transforms, para não engasgar enquanto a página nova é montada |
 | `folha-do-pe` | O painel que sobe do pé da tela, usado pelos avisos, pela chuva e pelo Cadastro. Em telas largas, entra pela direita |
@@ -79,6 +81,22 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `tabela-de-comandos`, `lista-de-decisoes` | O histórico na tela do solo |
 | `situacao` | Em palavras, a umidade, o pH, o estado do irrigador e o andamento de um pedido de rega |
 | `icone-de-estado` | Os ícones de bom, atenção, crítico e andamento, para que a cor nunca seja a única pista |
+
+### `fazenda-3d/`
+
+A fazenda inteira num canvas, com os setores lado a lado e cada solo num bloco em cima da água que tem: quanto mais alto, maior a umidade (ou o pH). É outra vista dos mesmos solos, com as abas de setor, os avisos e os filtros da página, e só é carregada quando a pessoa a abre. No computador, vai de uma ponta à outra da janela, e os cartões que ficam ao lado dos cards descem para baixo dela. No celular, ocupa a tela sem rolar a página; a água, as próximas regas, os comandos recentes e a rega do setor inteiro ficam na vista dos cards.
+
+| Arquivo | Papel |
+| --- | --- |
+| `fazenda-3d.ts` | O componente: as etiquetas dos solos, que são botões de verdade em cima do desenho, os botões de girar, umidade ou pH, simplificar e aproximar, e a ficha do solo aberto |
+| `ficha-do-solo.ts` | O mesmo que o card diz e faz: medidas, avisos, caminho do pedido e a barra de rega. Fica no pé da cena ou, se ela é larga, à direita do bloco |
+| `cena.ts` | O que muda aos poucos (altura, cor, rega, foco) e a ordem do desenho. Só redesenha enquanto algo se mexe |
+| `camera.ts` | De onde se vê: girar, inclinar, aproximar e enquadrar a fazenda, um setor ou um solo. Projeção sem perspectiva, para as alturas se compararem |
+| `etiquetas.ts` | Sobe a etiqueta que a da frente taparia, para os nomes aparecerem inteiros |
+| `lugares.ts` | Arruma os setores no terreno. O cadastro não guarda onde cada um fica de verdade: a arrumação é só para caberem juntos |
+| `bloco.ts`, `pincel.ts`, `cores.ts` | O desenho de um solo, com as mesmas plantas, sensores e cores do cubo dos cards |
+| `onda.ts` | A onda da água, que dá a volta no bloco: as faces se encontram na mesma altura em cada quina |
+| `gestos.ts` | Um dedo gira, dois aproximam e levam. Com o mouse, arrastar gira, Ctrl e a roda aproximam, e a roda sozinha rola a página |
 
 ## Estado e tempo real
 
