@@ -299,6 +299,8 @@ select {
 /* A saída de uma mensagem que já foi lida */
 .sumindo { animation: sumir 400ms var(--curva) forwards; }
 @keyframes sumir { to { opacity: 0; } }
+.surgindo { animation: chegar 420ms var(--curva); }
+@keyframes chegar { from { opacity: 0; transform: translateY(45%); } }
 
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -53,7 +53,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | --- | --- |
 | `tela-de-entrada` | Usuário e senha, no lugar da página enquanto não há sessão |
 | `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega. Quem precisa de alguém ganha uma aba no topo, no vazio acima do cubo, sem mudar o tamanho do bloco |
-| `aba-de-avisos` | A aba do bloco de um solo que precisa de alguém: os motivos em sequência, do mais grave para o menos. Os que não cabem inteiros viram uma conta, como **+2** |
+| `aba-de-avisos` | A aba do bloco de um solo que precisa de alguém: os motivos em sequência, do mais grave para o menos. Os que não cabem inteiros viram uma conta, como **+2**. Abre e fecha por trás do bloco, e só se anima quando um aviso muda, não ao abrir a página |
 | `botoes-de-rega` | A barra de rega, no bloco, no setor e na tela do solo: a pessoa escolhe a duração (10 s, 30 s ou 1 min), com um toque ou arrastando a cápsula, e toca em **Regar**. Durante a rega, no mesmo lugar, mostra quanto falta e **Parar** |
 | `agua-na-barra` | A água da barra de rega: enche até a duração escolhida e escoa com o tempo que falta |
 | `avisos-da-fazenda` | **Precisa de você**: uma linha com o total e o aviso mais grave, que abre a lista num painel, vindo do pé da tela no celular e da direita no computador. No painel, dá para deixar na página só os solos com aviso ou offline |
