@@ -353,6 +353,9 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<bool>("ConsideraChuva")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("datetime(6)");
 

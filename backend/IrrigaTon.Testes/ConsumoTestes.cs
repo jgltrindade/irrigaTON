@@ -4,6 +4,7 @@ using IrrigaTon.Api.Consumo;
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
 using IrrigaTon.Api.Irrigacao;
+using IrrigaTon.Api.Previsao;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -173,6 +174,24 @@ public class ConsumoTestes : IDisposable
         Assert.Equal(rega, decisao.Regar);
         Assert.Equal(rega ? MotivoDaDecisao.UmidadeCritica : MotivoDaDecisao.LimiteDiario, decisao.Motivo);
         Assert.Equal(rega ? 4 : 3, db.Comandos.Count());
+    }
+
+    // ---- A chuva, do cadastro do solo até o comando
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_chuva_so_adia_a_rega_do_solo_que_a_considera(bool considera)
+    {
+        db.Solos.Single(s => s.Id == 1).ConsideraChuva = considera;
+        db.Sensores.Add(new Sensor { Id = "sensor-01", SoloId = 1, Online = true, UltimaUmidade = 25, UltimaLeituraEm = Agora });
+        db.SaveChanges();
+
+        var irrigador = db.Irrigadores.AsNoTracking().Single();
+        var estado = (await EstadoDosIrrigadores.CarregarAsync(db, [irrigador], Agora, Meianoite, ct))[irrigador.Id];
+        var veredito = MotorDeDecisao.Decidir(estado, new PrevisaoDoTempo(Agora, 6, 5, 80), new RegrasDeIrrigacao(), Agora);
+
+        Assert.Equal(considera ? MotivoDaDecisao.ChuvaPrevista : MotivoDaDecisao.SoloSeco, veredito.Motivo);
     }
 
     [Fact]

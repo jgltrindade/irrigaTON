@@ -8,7 +8,7 @@ import { Irrigador, PedidoDeSolo, Sensor, Setor, Solo } from '../dados/modelos';
 import { PaginaCadastro } from './pagina-cadastro';
 
 const solo = (id: number, nome: string, setorId: number | null, mais: Partial<Solo> = {}) =>
-  ({ id, nome, setorId, cultura: null, limitesDeUmidade: null, faixaDePh: null, limiteDiarioMinutos: null, ...mais }) as Solo;
+  ({ id, nome, setorId, cultura: null, limitesDeUmidade: null, faixaDePh: null, limiteDiarioMinutos: null, consideraChuva: true, ...mais }) as Solo;
 const sensor = (id: string, nome: string, soloId: number | null, mais: Partial<Sensor> = {}) =>
   ({ tipo: 'Sensor', mede: 'Umidade', id, nome, soloId, online: true, ultimaLeituraEm: new Date().toISOString(), ultimaUmidade: 31, ultimoPh: null, ...mais }) as Sensor;
 const irrigador = (id: string, nome: string, soloId: number | null, mais: Partial<Irrigador> = {}) =>
@@ -207,8 +207,22 @@ describe('PaginaCadastro', () => {
     await escreve('[name=umidade-critica]', '20');
     await toca('[type=submit]', '', dialogo);
     expect(api.salvarSolo).toHaveBeenCalledWith(
-      { nome: 'Alface', setorId: 1, irrigadorId: 'g1', sensorIds: ['u1'], cultura: 'Tomate', limitesDeUmidade: TOMATE.umidade, faixaDePh: TOMATE.ph, limiteDiarioMinutos: null }, 1);
+      { nome: 'Alface', setorId: 1, irrigadorId: 'g1', sensorIds: ['u1'], cultura: 'Tomate', limitesDeUmidade: TOMATE.umidade, faixaDePh: TOMATE.ph, limiteDiarioMinutos: null, consideraChuva: true }, 1);
     expect(titulo()).toBe('Alface');
+  });
+
+  it('deixa um solo com irrigador não esperar a chuva', async () => {
+    const { dialogo, toca, escreve } = await montar(1);
+    await toca('button', 'Editar solo', dialogo);
+    const chave = () => dialogo.querySelector<HTMLInputElement>('[name=considera-chuva]');
+    expect(chave()!.checked).toBe(true);
+    await toca('[name=considera-chuva]', '', dialogo);
+    expect(dialogo.textContent).toContain('A rega não espera a chuva');
+    // Sem irrigador não há rega para adiar
+    await escreve('[name=solo-irrigador]', dialogo.querySelector<HTMLOptionElement>('[name=solo-irrigador] option')!.value);
+    expect(chave()).toBeNull();
+    await toca('[type=submit]', '', dialogo);
+    expect(api.salvarSolo.mock.calls[0][0]).toMatchObject({ nome: 'Alface', consideraChuva: false });
   });
 
   it('cria um solo no setor e já mostra ele, na página e no painel', async () => {
@@ -217,7 +231,7 @@ describe('PaginaCadastro', () => {
     await toca('.pe button', 'Novo solo aqui');
     await escreve('[name=solo-nome]', 'Pepino');
     await toca('[type=submit]', '', dialogo);
-    expect(api.salvarSolo.mock.calls[0][0]).toMatchObject({ nome: 'Pepino', setorId: 2, irrigadorId: null });
+    expect(api.salvarSolo.mock.calls[0][0]).toMatchObject({ nome: 'Pepino', setorId: 2, irrigadorId: null, consideraChuva: true });
     expect(titulo()).toBe('Pepino');
     expect(lista()).toEqual(['Pepino', 'Tomate']);
   });

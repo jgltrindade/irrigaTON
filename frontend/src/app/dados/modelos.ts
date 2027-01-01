@@ -21,6 +21,8 @@ export interface Solo {
   cultura: string | null;
   /** Quanto a regra pode regar por dia. Nulo quando segue o padrão da fazenda. */
   limiteDiarioMinutos: number | null;
+  /** Se a chuva prevista adia a rega. Desligado nas estufas e em outros lugares aonde ela não chega. */
+  consideraChuva: boolean;
   criadoEm: string;
 }
 
@@ -43,6 +45,7 @@ export interface PedidoDeSolo {
   faixaDePh: FaixaDePh | null;
   cultura: string | null;
   limiteDiarioMinutos: number | null;
+  consideraChuva: boolean;
 }
 
 /** Uma cultura pronta: escolher uma preenche os limites do solo. */

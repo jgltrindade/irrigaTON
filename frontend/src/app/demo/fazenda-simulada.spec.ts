@@ -229,6 +229,28 @@ describe('FazendaSimulada', () => {
     }
   });
 
+  it('a chuva prevista adia a rega a céu aberto, e não a das estufas', () => {
+    const { solos, setores, irrigadores } = get<Fazenda>('fazenda');
+    const estufas = setores.find((s) => s.nome === 'Estufas da sede')!.id;
+    expect(solos.filter((s) => !s.consideraChuva).map((s) => s.nome)).toEqual(solos.filter((s) => s.setorId === estufas).map((s) => s.nome));
+
+    const cobertos = new Set(irrigadores.filter((i) => solos.some((s) => s.id === i.soloId && !s.consideraChuva)).map((i) => i.id));
+    const decisoes = get<Decisao[]>('decisoes', { limite: '400' });
+    expect(decisoes.some((d) => d.motivo === 'ChuvaPrevista')).toBe(true);
+    expect(decisoes.filter((d) => d.motivo === 'ChuvaPrevista' && cobertos.has(d.irrigadorId))).toEqual([]);
+    const semEsperar = decisoes.filter((d) => d.motivo === 'SoloSeco' && cobertos.has(d.irrigadorId));
+    expect(semEsperar.length).toBeGreaterThan(0);
+    expect(semEsperar[0].descricao).toMatch(/^umidade (de|média de) .*, e este solo não considera a previsão de chuva: \d+ s/);
+  });
+
+  it('guarda se o solo considera a chuva, e considera quando o pedido não diz', () => {
+    const salvar = (mais: object) => fazenda.responder('PUT', `solos/${solo('Canteiro das ervas')}`, {}, {
+      nome: 'Canteiro das ervas', setorId: 2, irrigadorId: 'gotejo-ervas', sensorIds: ['umidade-ervas'], ...mais,
+    }).corpo as Solo;
+    expect(salvar({ consideraChuva: false }).consideraChuva).toBe(false);
+    expect(salvar({}).consideraChuva).toBe(true);
+  });
+
   it('para no limite diário do solo e volta a regar no dia seguinte', () => {
     const r = fazenda.responder('PUT', `solos/${solo('Canteiro das ervas')}`, {}, {
       nome: 'Canteiro das ervas', setorId: 2, irrigadorId: 'gotejo-ervas', sensorIds: ['umidade-ervas'], limiteDiarioMinutos: 1,

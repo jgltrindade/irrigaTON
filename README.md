@@ -117,6 +117,7 @@ dotnet ef migrations add NomeDaMudanca --project IrrigaTon.Api --output-dir Dado
 - **Sensor:** mede a umidade **ou** o pH de no máximo um solo. Os dois tipos são independentes: um solo pode ter só um, só o outro ou os dois. O pH informa e avisa quando sai da faixa boa, mas não decide a rega.
 - **Limites:** cada solo pode definir a umidade mínima, a crítica e a máxima (opcional) e a faixa boa de pH. Quem não define usa o padrão da fazenda: mínima de 30%, crítica de 15%, sem máxima e pH de 5,5 a 6,5. Escolher uma cultura pronta, como tomate ou alface, preenche esses números; são pontos de partida, para ajustar ao seu solo.
 - **Limite diário:** quanto cada solo pode regar por dia, 120 min no padrão. Depois dele, a regra para até o dia seguinte, para um sensor com defeito não regar sem parar.
+- **Chuva:** cada solo diz se a chuva prevista adia a rega dele. Todos começam dizendo que sim; numa estufa, aonde a chuva não chega, é só desligar.
 - **Vazão:** quantos litros por minuto o irrigador solta. Com ela, o painel mostra a água de cada solo e setor em litros; sem ela, em tempo de rega.
 
 Os ids dos aparelhos são os mesmos dos tópicos MQTT (`irrigador-01`, `sensor-03`). Por isso:
@@ -218,6 +219,8 @@ A cada 30 segundos, a API avalia cada irrigador com a regra automática ligada, 
 | 10 | Pelo menos 2 mm de chuva nas próximas 6 h, com 60% de chance ou mais | Adia a rega |
 | 11 | Nenhuma das anteriores | **Rega** |
 
+As condições 9 e 10 não valem para um solo que não considera a previsão de chuva, como o de uma estufa.
+
 A rega dura o tempo de levar o solo à mínima dele mais 10 pontos, entre 5 e 60 s. Com 25% de umidade, por exemplo, são 10 s para chegar a 40%.
 
 Os 30%, 15% e 120 min são os padrões: um solo com limites próprios usa os dele. Todos os padrões ficam na seção `Irrigacao` do `appsettings.json`. Os padrões combinam com o simulador, onde o solo seca em minutos.
@@ -237,7 +240,7 @@ Os dois tipos escolhem os dias da semana. Os horários são no fuso da fazenda (
 
 - **Setor:** valem os solos que estão no setor na hora de rodar. Um solo que entrar no setor depois já entra na próxima rega.
 - **Solo:** quem rega é o irrigador que estiver nele na hora. Um solo sem irrigador é pulado.
-- **Pular se não precisar** (marcado por padrão): na hora marcada, o solo na umidade mínima dele ou acima (30% no padrão), ou acima da crítica (15%) com chuva prevista, fica sem regar. Desmarcado, rega sempre, como um timer.
+- **Pular se não precisar** (marcado por padrão): na hora marcada, o solo na umidade mínima dele ou acima (30% no padrão), ou acima da crítica (15%) com chuva prevista, se ele considera a chuva, fica sem regar. Desmarcado, rega sempre, como um timer.
 - **Cada rodada deixa uma decisão** para cada irrigador, regando ou não, com o motivo. Um irrigador offline ou já ligado não recebe comando.
 - **Dois agendamentos na mesma hora** para o mesmo irrigador regam uma vez só.
 - **API fora do ar:** uma rodada com mais de 5 min de atraso é registrada como perdida e não rega. A próxima segue o calendário.

@@ -58,6 +58,8 @@ A cada 30 s (`Irrigacao:IntervaloDeAvaliacaoSegundos`), o `AvaliadorDeIrrigacao`
 | 10 | Pelo menos 2 mm de chuva nas próximas 6 h, com 60% de chance ou mais | Adia | `ChuvaPrevista` |
 | 11 | Nenhuma das anteriores | **Rega** | `SoloSeco` |
 
+As condições 9 e 10 só valem para quem espera a chuva. Um solo com **Considerar a previsão de chuva** desligado no Cadastro passa da 8 direto para a 11, e o texto da decisão diz isso. É o certo para estufas, vasos e outros lugares aonde a chuva não chega. Todo solo começa com a opção ligada.
+
 A ordem importa. Por exemplo, a condição 5 vem antes da 6 porque, logo depois de uma rega, os sensores ainda não mostram a água. Sem essa espera, a regra regaria de novo a cada rodada.
 
 Fora os limites próprios dos solos, todos os números vêm da seção `Irrigacao` do `appsettings.json` (veja [Configuração](configuracao.md)). Os padrões combinam com o simulador, onde o solo seca em minutos. Numa fazenda real, a espera entre regas e o intervalo de avaliação seriam maiores.
@@ -104,7 +106,7 @@ O `ExecutorDeAgendamentos` verifica a cada 10 s os agendamentos ativos com `Prox
 
 - **Setor:** valem os solos que estão no setor na hora de rodar. Um solo que entra no setor depois já entra na próxima rega.
 - **Solo:** quem rega é o irrigador que estiver nele na hora. Um solo sem irrigador é pulado.
-- **Pular se não precisar** (padrão): no horário, o solo na umidade mínima dele ou acima, ou acima da crítica com chuva prevista, fica sem regar. Desmarcado, o agendamento rega sempre, como um timer.
+- **Pular se não precisar** (padrão): no horário, o solo na umidade mínima dele ou acima, ou acima da crítica com chuva prevista, fica sem regar. A chuva não conta para um solo que não a considera. Desmarcado, o agendamento rega sempre, como um timer.
 - **Uma decisão por irrigador** em cada rodada, regando ou não, com o motivo. Um irrigador offline ou já ligado não recebe comando.
 - **Dois agendamentos na mesma hora** para o mesmo irrigador regam uma vez só.
 - **API fora do ar:** uma rodada com mais de 5 min de atraso (`ToleranciaDeAtrasoMinutos`) é registrada como perdida e não rega. A próxima segue o calendário. Isso evita uma enxurrada de regas atrasadas quando a API volta.

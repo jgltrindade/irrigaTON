@@ -31,9 +31,11 @@ public record LeituraDoSensor(string SensorId, bool Online, double Umidade, Date
 /// <param name="Limites">Os limites de umidade do solo dele. Nulo quando o solo usa os padrões.</param>
 /// <param name="LimiteDiarioMinutos">O limite diário de rega do solo dele. Nulo quando o solo usa o padrão.</param>
 /// <param name="RegadoHojeSegundos">Quanto o solo dele já foi regado hoje, pela regra, por agendamento ou à mão.</param>
+/// <param name="ConsideraChuva">Se a chuva prevista adia a rega do solo dele.</param>
 public record EstadoDoIrrigador(
     bool Online, bool Ligado, IReadOnlyList<LeituraDoSensor?> Sensores, DateTime? UltimaRegaEm,
-    LimitesDeUmidade? Limites = null, int? LimiteDiarioMinutos = null, double RegadoHojeSegundos = 0);
+    LimitesDeUmidade? Limites = null, int? LimiteDiarioMinutos = null, double RegadoHojeSegundos = 0,
+    bool ConsideraChuva = true);
 
 /// <param name="UmidadeMedia">A média dos sensores usados, ou nula se nenhum serviu.</param>
 public record Veredito(
@@ -92,6 +94,9 @@ public static class MotorDeDecisao
             return Sim(MotivoDaDecisao.UmidadeCritica,
                 $"{texto} é crítica, sem olhar a previsão: {tempo}", duracao, umidade);
 
+        if (!irrigador.ConsideraChuva)
+            return Sim(MotivoDaDecisao.SoloSeco, $"{texto}, {SemOlharAChuva}: {tempo}", duracao, umidade);
+
         if (previsao is null)
             return Sim(MotivoDaDecisao.SemPrevisao,
                 $"{texto} e previsão indisponível, rega por segurança: {tempo}", duracao, umidade);
@@ -143,6 +148,10 @@ public static class MotorDeDecisao
             return Nao(MotivoDaDecisao.UmidadeAdequada,
                 $"rega agendada pulada: {umidade.Texto} não está abaixo de {Numero(regras.UmidadeMinima)}%", umidade);
 
+        if (umidade.Valor >= regras.UmidadeCritica && !irrigador.ConsideraChuva)
+            return Sim(MotivoDaDecisao.Agendado,
+                $"rega agendada: {umidade.Texto}, {SemOlharAChuva}", duracaoSegundos, umidade);
+
         if (umidade.Valor >= regras.UmidadeCritica && previsao is not null && ChuvaPrevista(previsao, regras))
             return Nao(MotivoDaDecisao.ChuvaPrevista,
                 $"rega agendada pulada: {umidade.Texto}, mas {TextoDaChuva(previsao)}", umidade);
@@ -165,6 +174,8 @@ public static class MotorDeDecisao
     // Sem a probabilidade (nem todo modelo calcula), vale só a quantidade de chuva
     private static bool ChuvaPrevista(PrevisaoDoTempo previsao, RegrasDeIrrigacao regras) =>
         previsao.ChuvaMm >= regras.ChuvaMinimaMm && (previsao.ProbabilidadeMaxima ?? 100) >= regras.ProbabilidadeMinima;
+
+    private const string SemOlharAChuva = "e este solo não considera a previsão de chuva";
 
     private static string TextoDaChuva(PrevisaoDoTempo previsao) =>
         $"a previsão é de {Numero(previsao.ChuvaMm)} mm de chuva nas próximas {previsao.Horas} h" +

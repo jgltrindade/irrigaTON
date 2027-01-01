@@ -20,7 +20,7 @@
             <label class="chave caixa">
               <span class="quem">
                 <strong>Regra automática</strong>
-                <span class="detalhe">{{ irrigador.regaAutomatica ? 'Rega sozinha quando a terra seca' : 'Só rega por pedido ou agendamento' }}</span>
+                <span class="detalhe">{{ !irrigador.regaAutomatica ? 'Só rega por pedido ou agendamento' : s.consideraChuva ? 'Rega sozinha quando a terra seca' : 'Rega sozinha quando a terra seca, sem esperar a chuva' }}</span>
               </span>
               <input type="checkbox" role="switch" [checked]="irrigador.regaAutomatica" [disabled]="salvando()" (change)="mudarRegra(s, $event)" />
               <span class="trilho" aria-hidden="true"></span>
@@ -159,6 +159,21 @@
           </fieldset>
 
           @if (rascunhoDeSolo.irrigadorId) {
+            <fieldset class="escolha">
+              <legend>Chuva</legend>
+              <label class="chave">
+                <input name="considera-chuva" type="checkbox" role="switch" [checked]="rascunhoDeSolo.consideraChuva"
+                       (change)="rascunhoDeSolo.consideraChuva = $any($event.target).checked" />
+                <span class="trilho" aria-hidden="true"></span>
+                Considerar a previsão de chuva
+              </label>
+              <p class="suave">
+                {{ rascunhoDeSolo.consideraChuva
+                  ? 'Com chuva a caminho, a rega deste solo espera por ela.'
+                  : 'A rega não espera a chuva. É o certo para estufas, vasos e outros lugares aonde ela não chega.' }}
+              </p>
+            </fieldset>
+
             <fieldset class="escolha">
               <legend>Limite diário de rega</legend>
               <label class="chave">

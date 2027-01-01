@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using IrrigaTon.Api.Agendamentos;
 using IrrigaTon.Api.Cadastro;
@@ -178,6 +179,21 @@ public class CadastroTestes : IDisposable
         await EndpointsDeCadastro.AtualizarSolo(1, new PedidoDeSolo("Linha 1", null, Cultura: " "), db, eventos, ct);
         Assert.Null(Solo(1).Cultura);
         Assert.Null(Solo(1).LimiteDiarioMinutos);
+    }
+
+    [Fact]
+    public async Task Solo_considera_a_chuva_ate_alguem_desligar()
+    {
+        Assert.True(Solo(1).ConsideraChuva);
+
+        await EndpointsDeCadastro.AtualizarSolo(
+            1, new PedidoDeSolo("Linha 1", null, ConsideraChuva: false), db, eventos, ct);
+        Assert.False(Solo(1).ConsideraChuva);
+
+        // Um pedido de antes desta opção não traz o campo, e vale o padrão
+        var antigo = JsonSerializer.Deserialize<PedidoDeSolo>("""{ "nome": "Linha 1" }""", JsonSerializerOptions.Web)!;
+        await EndpointsDeCadastro.AtualizarSolo(1, antigo, db, eventos, ct);
+        Assert.True(Solo(1).ConsideraChuva);
     }
 
     [Theory]

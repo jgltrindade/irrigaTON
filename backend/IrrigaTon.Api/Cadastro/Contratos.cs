@@ -14,10 +14,11 @@ public record PedidoDeSetor(string? Nome);
 /// <param name="FaixaDePh">Nula deixa o solo com a faixa padrão da fazenda.</param>
 /// <param name="Cultura">O que está plantado, só para informar. Os limites vêm no próprio pedido.</param>
 /// <param name="LimiteDiarioMinutos">Nulo deixa o solo com o limite diário padrão da fazenda.</param>
+/// <param name="ConsideraChuva">Se a chuva prevista adia a rega. Considera, se não vier.</param>
 public record PedidoDeSolo(
     string? Nome, int? SetorId, string? IrrigadorId = null, List<string>? SensorIds = null,
     PedidoDeLimitesDeUmidade? LimitesDeUmidade = null, PedidoDeFaixaDePh? FaixaDePh = null,
-    string? Cultura = null, int? LimiteDiarioMinutos = null);
+    string? Cultura = null, int? LimiteDiarioMinutos = null, bool ConsideraChuva = true);
 
 /// <summary>Os números podem faltar no pedido, e isso é um erro a explicar, não um zero.</summary>
 public record PedidoDeLimitesDeUmidade(double? Minima, double? Critica, double? Maxima = null)

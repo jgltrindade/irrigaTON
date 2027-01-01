@@ -75,7 +75,8 @@ export class PrevisaoDoTempo {
   protected readonly agora = inject(Relogio).agora;
   protected readonly haQuantoTempo = haQuantoTempo;
 
-  protected readonly efeito = computed(() => efeitoNaRega(this.store.previsao(), this.store.regras()));
+  protected readonly efeito = computed(() => efeitoNaRega(
+    this.store.previsao(), this.store.regras(), this.store.solos().filter((s) => this.store.irrigadorPorSolo().has(s.id))));
   protected readonly horariosDasRegas = computed(() =>
     agendamentosAtivos(this.store.agendamentos()).map((a) => Date.parse(a.proximaExecucaoEm!)));
   protected readonly sol = computed(() => resumirSol(this.store.previsao(), this.agora()));

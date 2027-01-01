@@ -86,6 +86,7 @@
                   @if (p.probabilidadeMaxima !== null) { até {{ p.probabilidadeMaxima }}% de chance, }
                   Open-Meteo às {{ horaCurta(p.consultadaEm) }}
                 </small>
+                @if (irrigador && !solo.consideraChuva) { <small>A rega deste solo não espera a chuva.</small> }
               } @else {
                 <span class="estado estado-atencao"><app-icone-de-estado tom="atencao" /> Sem previsão</span>
               }
@@ -105,7 +106,7 @@
                     Sem sensor de umidade, a regra não tem como decidir: só os agendamentos e você regam este solo.
                   } @else if (irrigador.regaAutomatica) {
                     Abaixo de {{ numero(limites().umidade.minima) }}%, a regra rega o tempo de chegar a {{ numero(alvo()) }}%,
-                    a não ser que venha chuva.
+                    {{ solo.consideraChuva ? 'a não ser que venha chuva.' : 'mesmo com chuva prevista.' }}
                   } @else {
                     Só os agendamentos e você regam este solo.
                   }
