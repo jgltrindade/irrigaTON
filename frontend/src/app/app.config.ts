@@ -4,12 +4,13 @@ import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from 
 import { rotas } from './app.routes';
 import { ambiente } from './ambiente';
 import { interceptadorDoAcesso } from './dados/acesso';
+import { trocaDeSecao } from './navegacao';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withFetch(), withInterceptors([interceptadorDoAcesso, ...ambiente.interceptores])),
     // Uma tela nova abre no topo; voltar devolve a rolagem de antes
-    provideRouter(rotas, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
+    provideRouter(rotas, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }), ...trocaDeSecao),
   ],
 };
