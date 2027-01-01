@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IrrigaTon.Api.Comandos;
+using IrrigaTon.Api.Irrigacao;
 
 namespace IrrigaTon.Api.Dados;
 
@@ -42,6 +43,13 @@ public class Comando
     public AcaoDaBomba Acao { get; private init; }
     public int? DuracaoSegundos { get; private init; }
     public OrigemDoComando Origem { get; private init; }
+
+    /// <summary>Para que lado a água desta rega leva o pH. Nulo quando a rega é só de água.</summary>
+    public SentidoDoPh? CorrecaoDePh { get; private init; }
+
+    /// <summary>Se o aparelho disse que dosou o corretor. Nulo enquanto ele não responde, ou se não havia o que dosar.</summary>
+    public bool? CorrecaoConfirmada { get; private set; }
+
     public DateTime CriadoEm { get; private init; }
 
     /// <summary>A decisão (da regra ou de um agendamento) que gerou o comando. Nulo quando foi manual.</summary>
@@ -58,7 +66,7 @@ public class Comando
 
     public static Comando Novo(
         Irrigador irrigador, AcaoDaBomba acao, int? duracaoSegundos, OrigemDoComando origem, DateTime agora,
-        Decisao? decisao = null) => new()
+        Decisao? decisao = null, SentidoDoPh? correcao = null) => new()
     {
         Id = Guid.NewGuid(),
         IrrigadorId = irrigador.Id,
@@ -67,6 +75,7 @@ public class Comando
         Acao = acao,
         DuracaoSegundos = acao == AcaoDaBomba.Ligar ? duracaoSegundos : null,
         Origem = origem,
+        CorrecaoDePh = acao == AcaoDaBomba.Ligar ? correcao : null,
         CriadoEm = agora,
         Decisao = decisao,
         Estado = EstadoDoComando.Pendente
@@ -112,14 +121,16 @@ public class Comando
     /// Registra a resposta do aparelho. Aceita também uma resposta atrasada, depois de desistir:
     /// o que vale é o que de fato aconteceu com a bomba.
     /// </summary>
+    /// <param name="correcao">O que o aparelho disse que fez com o pH. Quem não conhece o campo não diz nada.</param>
     /// <returns>Falso se o comando já tinha resposta (uma confirmação repetida, por exemplo).</returns>
-    public bool ReceberResposta(bool sucesso, string? erro, DateTime agora)
+    public bool ReceberResposta(bool sucesso, string? erro, DateTime agora, SentidoDoPh? correcao = null)
     {
         if (Estado is EstadoDoComando.Confirmado or EstadoDoComando.Recusado) return false;
 
         Estado = sucesso ? EstadoDoComando.Confirmado : EstadoDoComando.Recusado;
         Erro = sucesso ? null : erro ?? "recusado sem motivo";
         RespondidoEm = agora;
+        CorrecaoConfirmada = sucesso && CorrecaoDePh is not null ? correcao == CorrecaoDePh : null;
         return true;
     }
 
@@ -128,6 +139,10 @@ public class Comando
     {
         comandoId = Id,
         acao = Acao == AcaoDaBomba.Ligar ? "LIGAR" : "DESLIGAR",
-        duracaoSegundos = DuracaoSegundos ?? 0
-    });
+        duracaoSegundos = DuracaoSegundos ?? 0,
+        correcaoDePh = CorrecaoDePh?.ToString().ToUpperInvariant()
+    }, SemNulos);
+
+    // Só a rega com correção traz o campo
+    private static readonly JsonSerializerOptions SemNulos = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 }

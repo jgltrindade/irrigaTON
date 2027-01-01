@@ -15,10 +15,12 @@ public record PedidoDeSetor(string? Nome);
 /// <param name="Cultura">O que está plantado, só para informar. Os limites vêm no próprio pedido.</param>
 /// <param name="LimiteDiarioMinutos">Nulo deixa o solo com o limite diário padrão da fazenda.</param>
 /// <param name="ConsideraChuva">Se a chuva prevista adia a rega. Considera, se não vier.</param>
+/// <param name="CorrecaoDePh">Beta. Nula deixa o pH só avisando.</param>
 public record PedidoDeSolo(
     string? Nome, int? SetorId, string? IrrigadorId = null, List<string>? SensorIds = null,
     PedidoDeLimitesDeUmidade? LimitesDeUmidade = null, PedidoDeFaixaDePh? FaixaDePh = null,
-    string? Cultura = null, int? LimiteDiarioMinutos = null, bool ConsideraChuva = true);
+    string? Cultura = null, int? LimiteDiarioMinutos = null, bool ConsideraChuva = true,
+    PedidoDeCorrecaoDePh? CorrecaoDePh = null);
 
 /// <summary>Os números podem faltar no pedido, e isso é um erro a explicar, não um zero.</summary>
 public record PedidoDeLimitesDeUmidade(double? Minima, double? Critica, double? Maxima = null)
@@ -44,11 +46,24 @@ public record PedidoDeFaixaDePh(double? Minimo, double? Maximo)
     public FaixaDePh Faixa() => new() { Minimo = Minimo!.Value, Maximo = Maximo!.Value };
 }
 
+public record PedidoDeCorrecaoDePh(double? Tolerancia, int? MaximoPorDia)
+{
+    public string? Erro() =>
+        Tolerancia is null || MaximoPorDia is null ? "Informe a distância da faixa e as correções por dia, ou desligue a correção."
+        : Tolerancia is < 0.1 or > 3 ? "A distância da faixa vai de 0,1 a 3."
+        : MaximoPorDia is < 1 or > 24 ? "As correções vão de 1 a 24 por dia."
+        : null;
+
+    public CorrecaoDePh Correcao() => new() { Tolerancia = Tolerancia!.Value, MaximoPorDia = MaximoPorDia!.Value };
+}
+
 /// <param name="Id">Só no cadastro: o Id que o aparelho usa nos tópicos MQTT.</param>
 /// <param name="SoloId">O solo que ele molha. Nulo deixa o irrigador sem solo.</param>
 /// <param name="VazaoLitrosPorMinuto">Nula deixa o irrigador sem vazão: o consumo dele aparece só em tempo de rega.</param>
+/// <param name="CorretorDePh">Beta. Nulo quando não há corretor de pH no cano dele.</param>
 public record PedidoDeIrrigador(
-    string? Id, string? Nome, int? SoloId, bool? RegaAutomatica, double? VazaoLitrosPorMinuto = null);
+    string? Id, string? Nome, int? SoloId, bool? RegaAutomatica, double? VazaoLitrosPorMinuto = null,
+    CorretorDePh? CorretorDePh = null);
 
 /// <param name="SoloId">O solo que ele mede. Nulo deixa o sensor sem solo.</param>
 /// <param name="Mede">

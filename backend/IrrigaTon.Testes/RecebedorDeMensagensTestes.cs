@@ -1,5 +1,6 @@
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
+using IrrigaTon.Api.Irrigacao;
 using IrrigaTon.Api.Mqtt;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -35,6 +36,26 @@ public class RecebedorDeMensagensTestes : IDisposable
     }
 
     public void Dispose() => db.Dispose();
+
+    [Theory]
+    [InlineData(""","correcaoDePh":"BAIXAR" """, true)]
+    [InlineData(""","correcaoDePh":"SUBIR" """, false)]
+    [InlineData(""","correcaoDePh":"outra coisa" """, false)]
+    [InlineData("", false)]
+    public async Task A_resposta_diz_se_o_corretor_dosou(string campo, bool confirmada)
+    {
+        var correcao = Comando.Novo(new Irrigador { Id = "irrigador-01" }, AcaoDaBomba.Ligar, 10, OrigemDoComando.Regra, Agora,
+            correcao: SentidoDoPh.Baixar);
+        correcao.MarcarEnviado(Agora);
+        db.Comandos.Add(correcao);
+        db.SaveChanges();
+        db.ChangeTracker.Clear();
+
+        await Responder("irrigador-01", $$"""{"comandoId":"{{correcao.Id}}","sucesso":true,"erro":null{{campo}}}""");
+
+        var depois = db.Comandos.AsNoTracking().Single(c => c.Id == correcao.Id);
+        Assert.Equal((EstadoDoComando.Confirmado, confirmada), (depois.Estado, depois.CorrecaoConfirmada));
+    }
 
     private Task Receber(string topico, string json) => recebedor.ReceberAsync(topico, json, CancellationToken.None);
 

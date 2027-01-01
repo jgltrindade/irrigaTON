@@ -129,6 +129,19 @@ section > h2 {
   }
 }
 
+/* O texto mais comprido, para o cartão não mudar de tamanho quando o estado muda */
+.correcao dd {
+  align-content: start;
+  min-height: 5.6rem;
+}
+
+.correcao .estado-andamento {
+  background: var(--ph-clara);
+  color: var(--ph);
+  border-color: currentColor;
+  box-shadow: none;
+}
+
 .numero {
   font-size: 1.375rem;
   font-weight: 800;

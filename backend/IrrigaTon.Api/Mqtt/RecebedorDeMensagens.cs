@@ -1,6 +1,7 @@
 using System.Text.Json;
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
+using IrrigaTon.Api.Irrigacao;
 using Microsoft.EntityFrameworkCore;
 
 namespace IrrigaTon.Api.Mqtt;
@@ -172,7 +173,7 @@ public class RecebedorDeMensagens(
             }
 
             var estadoAnterior = comando.Estado;
-            if (!comando.ReceberResposta(r.Sucesso, r.Erro, Agora))
+            if (!comando.ReceberResposta(r.Sucesso, r.Erro, Agora, r.Correcao))
             {
                 log.LogInformation("Resposta repetida do comando {ComandoId}, ignorada", comandoId);
                 return;
@@ -194,7 +195,9 @@ public class RecebedorDeMensagens(
 
             eventos.Publicar(TipoDeEvento.Comando, comando);
 
-            if (r.Sucesso)
+            if (comando.CorrecaoConfirmada == false)
+                log.LogWarning("{Id} regou, mas não confirmou a correção de pH do comando {ComandoId}", id, comandoId);
+            else if (r.Sucesso)
                 log.LogInformation("{Id} confirmou o comando {ComandoId} ({Acao})", id, comandoId, comando.Acao);
             else
                 log.LogWarning("{Id} recusou o comando {ComandoId}: {Erro}", id, comandoId, comando.Erro);
@@ -275,5 +278,14 @@ public class RecebedorDeMensagens(
 
     private record EstadoInformado(bool Ligado, DateTimeOffset? DesligaEm, DateTimeOffset Timestamp);
 
-    private record RespostaDeComando(string ComandoId, bool Sucesso, string? Erro);
+    private record RespostaDeComando(string ComandoId, bool Sucesso, string? Erro, string? CorrecaoDePh = null)
+    {
+        /// <summary>Nulo se o aparelho não disse nada, ou disse algo que a API não conhece: não dá para contar como feita.</summary>
+        public SentidoDoPh? Correcao => CorrecaoDePh switch
+        {
+            "BAIXAR" => SentidoDoPh.Baixar,
+            "SUBIR" => SentidoDoPh.Subir,
+            _ => null
+        };
+    }
 }

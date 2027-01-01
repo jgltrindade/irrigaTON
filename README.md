@@ -114,10 +114,11 @@ dotnet ef migrations add NomeDaMudanca --project IrrigaTon.Api --output-dir Dado
 - **Setor:** um grupo de solos, como um talhão ou um pivô. Cada solo está em no máximo um setor. Comandos e agendamentos podem mirar um setor inteiro.
 - **Solo:** um pedaço da fazenda, como uma linha, um canteiro ou um viveiro. É cadastrado por uma pessoa, que associa a ele um irrigador, sensores de umidade e sensores de pH, só os que tiver. Um solo sem irrigador só mede.
 - **Irrigador:** liga e desliga a água de um solo. Cada solo tem no máximo um. A regra decide pela **média** dos sensores de umidade do solo.
-- **Sensor:** mede a umidade **ou** o pH de no máximo um solo. Os dois tipos são independentes: um solo pode ter só um, só o outro ou os dois. O pH informa e avisa quando sai da faixa boa, mas não decide a rega.
+- **Sensor:** mede a umidade **ou** o pH de no máximo um solo. Os dois tipos são independentes: um solo pode ter só um, só o outro ou os dois. O pH informa e avisa quando sai da faixa boa, mas não faz regar.
 - **Limites:** cada solo pode definir a umidade mínima, a crítica e a máxima (opcional) e a faixa boa de pH. Quem não define usa o padrão da fazenda: mínima de 30%, crítica de 15%, sem máxima e pH de 5,5 a 6,5. Escolher uma cultura pronta, como tomate ou alface, preenche esses números; são pontos de partida, para ajustar ao seu solo.
 - **Limite diário:** quanto cada solo pode regar por dia, 120 min no padrão. Depois dele, a regra para até o dia seguinte, para um sensor com defeito não regar sem parar.
 - **Chuva:** cada solo diz se a chuva prevista adia a rega dele. Todos começam dizendo que sim; numa estufa, aonde a chuva não chega, é só desligar.
+- **Correção de pH (beta):** num solo com sensor de pH e um irrigador com corretor no cano, a rega pode levar ácido ou alcalino junto quando o pH está longe da faixa boa. Vem desligada, e cada solo escolhe a partir de que distância corrige e quantas vezes por dia. [Como funciona](docs/regras.md#correção-de-ph-beta).
 - **Vazão:** quantos litros por minuto o irrigador solta. Com ela, o painel mostra a água de cada solo e setor em litros; sem ela, em tempo de rega.
 
 Os ids dos aparelhos são os mesmos dos tópicos MQTT (`irrigador-01`, `sensor-03`). Por isso:
@@ -163,10 +164,10 @@ Todas as rotas pedem a sessão: sem ela, respondem `401`.
 | --- | --- |
 | `POST /api/entrar` e `POST /api/sair` | Abre e encerra a sessão. O corpo da entrada é `{"usuario": "...", "senha": "..."}` |
 | `GET /api/acesso` | Quem está na sessão |
-| `GET /api/fazenda` | Setores, solos, irrigadores e sensores de uma vez |
+| `GET /api/fazenda` | Setores, solos, irrigadores, sensores e a situação das correções de pH de uma vez |
 | `GET, POST /api/setores` e `PUT, DELETE /api/setores/{id}` | Setores. Excluir deixa os solos sem setor |
-| `GET, POST /api/solos` e `PUT, DELETE /api/solos/{id}` | Solos: nome, setor, irrigador, sensores, cultura e limites. Excluir deixa os aparelhos sem solo |
-| `GET, POST /api/irrigadores` e `PUT, DELETE /api/irrigadores/{id}` | Irrigadores: nome, solo, regra automática e vazão |
+| `GET, POST /api/solos` e `PUT, DELETE /api/solos/{id}` | Solos: nome, setor, irrigador, sensores, cultura, limites e correção de pH. Excluir deixa os aparelhos sem solo |
+| `GET, POST /api/irrigadores` e `PUT, DELETE /api/irrigadores/{id}` | Irrigadores: nome, solo, regra automática, vazão e corretor de pH |
 | `GET, POST /api/sensores` e `PUT, DELETE /api/sensores/{id}` | Sensores: nome e solo. O `POST` também diz o que o sensor mede, em `mede`: `Umidade` (padrão) ou `Ph` |
 | `PUT /api/irrigadores/{id}/solo` e `PUT /api/sensores/{id}/solo` | Associa um aparelho a um solo. O corpo é `{"soloId": 1}`, ou `null` para desassociar |
 | `GET /api/sensores/{id}/leituras` | Leituras mais recentes primeiro. Aceita `?limite=100` e `?incluirInvalidas=true` |
@@ -182,7 +183,7 @@ Todas as rotas pedem a sessão: sem ela, respondem `401`.
 | `POST /api/agendamentos/{id}/executar` | Roda um agendamento agora, sem mexer nos próximos horários |
 | `GET /api/previsao` | A previsão que a regra está usando agora, ou `503` se não houver nenhuma confiável |
 | `GET /api/configuracao` | Os limites padrão, as culturas prontas, a duração máxima de um comando e o fuso da fazenda |
-| `GET /api/eventos` | Server-Sent Events: `leitura`, `sensor`, `irrigador`, `decisao`, `comando`, `previsao`, `agendamento` e `cadastro` |
+| `GET /api/eventos` | Server-Sent Events: `leitura`, `sensor`, `irrigador`, `correcao`, `decisao`, `comando`, `previsao`, `agendamento` e `cadastro` |
 
 Para regar um setor inteiro por 15 s:
 
@@ -298,7 +299,7 @@ npx ng test --watch=false
 
 O simulador é uma fazenda: cada irrigador molha uma área, e os sensores daquela área medem a umidade ou o pH dela. A rega puxa o pH um pouco para o neutro, e depois o solo volta ao dele. Cada área seca num ritmo diferente, e cada sensor tem um pequeno desvio próprio. Com `--sensores 2`, os sensores `sensor-01` e `sensor-02` ficam na área do `irrigador-01`, e assim por diante. O sensor de pH leva o número da área: `ph-04` fica na do `irrigador-04`. Quem diz para a API qual sensor é de qual irrigador é o cadastro: trocar a associação no painel muda a média, não a física.
 
-No Docker, as opções vêm do `.env` (`SIMULADOR_IRRIGADORES`, `SIMULADOR_SENSORES`, `SIMULADOR_PH`, `SIMULADOR_SEM_UMIDADE`, `SIMULADOR_UMIDADE`, `SIMULADOR_INTERVALO` e `SIMULADOR_FALHAS`). Fora do Docker, o segredo dos aparelhos vai numa variável de ambiente:
+No Docker, as opções vêm do `.env` (`SIMULADOR_IRRIGADORES`, `SIMULADOR_SENSORES`, `SIMULADOR_PH`, `SIMULADOR_SEM_UMIDADE`, `SIMULADOR_CORRETOR`, `SIMULADOR_PH_DO_SOLO`, `SIMULADOR_UMIDADE`, `SIMULADOR_INTERVALO` e `SIMULADOR_FALHAS`). Fora do Docker, o segredo dos aparelhos vai numa variável de ambiente:
 
 ```powershell
 $env:MQTT_SEGREDO_DOS_APARELHOS = "O_MESMO_DO_ENV"
@@ -311,6 +312,8 @@ dotnet run iot/simulador/simulador.cs -- --irrigadores 6 --sensores 3 --umidade 
 | `--sensores` | `2` | Quantos sensores de umidade na área de cada irrigador |
 | `--ph` | `4,5` | Em quais áreas há um sensor de pH. `""` para nenhuma |
 | `--sem-umidade` | `5` | Quais áreas ficam sem sensores de umidade. `""` para nenhuma |
+| `--corretor` | `4,5` | Quais irrigadores têm corretor de pH no cano. `""` para nenhum |
+| `--ph-do-solo` | sorteado | O pH natural da terra, igual em todas as áreas. Com `7.4`, dá para ver a correção de pH trabalhar |
 | `--umidade` | `45` | Umidade inicial do solo, em %, com variação entre as áreas |
 | `--intervalo` | `5` | Segundos entre as leituras |
 | `--falhas` | `0.05` | Chance de falha por leitura, de 0 a 1 |
@@ -326,5 +329,5 @@ As falhas são propositais: mensagem duplicada, leitura absurda ou perda de cone
 | `irrigacao/sensores/{id}/status` | sensor → backend | `online` ou `offline`, retido no broker |
 | `irrigacao/irrigadores/{id}/status` | irrigador → backend | `online` ou `offline`, retido no broker |
 | `irrigacao/irrigadores/{id}/estado` | irrigador → backend | `ligado`, `desligaEm`, `timestamp`, retido. Publicado ao conectar, ao ligar e ao desligar, inclusive quando a rega termina sozinha |
-| `irrigacao/irrigadores/{id}/comando` | backend → irrigador | `comandoId`, `acao` (`LIGAR` ou `DESLIGAR`), `duracaoSegundos` |
-| `irrigacao/irrigadores/{id}/comando/ack` | irrigador → backend | `comandoId`, `sucesso`, `erro` |
+| `irrigacao/irrigadores/{id}/comando` | backend → irrigador | `comandoId`, `acao` (`LIGAR` ou `DESLIGAR`), `duracaoSegundos` e, numa rega com corretor de pH, `correcaoDePh` |
+| `irrigacao/irrigadores/{id}/comando/ack` | irrigador → backend | `comandoId`, `sucesso`, `erro` e, se dosou, `correcaoDePh` |

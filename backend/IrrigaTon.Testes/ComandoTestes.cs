@@ -1,6 +1,7 @@
 using System.Text.Json;
 using IrrigaTon.Api.Comandos;
 using IrrigaTon.Api.Dados;
+using IrrigaTon.Api.Irrigacao;
 
 namespace IrrigaTon.Testes;
 
@@ -124,6 +125,52 @@ public class ComandoTestes
         Assert.Equal(c.Id, raiz.GetProperty("comandoId").GetGuid());
         Assert.Equal("LIGAR", raiz.GetProperty("acao").GetString());
         Assert.Equal(10, raiz.GetProperty("duracaoSegundos").GetInt32());
+        // Um aparelho de antes da correção de pH recebe a mesma mensagem de sempre
+        Assert.False(raiz.TryGetProperty("correcaoDePh", out _));
+    }
+
+    private static Comando Corrigir(AcaoDaBomba acao = AcaoDaBomba.Ligar, SentidoDoPh sentido = SentidoDoPh.Baixar)
+    {
+        var c = Comando.Novo(new Irrigador { Id = "vaso-01" }, acao, 10, OrigemDoComando.Regra, Criado, correcao: sentido);
+        c.MarcarEnviado(Criado);
+        return c;
+    }
+
+    [Theory]
+    [InlineData(SentidoDoPh.Baixar, "BAIXAR")]
+    [InlineData(SentidoDoPh.Subir, "SUBIR")]
+    public void Rega_com_correcao_diz_ao_aparelho_para_que_lado_levar_o_ph(SentidoDoPh sentido, string esperado)
+    {
+        using var json = JsonDocument.Parse(Corrigir(sentido: sentido).ParaMqtt());
+
+        Assert.Equal(esperado, json.RootElement.GetProperty("correcaoDePh").GetString());
+    }
+
+    [Fact]
+    public void Desligar_nunca_leva_correcao() => Assert.Null(Corrigir(AcaoDaBomba.Desligar).CorrecaoDePh);
+
+    [Theory]
+    [InlineData(SentidoDoPh.Baixar, true)]
+    [InlineData(SentidoDoPh.Subir, false)]
+    [InlineData(null, false)] // um aparelho sem corretor, que regou só com água
+    public void A_correcao_so_vale_como_feita_se_o_aparelho_disser(SentidoDoPh? informada, bool confirmada)
+    {
+        var c = Corrigir();
+        Assert.Null(c.CorrecaoConfirmada);
+
+        c.ReceberResposta(true, null, Criado.AddSeconds(1), informada);
+
+        Assert.Equal(EstadoDoComando.Confirmado, c.Estado);
+        Assert.Equal(confirmada, c.CorrecaoConfirmada);
+    }
+
+    [Fact]
+    public void Rega_so_com_agua_nao_tem_correcao_para_confirmar()
+    {
+        var c = Ligar();
+        c.ReceberResposta(true, null, Criado.AddSeconds(1), SentidoDoPh.Baixar);
+
+        Assert.Null(c.CorrecaoConfirmada);
     }
 
     [Fact]

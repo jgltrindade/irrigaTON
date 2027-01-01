@@ -12,6 +12,7 @@ import { TabelaDeComandos } from '../componentes/tabela-de-comandos';
 import { descreverSensores, linhaDaRega, progressoDaRega } from '../componentes/situacao';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { deHoje, porDia } from '../dados/consumo';
+import { descreverCorrecao, descreverOnde, ondeCorrige } from '../dados/correcao-de-ph';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarHoraCurta, formatarNumero, formatarQuando, formatarTempo, haQuantoTempo } from '../dados/formatos';
 import { alvoDaRega, limiteDiarioDe, limitesDe } from '../dados/limites';
@@ -59,6 +60,15 @@ export class PaginaSolo implements OnDestroy {
 
   protected readonly alvo = computed(() => alvoDaRega(this.limites().umidade, this.store.regras()?.folgaDaRega ?? 10));
   protected readonly limiteDiario = computed(() => limiteDiarioDe(this.solo(), this.store.regras()?.limiteDiarioMinutos ?? null));
+
+  /** Beta: a partir de que pH a rega deste solo leva corretor, e onde a correção está agora. */
+  protected readonly corrige = computed(() =>
+    ondeCorrige(this.limites().ph, this.solo()?.correcaoDePh?.tolerancia ?? null, this.irrigador()?.corretorDePh ?? null));
+  protected readonly correcao = computed(() => {
+    const estado = this.irrigador()?.correcao;
+    const definida = this.solo()?.correcaoDePh;
+    return estado && definida ? descreverCorrecao(estado, descreverOnde(this.corrige()), definida.maximoPorDia) : null;
+  });
 
   protected readonly periodo = signal<Periodo>(null);
   /** A água deste solo, dia a dia. Nula num solo que só mede e nunca foi regado. */

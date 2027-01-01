@@ -16,6 +16,7 @@ public class ExecutorDeAgendamentos(
     ServicoDePrevisao previsoes,
     IOptionsMonitor<RegrasDeIrrigacao> regras,
     IOptionsMonitor<OpcoesDeAgendamento> opcoes,
+    CorrecoesDePh correcoes,
     TimeProvider relogio,
     CanalDeEventos eventos,
     ILogger<ExecutorDeAgendamentos> log) : BackgroundService
@@ -57,6 +58,7 @@ public class ExecutorDeAgendamentos(
         var solos = await db.Solos.AsNoTracking().ToListAsync(ct);
         var inicioDoDia = Calendario.InicioDoDia(Calendario.DiaDe(agora, o.Fuso()), o.Fuso());
         var estados = await EstadoDosIrrigadores.CarregarAsync(db, irrigadores, agora, inicioDoDia, ct);
+        var correcaoDe = await correcoes.EstadosAsync(db, irrigadores, ct);
         var novos = new List<object>();
 
         foreach (var agendamento in vencidos)
@@ -75,6 +77,9 @@ public class ExecutorDeAgendamentos(
                         estados[irrigador.Id], previsao, regras.CurrentValue, agora,
                         agendamento.DuracaoSegundos, agendamento.PularSeNaoPrecisar);
 
+                    var correcao = veredito.Regar ? correcaoDe.GetValueOrDefault(irrigador.Id)?.DaProximaRega() : null;
+                    veredito = MotorDeCorrecao.Anotar(veredito, correcao);
+
                     var decisao = EstadoDosIrrigadores.Registrar(
                         irrigador.Id, veredito, previsao, agora, OrigemDaDecisao.Agendamento, agendamento.Id);
                     db.Decisoes.Add(decisao);
@@ -83,7 +88,7 @@ public class ExecutorDeAgendamentos(
                     if (!veredito.Regar) continue;
 
                     var comando = Comando.Novo(irrigador, AcaoDaBomba.Ligar, veredito.DuracaoSegundos,
-                        OrigemDoComando.Agendamento, agora, decisao);
+                        OrigemDoComando.Agendamento, agora, decisao, correcao);
                     db.Comandos.Add(comando);
                     novos.Add(comando);
 

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Agendamento, Comando, Configuracao, Consumo, Decisao, Fazenda, Irrigador, Previsao, Solo } from '../dados/modelos';
+import { Agendamento, Comando, Configuracao, Consumo, CorrecaoDoIrrigador, Decisao, Fazenda, Irrigador, Previsao, Solo } from '../dados/modelos';
 import { limitesPadrao } from '../dados/limites';
 import { calcularPendencias } from '../dados/pendencias';
 import { SETORES, SOLOS } from './fazenda-de-exemplo';
-import { FazendaSimulada, proximaExecucao } from './fazenda-simulada';
+import { FazendaSimulada, proximaExecucao, ritmoDaCorrecao } from './fazenda-simulada';
 import appsettings from '../../../../backend/IrrigaTon.Api/appsettings.json';
 
 // 19/12/2026 (sábado), 15:00 em São Paulo
@@ -124,6 +124,29 @@ describe('FazendaSimulada', () => {
     vi.advanceTimersByTime(36_000);
     parar();
     expect(avisos).toEqual([[7, true], [14, false], [21, true], [28, false], [35, true]]);
+  });
+
+  it('a rega leva corretor com o pH longe da faixa, e a correção espera fazer efeito', () => {
+    // Como a API: a correção vem ao lado do irrigador, e só para quem corrige
+    const correcao = (id: string) => get<Fazenda>('fazenda').correcoes.find((c) => c.irrigadorId === id)?.correcao;
+    const avisos: unknown[] = [];
+    fazenda.ouvir((tipo, dados) => { if (tipo === 'correcao') avisos.push((dados as CorrecaoDoIrrigador).correcao?.situacao); });
+    const comCorretor = () => get<Comando[]>('irrigadores/gotejo-pimentao/comandos').filter((c) => c.correcaoDePh);
+    expect(correcao('gotejo-pimentao')).toMatchObject({ situacao: 'Pronta', sentido: 'Baixar', hoje: 1 });
+    expect(comCorretor()).toHaveLength(1);
+
+    fazenda.responder('POST', 'irrigadores/gotejo-pimentao/comandos', {}, { acao: 'ligar', duracaoSegundos: 10 });
+    vi.advanceTimersByTime(3_000);
+    expect(correcao('gotejo-pimentao')).toMatchObject({ situacao: 'Corrigindo', sentido: 'Baixar' });
+    expect(comCorretor()[0]).toMatchObject({ estado: 'Confirmado', correcaoConfirmada: true });
+    vi.advanceTimersByTime(10_000);
+    expect(correcao('gotejo-pimentao')).toMatchObject({ situacao: 'Esperando', sentido: null, hoje: 2 });
+    expect(avisos).toEqual(['Corrigindo', 'Esperando']);
+
+    fazenda.responder('POST', 'irrigadores/gotejo-pimentao/comandos', {}, { acao: 'ligar', duracaoSegundos: 10 });
+    expect(comCorretor()).toHaveLength(2);
+    expect(correcao('gotejo-tomate')).toMatchObject({ situacao: 'NaFaixa' });
+    expect(correcao('gotejo-morango')).toBeUndefined();
   });
 
   it('usa nomes de verdade, sem repetir nem numerar', () => {
@@ -308,6 +331,11 @@ describe('FazendaSimulada', () => {
       umidade: { minima: c.Umidade['Minima'], critica: c.Umidade['Critica'], maxima: c.Umidade['Maxima'] },
       ph: { minimo: c.Ph['Minimo'], maximo: c.Ph['Maximo'] },
     })));
+  });
+
+  it('o ritmo da correção de pH é o da API', () => {
+    const { EsperaMinutos, MediaMinutos } = (appsettings as { CorrecaoDePh: Record<string, number> }).CorrecaoDePh;
+    expect(ritmoDaCorrecao).toEqual({ esperaMinutos: EsperaMinutos, mediaMinutos: MediaMinutos });
   });
 
   it('um solo que já tem irrigador não recebe outro pelo cadastro do aparelho', () => {

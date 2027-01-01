@@ -43,10 +43,14 @@
   --gota: #2f8bff;
   --jato: #d6ebff;            /* os fios e os respingos dos jatos, claros sobre a grama */
   --bolha: #ffffff;
+  --gota-de-ph: #8f5cf2;      /* as mesmas águas, quando levam corretor de pH */
+  --jato-de-ph: #e8dcff;
 
   /* A fazenda em 3D: a água embaixo de cada bloco, mais funda quanto maior a umidade, e a base dos setores */
   --agua-rasa: #9fc9f5;
   --agua-cheia: #1560c4;
+  --agua-rasa-de-ph: #cdb8f6;
+  --agua-cheia-de-ph: #6a3fc4;
   --sem-dado: #b9bec9;
   --lado-da-base: #b9bfcc;
   --sombra-do-chao: #15171c;
@@ -106,6 +110,38 @@
   --sombra-da-barra: inset 0 1.5px 3px rgb(11 36 71 / 0.16);
 }
 
+/* A água que leva corretor de pH, na cor dos sensores dele. Registradas, as cores passam de uma a outra devagar */
+@property --enchendo-fundo { syntax: '<color>'; inherits: true; initial-value: #eaf3ff; }
+@property --enchendo-agua { syntax: '<color>'; inherits: true; initial-value: #8cc0ff; }
+@property --enchendo-agua-funda { syntax: '<color>'; inherits: true; initial-value: #69a9ff; }
+@property --agua-no-solo { syntax: '<color>'; inherits: true; initial-value: #2f8bff; }
+@property --jato-no-solo { syntax: '<color>'; inherits: true; initial-value: #d6ebff; }
+
+/* Na volta ao azul, espera a água da rega escoar */
+:where(article, section.solo, app-ficha-do-solo section) {
+  transition: --enchendo-fundo 600ms 1.6s, --enchendo-agua 600ms 1.6s, --enchendo-agua-funda 600ms 1.6s;
+}
+
+.com-correcao {
+  transition-delay: 0s;
+  --enchendo-fundo: #f1ebfd;
+  --enchendo-agua: #c4aef2;
+  --enchendo-agua-funda: #ab8fe8;
+}
+
+:root[data-tema='escuro'] .com-correcao {
+  --enchendo-fundo: #211a36;
+  --enchendo-agua: #58419a;
+  --enchendo-agua-funda: #483483;
+}
+
+/* A água dentro da terra e os jatos. Parado, a linha segue azul: ela é a umidade */
+.com-correcao app-cubo-de-terra.regando {
+  --agua-no-solo: var(--gota-de-ph);
+  --jato-no-solo: var(--jato-de-ph);
+  transition-delay: 0s;
+}
+
 /* Escuro: o TemaService põe data-tema no <html>, seguindo o sistema até a pessoa escolher */
 :root[data-tema='escuro'] {
   color-scheme: dark;
@@ -138,6 +174,8 @@
   --bolha: rgb(190 218 255 / 0.72);
   --agua-rasa: #6d93bd;
   --agua-cheia: #2f7fe6;
+  --agua-rasa-de-ph: #9583c4;
+  --agua-cheia-de-ph: #8257e0;
   --sem-dado: #4a505c;
   --lado-da-base: #07080a;
   --sombra-do-chao: #000000;
@@ -583,4 +621,17 @@ a {
 /* Em tela estreita, a tabela rola de lado em vez de espremer as colunas */
 .rolagem > .tabela {
   min-width: 46rem;
+}
+
+/* Uma função nova, que ainda pode mudar. Na cor do pH, porque por enquanto é só dele */
+.selo-beta {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 99px;
+  background: var(--ph-clara);
+  color: var(--ph);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  vertical-align: 0.1em;
 }

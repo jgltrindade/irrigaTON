@@ -167,7 +167,7 @@ public class ConsumoTestes : IDisposable
 
         await new AvaliadorDeIrrigacao(
             null!, Ajudantes.PrevisaoIndisponivel(relogio), new OpcoesFixas<RegrasDeIrrigacao>(new()),
-            new OpcoesFixas<OpcoesDeAgendamento>(new()), relogio, new CanalDeEventos(),
+            new OpcoesFixas<OpcoesDeAgendamento>(new()), Ajudantes.Correcoes(relogio), relogio, new CanalDeEventos(),
             NullLogger<AvaliadorDeIrrigacao>.Instance).AvaliarTodosAsync(db, ct);
 
         var decisao = db.Decisoes.AsNoTracking().Single();

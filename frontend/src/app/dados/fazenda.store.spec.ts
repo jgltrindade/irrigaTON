@@ -89,7 +89,7 @@ describe('FazendaStore, eventos durante a carga', () => {
     FonteFalsa.atual.enviar('comando', comando('c1', 'Confirmado'));
 
     // A carga leu o banco antes do evento: ainda vê a Linha 2 parada
-    fazenda.resolver({ setores: [], solos: [], sensores: [], irrigadores: [irrigador('irrigador-01', false), irrigador('irrigador-02', false)] });
+    fazenda.resolver({ setores: [], solos: [], sensores: [], irrigadores: [irrigador('irrigador-01', false), irrigador('irrigador-02', false)], correcoes: [] });
     await esperar();
 
     expect(store.irrigadores().map((i) => [i.id, i.ligado])).toEqual([['irrigador-01', false], ['irrigador-02', true]]);
@@ -97,12 +97,37 @@ describe('FazendaStore, eventos durante a carga', () => {
   });
 
   it('depois da carga, aplica os eventos na hora', async () => {
-    fazenda.resolver({ setores: [], solos: [], sensores: [], irrigadores: [irrigador('irrigador-01', false)] });
+    fazenda.resolver({ setores: [], solos: [], sensores: [], irrigadores: [irrigador('irrigador-01', false)], correcoes: [] });
     await esperar();
 
     FonteFalsa.atual.enviar('irrigador', irrigador('irrigador-01', true));
 
     expect(store.irrigadores()[0].ligado).toBe(true);
+  });
+
+  it('a correção do pH vem separada do irrigador, e um evento dele não a apaga', async () => {
+    const pronta = { situacao: 'Pronta', sentido: 'Baixar', ate: null, hoje: 0 } as const;
+    fazenda.resolver({ setores: [], solos: [], sensores: [], irrigadores: [irrigador('irrigador-01', false), irrigador('irrigador-02', false)], correcoes: [{ irrigadorId: 'irrigador-01', correcao: pronta }] });
+    await esperar();
+    const correcao = (solo: number) => store.irrigadorPorSolo().get(solo)!.correcao ?? null;
+    expect([correcao(1), correcao(2)]).toEqual([pronta, null]);
+
+    FonteFalsa.atual.enviar('irrigador', irrigador('irrigador-01', true));
+    expect(store.irrigadorPorSolo().get(1)).toMatchObject({ ligado: true, correcao: pronta });
+
+    // O aviso do solo também sabe dela
+    store.configuracao.set(null); // com os limites de fábrica
+    store.solos.set([{ id: 1, nome: 'Linha 1', setorId: null, limitesDeUmidade: null, faixaDePh: { minimo: 5, maximo: 6 }, cultura: null, limiteDiarioMinutos: null, consideraChuva: true, criadoEm: '' }]);
+    store.sensores.set([{ id: 'p1', tipo: 'Sensor', mede: 'Ph', nome: '', soloId: 1, online: true, ultimoPh: 7, ultimaUmidade: null, ultimaLeituraEm: new Date().toISOString() } as Sensor]);
+    expect(store.pendencias().map((p) => p.detalhe).join()).toContain('A próxima rega já vai com a correção.');
+
+    const corrigindo = { ...pronta, situacao: 'Corrigindo', hoje: 1 };
+    FonteFalsa.atual.enviar('correcao', { irrigadorId: 'irrigador-01', correcao: corrigindo });
+    expect(correcao(1)).toEqual(corrigindo);
+
+    // Alguém desligou a correção do solo
+    FonteFalsa.atual.enviar('correcao', { irrigadorId: 'irrigador-01', correcao: null });
+    expect(correcao(1)).toBeNull();
   });
 
   it('o solo aberto usa os sensores dele e o histórico do irrigador dele', async () => {
@@ -114,7 +139,7 @@ describe('FazendaStore, eventos durante a carga', () => {
       comandos: (id: string) => { pedidos.push(`comandos ${id}`); return Promise.resolve([] as Comando[]); },
     });
     const viveiro = { id: 's9', tipo: 'Sensor', mede: 'Umidade', nome: '', soloId: 3 } as Sensor;
-    fazenda.resolver({ setores: [], solos: [solo(1), solo(2), solo(3)], sensores: [viveiro], irrigadores: [irrigador('irrigador-02', false)] });
+    fazenda.resolver({ setores: [], solos: [solo(1), solo(2), solo(3)], sensores: [viveiro], irrigadores: [irrigador('irrigador-02', false)], correcoes: [] });
     await esperar();
 
     store.abrirSolo(2);

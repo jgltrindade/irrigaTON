@@ -69,6 +69,7 @@ let proximo = 0;
  */
 @Component({
   selector: 'app-cubo-de-terra',
+  host: { '[class.regando]': 'regando()' },
   template: `
     <svg class="cubo" viewBox="86 52 268 282" [attr.role]="rotulo() ? 'img' : null"
          [attr.aria-label]="rotulo() || null" [attr.aria-hidden]="rotulo() ? null : 'true'">
@@ -200,7 +201,12 @@ let proximo = 0;
     </svg>
   `,
   styles: `
-    :host { display: block; }
+    :host {
+      display: block;
+      --agua-no-solo: var(--gota);
+      --jato-no-solo: var(--jato);
+      transition: --agua-no-solo 600ms 1.6s, --jato-no-solo 600ms 1.6s;
+    }
 
     .cubo {
       display: block;
@@ -215,8 +221,8 @@ let proximo = 0;
     .molhada { fill: var(--terra-molhada); }
     .molhada-clara { fill: var(--terra-molhada-clara); }
 
-    .subindo { fill: var(--gota); fill-opacity: 0.5; }
-    .subindo-atras { fill: var(--gota); fill-opacity: 0.2; }
+    .subindo { fill: var(--agua-no-solo); fill-opacity: 0.5; }
+    .subindo-atras { fill: var(--agua-no-solo); fill-opacity: 0.2; }
 
     .pedra { fill: rgb(0 0 0 / 0.11); }
     .pedra-clara { fill: rgb(255 255 255 / 0.18); }
@@ -240,7 +246,7 @@ let proximo = 0;
 
     .linha-da-agua {
       fill: none;
-      stroke: var(--gota);
+      stroke: var(--agua-no-solo);
       stroke-width: 3;
       stroke-linejoin: round;
       stroke-linecap: round;
@@ -282,7 +288,7 @@ let proximo = 0;
     .gotejador { fill: var(--gotejador); }
 
     .fluxo {
-      stroke: var(--jato);
+      stroke: var(--jato-no-solo);
       stroke-width: 2;
       stroke-linecap: round;
       stroke-dasharray: 7 11;
@@ -297,16 +303,16 @@ let proximo = 0;
       to { stroke-dashoffset: -18; }
     }
 
-    .mancha { fill: var(--gota); fill-opacity: 0.2; }
+    .mancha { fill: var(--agua-no-solo); fill-opacity: 0.2; }
 
     .anel, .fios, .brilhos, .gotas {
       fill: none;
       stroke-linecap: round;
     }
-    .anel { stroke: var(--jato); stroke-width: 1.3; }
-    .fios { stroke: var(--gota); stroke-width: 2.6; stroke-opacity: 0.85; }
-    .brilhos { stroke: var(--jato); stroke-width: 1.5; }
-    .gotas { stroke: var(--gota); stroke-width: 3; }
+    .anel { stroke: var(--jato-no-solo); stroke-width: 1.3; }
+    .fios { stroke: var(--agua-no-solo); stroke-width: 2.6; stroke-opacity: 0.85; }
+    .brilhos { stroke: var(--jato-no-solo); stroke-width: 1.5; }
+    .gotas { stroke: var(--agua-no-solo); stroke-width: 3; }
 
     .sombra-do-sensor { fill: rgb(11 26 16 / 0.2); }
     .ponta { fill: var(--sensor-ponta); }

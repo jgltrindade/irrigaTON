@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { descreverOnde } from '../dados/correcao-de-ph';
 import { formatarNumero } from '../dados/formatos';
 import { FaixaDePh } from '../dados/modelos';
 
@@ -21,9 +22,12 @@ export const CORES_DO_PH: [number, string][] = [
       <div class="papel" [style.background]="papel()"></div>
       @if (valor() !== null) { <i class="marcador" [style.left.%]="onde(valor()!)"></i> }
       <div class="faixa" [style.left.%]="faixaNaEscala().inicio" [style.width.%]="faixaNaEscala().largura"></div>
+      @if (corrigeAbaixo() !== null) { <div class="faixa corrige" style="left: 0" [style.width.%]="onde(corrigeAbaixo()!)"></div> }
+      @if (corrigeAcima() !== null) { <div class="faixa corrige" style="right: 0" [style.width.%]="100 - onde(corrigeAcima()!)"></div> }
       @for (n of numeros(); track n) { <span [style.left.%]="onde(n)">{{ n }}</span> }
     </div>
     <p>Faixa boa: de {{ numero(faixa().minimo) }} a {{ numero(faixa().maximo) }}</p>
+    @if (corrigeOnde(); as onde) { <p class="onde-corrige">Corrige {{ onde }}</p> }
   `,
   styles: `
     :host { display: grid; gap: 0.5rem; }
@@ -63,6 +67,9 @@ export const CORES_DO_PH: [number, string][] = [
       background: var(--bom);
     }
 
+    .corrige { background: var(--ph); }
+    .onde-corrige { margin-top: -0.35rem; color: var(--ph); }
+
     span {
       position: absolute;
       bottom: 0;
@@ -87,6 +94,10 @@ export const CORES_DO_PH: [number, string][] = [
 export class EscalaDePh {
   readonly valor = input<number | null>(null);
   readonly faixa = input.required<FaixaDePh>();
+  /** De onde em diante a rega leva corretor; nulo no lado que só avisa. */
+  readonly corrigeAbaixo = input<number | null>(null);
+  readonly corrigeAcima = input<number | null>(null);
+  protected readonly corrigeOnde = computed(() => descreverOnde({ abaixo: this.corrigeAbaixo(), acima: this.corrigeAcima() }));
 
   protected readonly numero = formatarNumero;
   /** Abre até onde for preciso para a faixa do solo caber inteira. */

@@ -70,10 +70,16 @@ describe('PaginaCadastro', () => {
       campo.dispatchEvent(new Event(campo.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
       await pronto();
     };
+    const escolhe = async (sel: string, opcao: string) => {
+      const campo = el.querySelector<HTMLSelectElement>(sel)!;
+      campo.selectedIndex = [...campo.options].findIndex((o) => o.textContent!.includes(opcao));
+      campo.dispatchEvent(new Event('change', { bubbles: true }));
+      await pronto();
+    };
     const lista = () => [...el.querySelectorAll('.lista li strong')].map((x) => x.textContent);
     const titulo = () => (dialogo.open ? dialogo.querySelector('h2')!.textContent!.trim() : null);
     const recado = () => [...el.querySelectorAll('app-recado')].map((r) => r.textContent).join('').trim();
-    return { el, dialogo, toca, escreve, lista, titulo, recado };
+    return { el, dialogo, toca, escreve, escolhe, pronto, lista, titulo, recado };
   }
 
   beforeEach(() => {
@@ -111,6 +117,61 @@ describe('PaginaCadastro', () => {
     await toca('.abas button', 'Solos'); // dá tempo de a lista mudar
     await toca('.cabeca', 'Sem setor');
     expect(lista()).toEqual(['Alface', 'Feijão', 'Limão']);
+  });
+
+  it('a correção do pH, em beta, só liga com corretor no cano e sensor de pH no solo', async () => {
+    const { dialogo, toca, escreve, escolhe, pronto } = await montar(3);
+    await toca('button', 'Editar solo', dialogo);
+    const chave = () => dialogo.querySelector<HTMLInputElement>('[name=corrige-ph]')!;
+    const grupo = () => chave().closest('fieldset')!;
+    // Um solo que só mede não corrige nada
+    expect(chave()).toBeNull();
+
+    // O tomate já tem sensor de pH; falta um irrigador com corretor
+    await escolhe('[name=solo-irrigador]', 'Gotejo novo');
+    expect(grupo().querySelector('.selo-beta')!.textContent).toBe('Beta');
+    expect([chave().disabled, chave().checked]).toEqual([true, false]);
+    expect(grupo().textContent).toContain('não tem corretor de pH no cano');
+    irrigadores.update((l) => l.map((i) => (i.id === 'g9' ? { ...i, corretorDePh: 'Ambos' as const } : i)));
+    await pronto();
+    expect(chave().disabled).toBe(false);
+
+    chave().click();
+    await pronto();
+    expect(grupo().textContent).toContain('Corrige abaixo de 5,2 ou acima de 7,3');
+    await escreve('[name=correcao-maximo]', '0');
+    expect(grupo().textContent).toContain('As correções vão de 1 a 24 por dia.');
+    await escreve('[name=correcao-maximo]', '2');
+    await toca('button[type=submit]', '', dialogo);
+    expect(api.salvarSolo).toHaveBeenCalledWith(expect.objectContaining({ irrigadorId: 'g9', correcaoDePh: { tolerancia: 0.3, maximoPorDia: 2 } }), 3);
+  });
+
+  it('o solo que perde o corretor grava a correção desligada, como a tela mostra', async () => {
+    solos.update((l) => l.map((s) => (s.id === 3 ? { ...s, correcaoDePh: { tolerancia: 0.5, maximoPorDia: 4 } } : s)));
+    irrigadores.update((l) => [...l, irrigador('g3', 'Gotejo do tomate', 3, { corretorDePh: 'Ambos' })]);
+    const { dialogo, toca, escreve, escolhe } = await montar(3);
+    await toca('button', 'Editar solo', dialogo);
+    const chave = () => dialogo.querySelector<HTMLInputElement>('[name=corrige-ph]')!;
+    expect(chave().checked).toBe(true);
+
+    // Nem um número errado, que some da tela junto com a correção, impede de salvar
+    await escreve('[name=correcao-maximo]', '0');
+    await escolhe('[name=solo-irrigador]', 'Gotejo novo');
+    expect([chave().disabled, chave().checked]).toEqual([true, false]);
+    await toca('button[type=submit]', '', dialogo);
+    expect(api.salvarSolo).toHaveBeenCalledWith(expect.objectContaining({ irrigadorId: 'g9', correcaoDePh: null }), 3);
+  });
+
+  it('o cadastro do irrigador diz se há corretor de pH no cano', async () => {
+    const { dialogo, toca, escolhe } = await montar();
+    await toca('.abas button', 'Aparelhos');
+    await toca('.lista li button', 'Gotejo novo');
+    const corretor = dialogo.querySelector<HTMLSelectElement>('[name=corretor]')!;
+    expect(corretor.closest('label')!.querySelector('.selo-beta')!.textContent).toBe('Beta');
+    expect([...corretor.options].map((o) => o.textContent)).toEqual(['Não tem', 'Só baixa o pH (ácido)', 'Só sobe o pH (alcalino)', 'Baixa e sobe']);
+    await escolhe('[name=corretor]', 'Só baixa');
+    await toca('button[type=submit]', '', dialogo);
+    expect(api.atualizarIrrigador).toHaveBeenCalledWith(expect.objectContaining({ id: 'g9' }), expect.objectContaining({ corretorDePh: 'Baixar' }));
   });
 
   it('com um setor só, mostra os solos direto, sem cápsulas', async () => {
@@ -207,7 +268,7 @@ describe('PaginaCadastro', () => {
     await escreve('[name=umidade-critica]', '20');
     await toca('[type=submit]', '', dialogo);
     expect(api.salvarSolo).toHaveBeenCalledWith(
-      { nome: 'Alface', setorId: 1, irrigadorId: 'g1', sensorIds: ['u1'], cultura: 'Tomate', limitesDeUmidade: TOMATE.umidade, faixaDePh: TOMATE.ph, limiteDiarioMinutos: null, consideraChuva: true }, 1);
+      { nome: 'Alface', setorId: 1, irrigadorId: 'g1', sensorIds: ['u1'], cultura: 'Tomate', limitesDeUmidade: TOMATE.umidade, faixaDePh: TOMATE.ph, limiteDiarioMinutos: null, consideraChuva: true, correcaoDePh: null }, 1);
     expect(titulo()).toBe('Alface');
   });
 

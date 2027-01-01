@@ -131,7 +131,7 @@ public static class EndpointsDeOperacao
     // Comando manual. Responde 202 na hora: o envio e a confirmação acontecem depois,
     // e o estado pode ser acompanhado em GET /api/comandos/{id}.
     public static async Task<IResult> ComandarIrrigador(
-        string id, PedidoDeComando pedido, IrrigaTonDbContext db, CanalDeEventos eventos, TimeProvider relogio,
+        string id, PedidoDeComando pedido, IrrigaTonDbContext db, CorrecoesDePh correcoes, CanalDeEventos eventos, TimeProvider relogio,
         CancellationToken ct)
     {
         var irrigador = await db.Irrigadores.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id && i.RemovidoEm == null, ct);
@@ -142,8 +142,9 @@ public static class EndpointsDeOperacao
             return Results.Problem("O irrigador está offline: o comando não chegaria.",
                 statusCode: StatusCodes.Status409Conflict);
 
-        var comando = Comando.Novo(
-            irrigador, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, relogio.GetUtcNow().UtcDateTime);
+        var correcao = (await correcoes.EstadosAsync(db, [irrigador], ct)).GetValueOrDefault(id)?.DaProximaRega();
+        var comando = Comando.Novo(irrigador, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual,
+            relogio.GetUtcNow().UtcDateTime, correcao: correcao);
         db.Comandos.Add(comando);
         await db.SaveChangesAsync(ct);
         eventos.Publicar(TipoDeEvento.Comando, comando);
@@ -155,7 +156,7 @@ public static class EndpointsDeOperacao
 
     /// <summary>Um comando para o irrigador de cada solo do setor, se estiver online. Os offline ficam listados na resposta.</summary>
     public static async Task<IResult> ComandarSetor(
-        int id, PedidoDeComando pedido, IrrigaTonDbContext db, CanalDeEventos eventos, TimeProvider relogio,
+        int id, PedidoDeComando pedido, IrrigaTonDbContext db, CorrecoesDePh correcoes, CanalDeEventos eventos, TimeProvider relogio,
         CancellationToken ct)
     {
         if (!await db.Setores.AnyAsync(s => s.Id == id, ct)) return Results.NotFound();
@@ -173,8 +174,10 @@ public static class EndpointsDeOperacao
             return Results.Problem("Todos os irrigadores do setor estão offline.", statusCode: StatusCodes.Status409Conflict);
 
         var agora = relogio.GetUtcNow().UtcDateTime;
+        var correcaoDe = await correcoes.EstadosAsync(db, online, ct);
         var comandos = online
-            .Select(i => Comando.Novo(i, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, agora))
+            .Select(i => Comando.Novo(i, pedido.Acao, pedido.DuracaoSegundos, OrigemDoComando.Manual, agora,
+                correcao: correcaoDe.GetValueOrDefault(i.Id)?.DaProximaRega()))
             .ToList();
         db.Comandos.AddRange(comandos);
         await db.SaveChangesAsync(ct);

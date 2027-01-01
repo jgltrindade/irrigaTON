@@ -1,7 +1,7 @@
 import { NomeDaPlanta, desenhoDaPlanta } from '../componentes/plantas';
 import { Grandeza } from '../dados/modelos';
 import { Ponto } from './camera';
-import { Cor, acaso, emCss, lerCor } from './cores';
+import { Cor, acaso, emCss, lerCor, misturar } from './cores';
 
 /** O canvas com as cores do tema e as peças que o cubo dos cards também tem: plantas, sensores e jatos. */
 export class Pincel {
@@ -159,15 +159,16 @@ export class Pincel {
   }
 
   /** As gotas que um bico joga em volta. Em px: até onde vão, quanto sobem e o tamanho de cada uma. */
-  jato([x, y]: Ponto, forca: number, gotas: { quantas: number; semente: number; raio: number; altura: number; tamanho: number; achatamento: number }) {
+  jato([x, y]: Ponto, forca: number, gotas: { quantas: number; semente: number; corretor: number; raio: number; altura: number; tamanho: number; achatamento: number }) {
     const c = this.c;
     c.save();
     c.globalAlpha *= forca;
+    const [gota, respingo] = ['gota', 'jato'].map((nome) => emCss(misturar(this.cor(nome), this.cor(`${nome}-de-ph`), gotas.corretor)));
     for (let i = 0; i < gotas.quantas; i++) {
       const t = (this.tempo * 1.2 + i / gotas.quantas + gotas.semente) % 1;
       const longe = gotas.raio * t * (0.75 + 0.25 * acaso(i));
       const sobe = gotas.altura * 4 * t * (1 - t) * (i % 2 ? 1 : 0.7);
-      c.fillStyle = emCss(this.cor(i % 3 ? 'gota' : 'jato'));
+      c.fillStyle = i % 3 ? gota : respingo;
       c.beginPath();
       c.ellipse(x + Math.cos(i * 2.4) * longe, y - sobe + Math.sin(i * 2.4) * longe * gotas.achatamento, gotas.tamanho, gotas.tamanho * 1.35, 0, 0, 7);
       c.fill();

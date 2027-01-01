@@ -13,6 +13,7 @@ public class AvaliadorDeIrrigacao(
     ServicoDePrevisao previsoes,
     IOptionsMonitor<RegrasDeIrrigacao> regras,
     IOptionsMonitor<OpcoesDeAgendamento> agendamentos,
+    CorrecoesDePh correcoes,
     TimeProvider relogio,
     CanalDeEventos eventos,
     ILogger<AvaliadorDeIrrigacao> log) : BackgroundService
@@ -54,6 +55,8 @@ public class AvaliadorDeIrrigacao(
         var inicioDoDia = Calendario.InicioDoDia(Calendario.DiaDe(agora, fuso), fuso);
         var estados = await EstadoDosIrrigadores.CarregarAsync(db, irrigadores, agora, inicioDoDia, ct);
 
+        var correcaoDe = await correcoes.EstadosAsync(db, irrigadores, ct);
+
         // O último motivo da regra automática de cada irrigador, para não repetir a mesma decisão
         var motivosAnteriores = (await db.Decisoes.AsNoTracking()
                 .Where(d => d.Origem == OrigemDaDecisao.Regra && d.Id == db.Decisoes
@@ -74,6 +77,9 @@ public class AvaliadorDeIrrigacao(
                 && anterior == veredito.Motivo)
                 continue;
 
+            var correcao = veredito.Regar ? correcaoDe.GetValueOrDefault(irrigador.Id)?.DaProximaRega() : null;
+            veredito = MotorDeCorrecao.Anotar(veredito, correcao);
+
             var decisao = EstadoDosIrrigadores.Registrar(irrigador.Id, veredito, previsao, agora);
             db.Decisoes.Add(decisao);
             novos.Add(decisao);
@@ -83,7 +89,7 @@ public class AvaliadorDeIrrigacao(
             if (veredito.Regar)
             {
                 var comando = Comando.Novo(
-                    irrigador, AcaoDaBomba.Ligar, veredito.DuracaoSegundos, OrigemDoComando.Regra, agora, decisao);
+                    irrigador, AcaoDaBomba.Ligar, veredito.DuracaoSegundos, OrigemDoComando.Regra, agora, decisao, correcao);
                 db.Comandos.Add(comando);
                 novos.Add(comando);
                 log.LogInformation("{Id}: REGAR por {Duracao}s, {Descricao}",

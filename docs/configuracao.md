@@ -23,6 +23,8 @@ O Docker Compose lê o `.env` da raiz. Copie o `.env.example` e troque as senhas
 | `SIMULADOR_SENSORES` | `2` | Quantos sensores de umidade na área de cada irrigador |
 | `SIMULADOR_PH` | `4,5` | Em quais áreas há um sensor de pH. Vazio para nenhuma |
 | `SIMULADOR_SEM_UMIDADE` | `5` | Quais áreas ficam sem sensores de umidade. Vazio para nenhuma |
+| `SIMULADOR_CORRETOR` | `4,5` | Quais irrigadores têm corretor de pH no cano (beta). Vazio para nenhum |
+| `SIMULADOR_PH_DO_SOLO` | vazio | O pH natural da terra, para ver a correção trabalhar: `7.4`, por exemplo. Vazio sorteia um por área |
 | `SIMULADOR_UMIDADE` | `45` | Umidade inicial do solo, em % |
 | `SIMULADOR_INTERVALO` | `5` | Segundos entre as leituras |
 | `SIMULADOR_FALHAS` | `0.05` | Chance de falha por leitura, de 0 a 1 |
@@ -99,12 +101,23 @@ As culturas prontas do Cadastro, com os limites que cada uma preenche. Mudar a l
 
 ### `Ph`
 
-A faixa boa do pH, para os solos que não definiram a deles. Só muda os avisos do painel; a regra não usa.
+A faixa boa do pH, para os solos que não definiram a deles. Muda os avisos do painel e a [correção de pH](regras.md#correção-de-ph-beta); a regra não usa.
 
 | Opção | Padrão | O que faz |
 | --- | --- | --- |
 | `Minimo` | `5.5` | Abaixo disto, o pH está baixo |
 | `Maximo` | `6.5` | Acima disto, o pH está alto |
+
+### `CorrecaoDePh`
+
+O ritmo da correção de pH (beta). Quem liga a correção, e com que distância da faixa, é cada solo, no Cadastro.
+
+| Opção | Padrão | O que faz |
+| --- | --- | --- |
+| `EsperaMinutos` | `5` | Depois de uma correção, quanto esperar até poder fazer outra |
+| `MediaMinutos` | `5` | De quantos minutos é o pH médio que decide |
+
+Os padrões são os do simulador. Numa fazenda de verdade, use horas: `CorrecaoDePh__EsperaMinutos=720` e `CorrecaoDePh__MediaMinutos=60` são um começo prudente.
 
 ### `Comandos`
 

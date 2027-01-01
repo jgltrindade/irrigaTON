@@ -14,6 +14,8 @@ export interface SoloNaCena {
   temIrrigador: boolean;
   offline: boolean;
   regando: boolean;
+  /** A rega leva corretor de pH: a água muda de cor. */
+  corrigindo: boolean;
   /** Quanto da rega já passou, de 0 a 1; nulo quando não se sabe. */
   progresso: number | null;
   planta: NomeDaPlanta | null;
@@ -29,6 +31,8 @@ export interface Bloco {
   nivel: number;
   cor: Cor;
   rega: number;
+  /** De 0, só água, a 1, água com corretor de pH. */
+  corretor: number;
   /** Até onde a água da rega já desceu na terra. */
   molho: number;
   /** 1 quando está aberto, fora do chão. */
@@ -282,7 +286,7 @@ export class DesenhoDoBloco {
     }
     if (b.solo.temIrrigador) {
       if (b.rega > 0.01) {
-        c.fillStyle = emCss(p.cor('gota'), 0.2 * b.rega * b.aceso);
+        c.fillStyle = emCss(misturar(p.cor('gota'), p.cor('gota-de-ph'), b.corretor), 0.2 * b.rega * b.aceso);
         for (const q of BICOS) {
           c.beginPath();
           c.arc(MANGUEIRA, q, 0.19, 0, 7);
@@ -336,11 +340,11 @@ export class DesenhoDoBloco {
       for (const [a, q] of [[0.62, 0.3], [0.52, 0.72], [0.14, 0.25], [0.13, 0.74]]) por(a, q, (onde) => this.capim(onde, unidade));
     }
     if (rega * simples > 0.01) {
-      por(0.5, 0.52, (onde) => p.jato(onde, rega * simples, { quantas: 26, semente: 0, raio: zoom * 0.46, altura: zoom * 0.34, tamanho: Math.max(1.2, zoom * 0.013), achatamento }));
+      por(0.5, 0.52, (onde) => p.jato(onde, rega * simples, { quantas: 26, semente: 0, corretor: b.corretor, raio: zoom * 0.46, altura: zoom * 0.34, tamanho: Math.max(1.2, zoom * 0.013), achatamento }));
     }
     if (rega * detalhe > 0.01) {
       for (const q of BICOS) {
-        por(MANGUEIRA, q, ([x, y]) => p.jato([x, y - 2], rega * detalhe, { quantas: 16, semente: q, raio: zoom * 0.25, altura: zoom * 0.2, tamanho: Math.max(1.1, zoom * 0.011), achatamento }));
+        por(MANGUEIRA, q, ([x, y]) => p.jato([x, y - 2], rega * detalhe, { quantas: 16, semente: q, corretor: b.corretor, raio: zoom * 0.25, altura: zoom * 0.2, tamanho: Math.max(1.1, zoom * 0.011), achatamento }));
       }
     }
     // Os sensores só aparecem de perto: de longe, seriam quinze pontinhos disputando com os números

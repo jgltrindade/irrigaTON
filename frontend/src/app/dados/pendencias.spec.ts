@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Contexto, calcularPendencias } from './pendencias';
 import { LIMITES_PADRAO } from './limites';
-import { Comando, Irrigador, Sensor, Solo } from './modelos';
+import { Comando, EstadoDaCorrecao, Irrigador, Sensor, Solo } from './modelos';
 
 const agora = Date.parse('2026-12-18T12:00:00Z');
 const iso = (segundosAtras: number) => new Date(agora - segundosAtras * 1000).toISOString();
@@ -115,6 +115,21 @@ describe('calcularPendencias', () => {
       irrigadores: [irrigador('a'), irrigador('b'), irrigador('c')],
       sensores: [sensor('s1', 'a', 40), sensorDePh('p1', 'b', 6), sensor('s2', 'c', 40), sensorDePh('p2', 'c', 6)],
     }))).toEqual([]);
+  });
+
+  it('o aviso de pH conta o que a correção está fazendo, e só sem ela diz que regar não corrige', () => {
+    const detalhe = (situacao?: EstadoDaCorrecao['situacao']) => {
+      const correcao = situacao ? { situacao, sentido: null, ate: null, hoje: 1 } : null;
+      const [p] = calcularPendencias(contexto({ irrigadores: [irrigador('a', { correcao })], sensores: [sensorDePh('p1', 'a', 7.6)] }));
+      return p.detalhe.replace(/^.*6,5\. /, '');
+    };
+    expect(detalhe()).toBe('Regar não corrige: é preciso tratar o solo.');
+    expect(detalhe('Pronta')).toBe('A próxima rega já vai com a correção.');
+    expect(detalhe('Corrigindo')).toBe('A rega de agora leva a correção.');
+    expect(detalhe('Esperando')).toBe('A última correção ainda está fazendo efeito.');
+    expect(detalhe('SemConfirmacao')).toBe('O irrigador não confirmou a última correção: veja o corretor no cano.');
+    expect(detalhe('LimiteDoDia')).toBe('As correções de hoje acabaram: veja o corretor e o sensor.');
+    expect(detalhe('SemCorretor')).toBe('O corretor deste solo não vai nesse sentido: é preciso tratar o solo.');
   });
 
   it('pH baixo ou alto pede cuidado, e as pontas da faixa ainda são boas', () => {

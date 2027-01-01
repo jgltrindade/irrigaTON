@@ -322,7 +322,7 @@ cd irrigaTON</pre></div></li>
     <tr><td><span class="atencao">Baixa</span></td><td>Abaixo da mínima. A regra vai regar, a não ser que venha chuva.</td></tr>
     <tr><td><span class="critico">Crítica</span></td><td>Abaixo da crítica. A regra rega mesmo com chuva prevista.</td></tr>
     <tr><td><span class="atencao">Alta</span></td><td>Acima da máxima, nos solos que têm uma.</td></tr>
-    <tr><td>pH baixo ou alto</td><td>Fora da faixa boa do solo. Regar não corrige: é preciso tratar o solo.</td></tr>
+    <tr><td>pH baixo ou alto</td><td>Fora da faixa boa do solo. Água pura não corrige: é preciso tratar o solo ou usar a correção de pH (seção 10).</td></tr>
     <tr><td>Desliga em…</td><td>A água está ligada, com a contagem até desligar.</td></tr>
     <tr><td><span class="critico">Offline</span></td><td>O irrigador perdeu a conexão. Os botões de regar ficam apagados até ele voltar.</td></tr>
   </table>
@@ -389,7 +389,7 @@ cd irrigaTON</pre></div></li>
     <tr><td>Solo seco ou umidade crítica</td><td>Aparece quando a regra está desligada ou o solo não tem irrigador. Regue pelo próprio aviso ou ligue a regra.</td></tr>
     <tr><td>Limite de rega do dia</td><td>O solo já regou o máximo do dia e o sensor ainda marca seco. Veja se o sensor está com defeito e se a água está chegando. Se estiver tudo certo, aumente o limite do solo.</td></tr>
     <tr><td>Umidade alta</td><td>Passou da máxima do solo. Confira os agendamentos e a drenagem.</td></tr>
-    <tr><td>pH baixo ou alto</td><td>Regar não corrige. É preciso tratar o solo.</td></tr>
+    <tr><td>pH baixo ou alto</td><td>Água pura não corrige. É preciso tratar o solo. Se ele tem a correção de pH ligada, o aviso diz o que ela está fazendo.</td></tr>
     <tr><td>Pedido recusado ou sem resposta</td><td><strong>Pedir de novo</strong> reenvia o mesmo pedido.</td></tr>
     <tr><td>Aparelho sem solo</td><td><strong>Resolver no Cadastro</strong>: escolha em que solo ele está.</td></tr>
   </table>
@@ -422,7 +422,7 @@ cd irrigaTON</pre></div></li>
   </div>
   <ul>
     <li><strong>O cubo de terra</strong> mostra a umidade média, os sensores numerados e as linhas dos limites do solo. Embaixo, a leitura de cada sensor e há quanto tempo chegou.</li>
-    <li><strong>O pH</strong>, se houver sensor, aparece numa escala com a faixa boa marcada.</li>
+    <li><strong>O pH</strong>, se houver sensor, aparece numa escala com a faixa boa marcada. Num solo com a correção ligada, <strong>Correção do pH</strong> diz se a próxima rega leva corretor e por quê.</li>
     <li><strong>Os botões de rega</strong> e o campo <strong>Outra duração</strong>, se o solo tiver irrigador.</li>
     <li><strong>Regra automática:</strong> desmarque <em>Regar sozinho quando o solo secar</em> para esse solo regar só por agendamento ou por você.</li>
     <li><strong>Últimos 30 minutos:</strong> a linha é a umidade média, as faixas claras são as regas, e as linhas tracejadas são os limites. <strong>Ver os últimos pontos</strong> mostra os mesmos números em tabela.</li>
@@ -496,11 +496,22 @@ cd irrigaTON</pre></div></li>
     <tr><td>Cultura</td><td>Escolher uma preenche os limites de umidade e de pH. Depois, dá para ajustar cada número. <strong>Nenhuma</strong> volta aos padrões, se você não tiver ajustado nada.</td></tr>
     <tr><td>Limites de umidade</td><td>A mínima e a crítica mandam na regra. A máxima é opcional e só avisa.</td></tr>
     <tr><td>Faixa boa de pH</td><td>Fora dela, o painel avisa.</td></tr>
+    <tr><td>Correção do pH (beta)</td><td>Se a rega leva corretor quando o pH está longe da faixa. Vem desligada. Aparece quando o solo tem irrigador.</td></tr>
     <tr><td>Chuva</td><td>Se a chuva prevista adia a rega deste solo. Desligue nas estufas, nos vasos e onde mais ela não chegar. Aparece quando o solo tem irrigador.</td></tr>
     <tr><td>Limite diário de rega</td><td>Quantos minutos a regra pode regar por dia. Aparece quando o solo tem irrigador.</td></tr>
   </table>
   <p>Com <strong>Definir para este solo</strong> desligado, o solo usa o padrão da fazenda.</p>
   <div class="nota cuidado"><p>Os números das culturas são <strong>pontos de partida</strong>, não uma recomendação agronômica. A umidade certa depende do tipo de solo, e o pH, da análise dele. Confirme com quem acompanha a sua lavoura.</p></div>
+
+  <h3>Correção do pH (beta)</h3>
+  <p>Serve para quem tem no cano um <strong>corretor de pH</strong>, um dosador que mistura ácido ou alcalino na água. Quando o pH do solo está longe da faixa boa, a próxima rega já vai com a correção, e a água aparece em violeta no painel.</p>
+  <ol class="passos">
+    <li><div>No cadastro do irrigador, em <strong>Corretor de pH</strong>, diga o que o dosador faz: baixa, sobe ou os dois.</div></li>
+    <li><div>No cadastro do solo, que precisa de um sensor de pH, ligue <strong>Corrigir junto com a rega</strong>.</div></li>
+    <li><div>Ajuste a <strong>distância da faixa</strong>, a partir de onde corrigir, e as <strong>correções por dia</strong>.</div></li>
+  </ol>
+  <p>O pH nunca faz regar: a correção só vai junto de uma rega que já ia acontecer. Depois de cada uma, o sistema espera fazer efeito. Sem leitura de pH, ou depois do limite do dia, as regas seguem só com água.</p>
+  <div class="nota cuidado"><p>Esta função está <strong>em beta</strong> e foi testada só com a fazenda simulada. Os tempos que vêm no projeto são curtos demais para uma plantação: antes de usar numa de verdade, peça a quem cuida do sistema para aumentar a espera entre correções para horas, e confira o pH à mão nos primeiros dias.</p></div>
 
   <h3>Setores</h3>
   <p><strong>Novo setor</strong> cria um setor vazio. O <strong>Editar</strong> do setor muda o nome ou exclui o setor. Ao excluir, os solos dele ficam sem setor, e os agendamentos deixam de regar aquele setor. Nada é apagado além do setor.</p>

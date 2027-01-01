@@ -76,7 +76,7 @@ export interface LeituraDoSensor {
                 {{ situacaoPh().texto }}
               </span>
             </div>
-            <app-escala-de-ph [valor]="ph()" [faixa]="limites().ph" />
+            <app-escala-de-ph [valor]="ph()" [faixa]="limites().ph" [corrigeAbaixo]="corrige().abaixo" [corrigeAcima]="corrige().acima" />
           </div>
         }
 
@@ -126,6 +126,8 @@ export class MedidorDeSolo {
   /** A média dos sensores de pH; nula sem leitura recente. Só aparece se houver algum. */
   readonly ph = input<number | null>(null);
   readonly legendaDoPh = input('');
+  /** De onde em diante a rega corrige o pH. */
+  readonly corrige = input<{ abaixo: number | null; acima: number | null }>({ abaixo: null, acima: null });
 
   /** O palco daqui, em unidades do cubo: a altura do desenho, sem os 10cqi da ponta de baixo, mais o respiro do alto. */
   protected readonly caixa = { altura: 270, abaixo: 37 };

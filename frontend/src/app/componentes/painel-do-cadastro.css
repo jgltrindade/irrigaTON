@@ -228,6 +228,19 @@ li select {
   cursor: pointer;
 }
 
+.chave.apagada {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.correcao app-escala-de-ph {
+  margin: 0.35rem 0 0.9rem;
+}
+
+.correcao .limites + .suave {
+  margin-top: 0.6rem;
+}
+
 .chave.caixa {
   gap: 0.75rem;
   color: inherit;

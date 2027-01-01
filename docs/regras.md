@@ -14,7 +14,7 @@ O irrigador rega o solo a que está associado. A umidade de um solo é a **médi
 
 ## O pH do solo
 
-Um solo também pode ter sensores de pH, com ou sem os de umidade. O pH é a média dos sensores de pH válidos, com o mesmo prazo de validade. Ele **não entra na regra**, porque regar não corrige o pH do solo: fora da faixa boa do solo, o painel avisa em **Precisa de você**.
+Um solo também pode ter sensores de pH, com ou sem os de umidade. O pH é a média dos sensores de pH válidos, com o mesmo prazo de validade. Ele **não entra na regra**, porque água pura não corrige o pH do solo: fora da faixa boa do solo, o painel avisa em **Precisa de você**. Com um corretor de pH no cano, a rega pode levar a correção junto: veja [Correção de pH](#correção-de-ph-beta).
 
 Um solo que só tem sensores de pH não é regado pela regra (motivo `SemSensores`). Os agendamentos e os comandos manuais funcionam como nos outros.
 
@@ -29,7 +29,7 @@ Um solo pode definir os próprios limites no Cadastro. Umidade e pH são indepen
 | Umidade mínima | 30% (`Irrigacao:UmidadeMinima`) | Abaixo dela, a regra rega |
 | Umidade crítica | 15% (`Irrigacao:UmidadeCritica`) | Abaixo dela, rega mesmo com chuva prevista |
 | Umidade máxima | Não tem (`Irrigacao:UmidadeMaxima`) | Acima dela, o painel avisa. Não entra na regra |
-| pH mínimo e máximo | 5,5 e 6,5 (`Ph:Minimo` e `Ph:Maximo`) | Fora deles, o painel avisa. Não entram na regra |
+| pH mínimo e máximo | 5,5 e 6,5 (`Ph:Minimo` e `Ph:Maximo`) | Fora deles, o painel avisa. Não fazem regar, mas são a base da [correção de pH](#correção-de-ph-beta) |
 | Limite diário de rega | 120 min (`Irrigacao:LimiteDiarioMinutos`) | Ao chegar nele, a regra para até o dia seguinte |
 
 A crítica fica abaixo da mínima, e a mínima, abaixo da máxima. Os três valores de umidade são definidos juntos, para um limite próprio não se misturar com um padrão que não combina com ele.
@@ -90,6 +90,46 @@ Um sensor com defeito, sempre marcando seco, faria a regra regar sem parar. Por 
 Os motivos da tabela acima aparecem em `motivo`, com um texto pronto em `descricao`. Há também `Agendado`, quando um agendamento rega no horário.
 
 Para o histórico não virar ruído, a regra só grava uma decisão quando o motivo muda ou quando decide regar. Um irrigador que fica horas com a umidade adequada tem uma decisão, não uma a cada 30 s. Os agendamentos gravam sempre.
+
+## Correção de pH (beta)
+
+> **Em beta, e desligada por padrão.** Foi testada com o simulador, e não com um dosador de verdade. Antes de ligar numa plantação, confira o pH à mão, ajuste os tempos e acompanhe as primeiras correções.
+
+Um irrigador pode ter no cano um **corretor de pH**: um dosador que mistura ácido ou alcalino na água. Num solo com um irrigador desses e um sensor de pH, dá para ligar a correção no Cadastro. Daí em diante, quando o pH está longe da faixa boa, a próxima rega já vai com a correção.
+
+- **O pH não faz regar.** A regra, os agendamentos e os pedidos à mão decidem como sempre. A correção só pega carona numa rega que já ia acontecer, seja de quem for.
+- **A API não escolhe a dose.** Ela manda `BAIXAR` ou `SUBIR` junto com o comando. Medir a água e dosar é trabalho do aparelho, que precisa ter o próprio limite de segurança.
+- **Na dúvida, só água.** Sem leitura, sem corretor ou depois do limite do dia, a rega continua, sem correção.
+
+Cada solo escolhe dois números:
+
+| Opção | Sugestão do painel | Aceita | O que faz |
+| --- | --- | --- | --- |
+| Distância da faixa | 0,3 | De 0,1 a 3 | Quanto o pH precisa sair da faixa boa para ser corrigido. Mais perto que isso, o painel só avisa |
+| Correções por dia | 4 | De 1 a 24 | Quantas regas podem levar corretor por dia, no fuso da fazenda |
+
+### Quando a rega leva corretor
+
+O `MotorDeCorrecao` testa as condições na ordem abaixo, e a primeira que se aplica decide:
+
+| # | Condição | Situação |
+| --- | --- | --- |
+| 1 | Uma rega com corretor está a caminho ou acontecendo | `Corrigindo` |
+| 2 | Nenhum sensor de pH com leitura válida | `SemLeitura` |
+| 3 | pH médio na faixa boa | `NaFaixa` |
+| 4 | O corretor não vai para esse lado, ou o irrigador não tem um | `SemCorretor` |
+| 5 | pH mais perto da faixa que a distância do solo | `PertoDaFaixa` |
+| 6 | O solo já fez as correções do dia | `LimiteDoDia` |
+| 7 | A última correção ainda está fazendo efeito | `Esperando`, ou `SemConfirmacao` se o aparelho não confirmou que dosou |
+| 8 | Nenhuma das anteriores | `Pronta`: a próxima rega leva corretor |
+
+- **O pH médio** é o dos últimos 5 min (`CorrecaoDePh:MediaMinutos`), e só do que foi medido depois da última correção. Uma leitura solta pesa pouco.
+- **A espera** de 5 min (`CorrecaoDePh:EsperaMinutos`) conta do pedido da última correção. Sem ela, cada rega poria mais corretor antes de a anterior aparecer no sensor.
+- **Sem confirmação conta como feita**, na espera e no limite do dia: o aparelho pode ter dosado sem conseguir responder. Só uma recusa não conta.
+- **A conta é do solo.** Trocar o irrigador não zera a espera nem o limite.
+- **No histórico,** a decisão termina com *Vai com correção para baixar o pH, que está longe da faixa boa*, e o comando guarda o sentido e se o aparelho confirmou.
+
+> **Numa fazenda de verdade, aumente os tempos.** Os 5 min combinam com o simulador, onde a terra reage em segundos. No solo, o pH leva horas ou dias para mudar: comece com uma espera de pelo menos 12 h (`CorrecaoDePh:EsperaMinutos` em `720`), uma média de 1 h ou mais e uma ou duas correções por dia, e ajuste com quem acompanha a lavoura.
 
 ## Agendamentos
 

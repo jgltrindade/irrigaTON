@@ -76,12 +76,16 @@ O broker só conhece os aparelhos que o `.env` pede. Para simular mais do que is
 | `--sensores` | `2` | Quantos sensores de umidade na área de cada irrigador |
 | `--ph` | `4,5` | Em quais áreas há um sensor de pH. `""` para nenhuma |
 | `--sem-umidade` | `5` | Quais áreas ficam sem sensores de umidade. `""` para nenhuma |
+| `--corretor` | `4,5` | Quais irrigadores têm corretor de pH no cano. `""` para nenhum |
+| `--ph-do-solo` | sorteado | O pH natural da terra, igual em todas as áreas |
 | `--umidade` | `45` | Umidade inicial, em %, com variação entre as áreas |
 | `--intervalo` | `5` | Segundos entre as leituras |
 | `--falhas` | `0.05` | Chance de falha por leitura, de 0 a 1 |
 | `--host`, `--porta` | `localhost`, `1883` | O broker |
 
 Cada irrigador molha uma área, e os sensores da área medem a umidade ou o pH dela. Com `--sensores 2`, `sensor-01` e `sensor-02` ficam na área do `irrigador-01`, e `ph-04` fica na do `irrigador-04`. A API não sabe disso: quem diz o que está em cada solo é o cadastro. Trocar a associação no painel muda a média, não a física.
+
+Para ver a correção de pH (beta) trabalhar, simule uma terra alcalina com `--ph-do-solo 7.4`, ligue a correção no solo da Linha 4, no Cadastro, e regue. A área responde em segundos, e a correção seguinte espera 5 min. Com `--corretor 5`, o `irrigador-04` passa a regar só com água e não confirma: é o caso do aparelho que o cadastro diz ter corretor e não tem.
 
 ## Painel fora do Docker
 

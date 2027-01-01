@@ -30,7 +30,7 @@ const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
           @for (c of comandos(); track c.id) {
             <tr>
               <td>{{ hora(c.criadoEm) }}</td>
-              <td>{{ c.acao === 'Ligar' ? 'Ligar por ' + c.duracaoSegundos + ' s' : 'Desligar' }}</td>
+              <td>{{ c.acao === 'Ligar' ? 'Ligar por ' + c.duracaoSegundos + ' s' + (c.correcaoDePh ? c.correcaoDePh === 'Subir' ? ', subindo o\u00a0pH' : ', baixando o\u00a0pH' : '') : 'Desligar' }}</td>
               <td>{{ ORIGENS[c.origem] }}</td>
               <td>
                 <span [class]="'estado estado-' + estado(c).tom">
@@ -63,6 +63,7 @@ const ESTADOS: Record<EstadoDoComando, { texto: string; tom: Tom }> = {
       thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       tr { display: grid; grid-template-columns: auto auto 1fr; gap: 0 0.75rem; padding: 0.7rem 0; border-top: 1px solid var(--linha); }
       td { padding: 0; border-top: 0; }
+      td:nth-child(2) { white-space: normal; }
       td:last-child { grid-column: 1 / -1; margin-top: 0.45rem; }
     }
   `,
@@ -79,7 +80,8 @@ export class TabelaDeComandos {
     switch (c.estado) {
       case 'Confirmado': {
         const tempo = tempoDeResposta(c.ultimoEnvioEm, c.respondidoEm);
-        return tempo ? `O aparelho respondeu em ${tempo}${envios}.` : 'O aparelho confirmou.';
+        const correcao = !c.correcaoDePh ? '' : c.correcaoConfirmada ? ' e confirmou a correção' : ', mas não confirmou a correção';
+        return tempo ? `O aparelho respondeu em ${tempo}${envios}${correcao}.` : `O aparelho confirmou${correcao}.`;
       }
       case 'Recusado':
         return `O aparelho recusou: ${c.erro ?? 'sem motivo'}.`;

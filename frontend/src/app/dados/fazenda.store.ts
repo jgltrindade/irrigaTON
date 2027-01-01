@@ -9,7 +9,7 @@ import {
   UltimasLeituras, avancarSerie, irrigadorLigado, juntar, mesclarComando, mesclarDecisao, substituir, ultimoValor,
 } from './mesclagem';
 import {
-  Acao, Agendamento, Comando, Configuracao, Consumo, Decisao, Grandeza, Irrigador, Leitura, PontoDaSerie, Previsao,
+  Acao, Agendamento, Comando, Configuracao, Consumo, CorrecaoDoIrrigador, Decisao, EstadoDaCorrecao, Grandeza, Irrigador, Leitura, PontoDaSerie, Previsao,
   Sensor, Setor, Solo,
 } from './modelos';
 
@@ -56,6 +56,8 @@ export class FazendaStore {
   readonly solos = signal<Solo[]>([]);
   readonly irrigadores = signal<Irrigador[]>([]);
   readonly sensores = signal<Sensor[]>([]);
+  /** Onde está a correção de pH de cada irrigador cujo solo corrige. Separada, para um evento do irrigador não a apagar. */
+  private readonly correcoes = signal<ReadonlyMap<string, EstadoDaCorrecao>>(new Map());
   readonly agendamentos = signal<Agendamento[]>([]);
   readonly comandosDaFazenda = signal<Comando[]>([]);
   /** A água dos últimos dias, em cada solo. Nulo até a primeira resposta. */
@@ -87,9 +89,12 @@ export class FazendaStore {
     return mapa;
   });
 
+  /** Cada irrigador com a correção de pH dele, se o solo corrige. */
+  private readonly comCorrecao = computed((): Irrigador[] =>
+    this.irrigadores().map((i) => (this.correcoes().has(i.id) ? { ...i, correcao: this.correcoes().get(i.id) } : i)));
   /** O irrigador de cada solo. Um solo que só mede não aparece aqui. */
   readonly irrigadorPorSolo = computed(() =>
-    new Map(this.irrigadores().filter((i) => i.soloId !== null).map((i) => [i.soloId!, i])));
+    new Map(this.comCorrecao().filter((i) => i.soloId !== null).map((i) => [i.soloId!, i])));
 
   readonly nomeDoSetor = computed(() => new Map(this.setores().map((s) => [s.id, s.nome])));
   readonly nomeDoSolo = computed(() => new Map(this.solos().map((s) => [s.id, s.nome])));
@@ -125,7 +130,7 @@ export class FazendaStore {
 
   readonly pendencias = computed(() => calcularPendencias({
     solos: this.solos(),
-    irrigadores: this.irrigadores(),
+    irrigadores: this.comCorrecao(),
     sensores: this.sensores(),
     comandos: this.comandosDaFazenda(),
     agora: this.agora(),
@@ -249,6 +254,12 @@ export class FazendaStore {
       if (!i.removidoEm) this.irrigadores.update((lista) => substituir(lista, i));
       if (regava && !i.ligado) this.recarregarConsumo();
     }));
+    ouvir<CorrecaoDoIrrigador>('correcao', ({ irrigadorId, correcao }) => this.aoVivo(() => this.correcoes.update((antes) => {
+      const depois = new Map(antes);
+      if (correcao) depois.set(irrigadorId, correcao);
+      else depois.delete(irrigadorId);
+      return depois;
+    })));
     ouvir<Decisao>('decisao', (d) => {
       if (this.eDoAberto(d.irrigadorId)) this.decisoes.update((lista) => mesclarDecisao(lista, d, LIMITE_DA_LISTA));
     });
@@ -417,6 +428,7 @@ export class FazendaStore {
     this.solos.set(fazenda.solos);
     this.irrigadores.set(fazenda.irrigadores);
     this.sensores.set(fazenda.sensores);
+    this.correcoes.set(new Map(fazenda.correcoes.map((c) => [c.irrigadorId, c.correcao!])));
     this.agendamentos.set(agendamentos);
     this.cadastroCarregado = true;
   }

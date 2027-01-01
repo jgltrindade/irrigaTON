@@ -53,6 +53,11 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
                 f.Property(x => x.Minimo).HasColumnName("PhMinimo");
                 f.Property(x => x.Maximo).HasColumnName("PhMaximo");
             });
+            e.OwnsOne(s => s.CorrecaoDePh, c =>
+            {
+                c.Property(x => x.Tolerancia).HasColumnName("CorrecaoDePhTolerancia");
+                c.Property(x => x.MaximoPorDia).HasColumnName("CorrecaoDePhMaximoPorDia");
+            });
         });
 
         // Sensores e irrigadores na mesma tabela, separados pela coluna Tipo
@@ -80,6 +85,7 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             // Uma coluna separada da dos sensores, para o índice único valer só entre os irrigadores
             e.Property(i => i.SoloId).HasColumnName("IrrigadorSoloId");
             e.HasIndex(i => i.SoloId).IsUnique();
+            e.Property(i => i.CorretorDePh).HasConversion<string>().HasMaxLength(20);
             e.HasOne(i => i.Solo).WithOne().HasForeignKey<Irrigador>(i => i.SoloId).OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -123,6 +129,7 @@ public class IrrigaTonDbContext(DbContextOptions<IrrigaTonDbContext> options) : 
             e.Property(c => c.IrrigadorId).HasMaxLength(64);
             e.Property(c => c.Acao).HasConversion<string>().HasMaxLength(20);
             e.Property(c => c.Origem).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.CorrecaoDePh).HasConversion<string>().HasMaxLength(20);
             e.Property(c => c.Erro).HasMaxLength(300);
 
             // A confirmação do aparelho e o despachante mexem no mesmo comando ao mesmo tempo.
