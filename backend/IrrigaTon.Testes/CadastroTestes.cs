@@ -196,6 +196,57 @@ public class CadastroTestes : IDisposable
         Assert.True(Solo(1).ConsideraChuva);
     }
 
+    // ---- Correção de pH
+
+    private Task<IResult> SalvarCorrecao(PedidoDeCorrecaoDePh? correcao) =>
+        EndpointsDeCadastro.AtualizarSolo(1, new PedidoDeSolo("Linha 1", null, "irrigador-01", CorrecaoDePh: correcao), db, eventos, ct);
+
+    [Fact]
+    public async Task Solo_so_corrige_o_ph_se_alguem_ligar_e_da_para_desligar()
+    {
+        Assert.Null(Solo(1).CorrecaoDePh);
+
+        Assert.Equal(200, Ajudantes.Status(await SalvarCorrecao(new(0.3, 4))));
+        Assert.Equal((0.3, 4), (Solo(1).CorrecaoDePh!.Tolerancia, Solo(1).CorrecaoDePh!.MaximoPorDia));
+
+        // Trocar os números de quem já corrige
+        Assert.Equal(200, Ajudantes.Status(await SalvarCorrecao(new(0.5, 2))));
+        Assert.Equal((0.5, 2), (Solo(1).CorrecaoDePh!.Tolerancia, Solo(1).CorrecaoDePh!.MaximoPorDia));
+
+        var antigo = JsonSerializer.Deserialize<PedidoDeSolo>("""{ "nome": "Linha 1" }""", JsonSerializerOptions.Web)!;
+        await EndpointsDeCadastro.AtualizarSolo(1, antigo, db, eventos, ct);
+        Assert.Null(Solo(1).CorrecaoDePh);
+    }
+
+    [Theory]
+    [InlineData(null, 4)]
+    [InlineData(0.3, null)]
+    [InlineData(0.0, 4)]
+    [InlineData(3.1, 4)]
+    [InlineData(0.3, 0)]
+    [InlineData(0.3, 25)]
+    public async Task Correcao_que_nao_faz_sentido_e_recusada(double? tolerancia, int? maximoPorDia)
+    {
+        Assert.Equal(400, Ajudantes.Status(await SalvarCorrecao(new(tolerancia, maximoPorDia))));
+        Assert.Null(Solo(1).CorrecaoDePh);
+    }
+
+    [Fact]
+    public async Task Irrigador_guarda_o_corretor_e_nao_perde_ao_mudar_de_solo()
+    {
+        Assert.Null(Irrigador("irrigador-livre").CorretorDePh);
+
+        await EndpointsDeCadastro.AtualizarIrrigador("irrigador-livre",
+            new PedidoDeIrrigador(null, "Gotejo", null, true, 12, CorretorDePh.Ambos), db, eventos, ct);
+        await EndpointsDeCadastro.ExcluirSolo(2, db, eventos, ct);
+        db.Solos.Add(new Solo { Id = 3, Nome = "Linha 3", CriadoEm = Agora });
+        await db.SaveChangesAsync(ct);
+        await EndpointsDeCadastro.MudarIrrigadorDeSolo("irrigador-livre", new PedidoDeAssociacao(3), db, eventos, ct);
+
+        var irrigador = Irrigador("irrigador-livre");
+        Assert.Equal((3, CorretorDePh.Ambos, 12d), (irrigador.SoloId, irrigador.CorretorDePh, irrigador.VazaoLitrosPorMinuto));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1441)]

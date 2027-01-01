@@ -270,6 +270,7 @@ export class Fazenda3d {
       cena: {
         id: solo.id, umidade: umidade.valor, ph: ph.valor, minima: limites.umidade.minima,
         temIrrigador: irrigador !== null, offline: irrigador?.online === false, regando,
+        corrigindo: regando && !!irrigador?.correcao?.sentido,
         progresso: irrigador && progressoDaRega(irrigador, comando, agora),
         planta: plantaDaCultura(solo.cultura),
         sensores: sensores.map((s) => ({ mede: s.mede, semSinal: semSinal(s, agora, validade) })),

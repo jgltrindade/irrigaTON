@@ -59,7 +59,7 @@ export class Cena {
       const casa = casaDoSolo(this.terreno.lugares[i], n);
       const bloco = this.blocos.get(solo.id);
       if (bloco) Object.assign(bloco, { solo, ...casa });
-      else this.blocos.set(solo.id, { solo, ...casa, nivel: this.nivel(solo), cor: this.cor(solo), rega: 0, molho: 0, solto: 0, aceso: 1 });
+      else this.blocos.set(solo.id, { solo, ...casa, nivel: this.nivel(solo), cor: this.cor(solo), rega: 0, corretor: 0, molho: 0, solto: 0, aceso: 1 });
     }));
     if (mudouDeLugar) this.enquadrar();
     this.pedir();
@@ -188,6 +188,8 @@ export class Cena {
       b.nivel = ir(b.nivel, this.nivel(solo), 3.2);
       b.cor = [ir(b.cor[0], cor[0], 7, 0.6), ir(b.cor[1], cor[1], 7, 0.6), ir(b.cor[2], cor[2], 7, 0.6)];
       b.rega = ir(b.rega, solo.regando ? 1 : 0, 4);
+      // Ao desligar, a cor fica até os jatos secarem
+      if (solo.regando) b.corretor = ir(b.corretor, solo.corrigindo ? 1 : 0, 6);
       b.molho = ir(b.molho, solo.regando ? solo.progresso ?? 0.5 : 0, solo.regando ? 1.6 : 0.8, 0.004);
       b.solto = ir(b.solto, solo.id === aberto ? 1 : 0, 7);
       b.aceso = ir(b.aceso, (aberto === null ? acesos.has(solo.id) : solo.id === aberto) ? 1 : 0.2, 8);
@@ -211,7 +213,8 @@ export class Cena {
     const valor = this.valor(solo);
     if (valor === null) return this.pincel.cor('sem-dado');
     if (this.escolhas.medida === 'ph') return corNaEscala(CORES_DO_PH, valor);
-    return misturar(this.pincel.cor('agua-rasa'), this.pincel.cor('agua-cheia'), Math.min(1, Math.max(0, (valor - 20) / 55)));
+    const qual = solo.regando && solo.corrigindo ? '-de-ph' : '';
+    return misturar(this.pincel.cor(`agua-rasa${qual}`), this.pincel.cor(`agua-cheia${qual}`), Math.min(1, Math.max(0, (valor - 20) / 55)));
   }
 
   // ---- o desenho

@@ -19,7 +19,7 @@
     </header>
 
     <div class="painel">
-      <section class="solo" aria-labelledby="titulo-solo">
+      <section class="solo" [class.com-correcao]="irrigador?.correcao?.sentido" aria-labelledby="titulo-solo">
         <h2 id="titulo-solo" class="sr-only">Situação do solo</h2>
         <app-medidor-de-solo
           [umidade]="umidade().valor"
@@ -33,6 +33,7 @@
           [sensores]="leituras()"
           [ph]="ph().valor"
           [legendaDoPh]="descreverSensores(ph()).toLowerCase()"
+          [corrige]="corrige()"
         >
           @if (sensores().length === 0) {
             <p class="suave">Nenhum sensor associado.{{ irrigador ? ' Sem sensor de umidade, a regra não rega este solo.' : '' }}</p>
@@ -113,6 +114,21 @@
                 </small>
               </dd>
             </div>
+
+            @if (irrigador.corretorDePh && ph().total) {
+              <div class="correcao">
+                <dt>Correção do pH <span class="selo-beta">Beta</span></dt>
+                <dd>
+                  @if (correcao(); as c) {
+                    <span [class]="'estado estado-' + c.tom"><app-icone-de-estado [tom]="c.tom" /> {{ c.titulo }}</span>
+                    <small>{{ c.texto }}</small>
+                  } @else {
+                    <span class="estado estado-neutro"><app-icone-de-estado tom="neutro" /> Desligada</span>
+                    <small>O irrigador tem corretor, mas o pH fora da faixa só avisa. Ligue em <a routerLink="/cadastro" [queryParams]="{ solo: solo.id }">Editar solo</a>.</small>
+                  }
+                </dd>
+              </div>
+            }
           }
         </dl>
       </section>

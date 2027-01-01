@@ -1,4 +1,4 @@
-import { Agendamento, FaixaDePh, LimitesDeUmidade } from '../dados/modelos';
+import { Agendamento, CorrecaoDePh, CorretorDePh, FaixaDePh, LimitesDeUmidade } from '../dados/modelos';
 
 /**
  * A fazenda com que a demonstração abre: um sítio com estufas, horta, roça na várzea e café na encosta.
@@ -23,6 +23,8 @@ interface IrrigadorDeExemplo {
   online: boolean;
   /** Mais ou menos quantos segundos rega num dia, para inventar a semana que passou. */
   porDia: number;
+  /** O corretor de pH no cano dele, se tiver. */
+  corretorDePh?: CorretorDePh;
   /** Quantos segundos já regou hoje, quando não é só uma parte do dia normal. */
   hoje?: number;
 }
@@ -36,6 +38,7 @@ export interface SoloDeExemplo {
   limiteDiarioMinutos?: number;
   /** Falso nas estufas: a chuva não chega à terra delas. */
   consideraChuva?: boolean;
+  correcaoDePh?: CorrecaoDePh;
   terra: {
     umidade: number;
     /** 1 seca uns 3% por minuto. */
@@ -55,7 +58,7 @@ const umidade = (id: string, nome: string, parado?: SensorDeExemplo['parado']): 
 const ph = (id: string, nome: string): SensorDeExemplo => ({ id: `ph-${id}`, nome, mede: 'Ph' });
 const gotejo = (
   id: string, nome: string, vazao: number | null, porDia: number,
-  resto: Partial<Pick<IrrigadorDeExemplo, 'regaAutomatica' | 'online' | 'hoje'>> = {},
+  resto: Partial<Pick<IrrigadorDeExemplo, 'regaAutomatica' | 'online' | 'hoje' | 'corretorDePh'>> = {},
 ): IrrigadorDeExemplo => ({ id: `gotejo-${id}`, nome, vazao, porDia, regaAutomatica: true, online: true, ...resto });
 
 const ESTUFAS = 'Estufas da sede';
@@ -68,16 +71,16 @@ export const SETORES = [ESTUFAS, HORTA, VARZEA, CAFE];
 export const SOLOS: SoloDeExemplo[] = [
   // Tudo em ordem: umidade e pH medidos, e a regra regando
   {
-    nome: 'Estufa do tomate', setor: ESTUFAS, cultura: 'Tomate', consideraChuva: false,
+    nome: 'Estufa do tomate', setor: ESTUFAS, cultura: 'Tomate', consideraChuva: false, correcaoDePh: { tolerancia: 0.3, maximoPorDia: 4 },
     terra: { umidade: 42, secagem: 0.9, ph: 6.2 },
-    irrigador: gotejo('tomate', 'Gotejo do tomate', 28, 2600),
+    irrigador: gotejo('tomate', 'Gotejo do tomate', 28, 2600, { corretorDePh: 'Ambos' }),
     sensores: [umidade('tomate-porta', 'Sensor da porta'), umidade('tomate-fundo', 'Sensor do fundo'), ph('tomate', 'pH do tomate')],
   },
   // pH alto: a água do poço é calcária
   {
-    nome: 'Estufa do pimentão', setor: ESTUFAS, cultura: 'Pimentão', consideraChuva: false,
+    nome: 'Estufa do pimentão', setor: ESTUFAS, cultura: 'Pimentão', consideraChuva: false, correcaoDePh: { tolerancia: 0.3, maximoPorDia: 4 },
     terra: { umidade: 46, secagem: 1.1, ph: 7.4 },
-    irrigador: gotejo('pimentao', 'Gotejo do pimentão', 24, 2300),
+    irrigador: gotejo('pimentao', 'Gotejo do pimentão', 24, 2300, { corretorDePh: 'Baixar' }),
     sensores: [umidade('pimentao', 'Sensor do pimentão'), ph('pimentao', 'pH do pimentão')],
   },
   // Só umidade

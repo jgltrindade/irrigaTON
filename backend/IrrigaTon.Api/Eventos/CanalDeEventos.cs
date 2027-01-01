@@ -15,6 +15,9 @@ public static class TipoDeEvento
     public const string Previsao = "previsao";
     public const string Agendamento = "agendamento";
 
+    /// <summary>A correção de pH de um irrigador mudou de situação. Vem separada do irrigador, porque muda por outros motivos.</summary>
+    public const string Correcao = "correcao";
+
     /// <summary>Setores, aparelhos ou agendamentos foram criados, mudados ou removidos: o painel recarrega a lista.</summary>
     public const string Cadastro = "cadastro";
 }

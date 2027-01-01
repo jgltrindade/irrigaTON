@@ -1,6 +1,6 @@
 import {
-  Acao, Agendamento, Comando, Configuracao, Consumo, Cultura, Decisao, FaixaDePh, Fazenda, Grandeza, Irrigador, Leitura, LimitesDeUmidade,
-  HoraPrevista, MotivoDaDecisao, PedidoDeAgendamento, Previsao, Sensor, Setor, Solo,
+  Acao, Agendamento, Comando, Configuracao, Consumo, CorrecaoDePh, CorretorDePh, Cultura, Decisao, EstadoDaCorrecao, FaixaDePh, Fazenda, Grandeza, Irrigador, Leitura, LimitesDeUmidade,
+  HoraPrevista, MotivoDaDecisao, PedidoDeAgendamento, Previsao, Sensor, SentidoDoPh, Setor, Solo,
 } from '../dados/modelos';
 import {
   alvoDaRega, erroNaUmidade, erroNoLimiteDiario, erroNoPh, limiteDiarioDe, limitesDe, limitesPadrao,
@@ -33,6 +33,8 @@ const PASSO_DA_LEITURA_MS = 5_000;
 const HISTORICO_MS = 40 * MINUTO;
 const FUSO_MS = -3 * 60 * MINUTO; // America/Sao_Paulo, sem horário de verão desde 2019
 const DURACAO_MAXIMA = 300;
+/** O ritmo da correção de pH (OpcoesDeCorrecao). Curto como a terra daqui, que seca em minutos; de verdade, seriam horas. */
+export const ritmoDaCorrecao = { esperaMinutos: 5, mediaMinutos: 5 };
 
 const cultura = (nome: string, minima: number, critica: number, maxima: number, minimo: number, maximo: number): Cultura =>
   ({ nome, umidade: { minima, critica, maxima }, ph: { minimo, maximo } });
@@ -131,6 +133,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const diaDe = (ms: number) => iso(ms + FUSO_MS).slice(0, 10);
 const DIA = 24 * 60 * MINUTO;
 const arredondar = (n: number) => Math.round(n * 10) / 10;
+const duasCasas = (n: number) => Math.round(n * 100) / 100;
 
 /** As 36 horas a partir da consulta. É dia das 6h às 19h, no fuso da fazenda. */
 function tempoPorHora(consulta: number, chuva: Record<number, number>, probabilidade: number): HoraPrevista[] {
@@ -188,6 +191,10 @@ export class FazendaSimulada {
   private agendamentos: Agendamento[] = [];
   private tarefas: Tarefa[] = [];
   private readonly regados = new Map<string, Regado>();
+  /** As regas que agora levam corretor de pH, pelo irrigador. */
+  private readonly corrigindo = new Map<string, SentidoDoPh>();
+  /** O último estado avisado ao painel, só de quem corrige. */
+  private correcoes = new Map<string, EstadoDaCorrecao>();
   private readonly ultimoMotivo = new Map<string, MotivoDaDecisao>();
   private previsao: Previsao;
 
@@ -220,7 +227,16 @@ export class FazendaSimulada {
     SOLOS.forEach(({ terra }, i) => {
       if (terra.phQueVaiEVolta) this.alternarPh(i + 1, terra.phQueVaiEVolta.outro, terra.ph, terra.phQueVaiEVolta.segundos, agora);
     });
+    // Uma correção só no histórico, para a página abrir com a próxima pronta
+    SOLOS.forEach(({ correcaoDePh = null }, i) => {
+      const ligar = (para: CorrecaoDePh | null) => () => { this.solos[i].correcaoDePh = para; };
+      if (!correcaoDePh) return;
+      this.agendar(agora - 16 * MINUTO, ligar(correcaoDePh));
+      this.agendar(agora - 10 * MINUTO, ligar(null));
+      this.agendar(agora - 1000, ligar(correcaoDePh));
+    });
     this.avancarAte(agora);
+    this.atualizarCorrecoes(agora);
     this.emitindo = true;
     setInterval(() => this.avancarAte(Date.now()), 500);
   }
@@ -242,7 +258,7 @@ export class FazendaSimulada {
       const irrigador: Irrigador = {
         id: i.id, tipo: 'Irrigador', nome: i.nome, soloId, online: i.online, criadoEm, removidoEm: null,
         ligado: false, desligaEm: null, estadoInformadoEm: iso(i.online ? t : t - 2 * 60 * MINUTO), regaAutomatica: i.regaAutomatica,
-        vazaoLitrosPorMinuto: i.vazao,
+        vazaoLitrosPorMinuto: i.vazao, corretorDePh: i.corretorDePh ?? null,
       };
       this.irrigadores.push(irrigador);
       this.inventarConsumo(irrigador, i.porDia, i.hoje, t);
@@ -354,6 +370,7 @@ export class FazendaSimulada {
     for (const i of this.irrigadores) {
       if (i.ligado && i.desligaEm && Date.parse(i.desligaEm) <= t) {
         Object.assign(i, { ligado: false, desligaEm: null, estadoInformadoEm: iso(t) });
+        this.corrigindo.delete(i.id);
         this.emitir('irrigador', i);
       }
     }
@@ -375,6 +392,7 @@ export class FazendaSimulada {
       this.avaliar(t);
       this.proximaAvaliacao = t + regras.intervaloDeAvaliacaoSegundos * 1000;
     }
+    this.atualizarCorrecoes(t);
   }
 
   /** A física do simulador: secar pelo calor, molhar pelo tempo de bomba ligada. */
@@ -389,7 +407,9 @@ export class FazendaSimulada {
       if (i) this.contarRega(i, this.agora, regando);
       // Sem irrigador, alguém rega à mão antes de secar de vez
       area.umidade = Math.min(100, Math.max(area.piso, i ? 0 : 20, area.umidade - segundos * 0.05 * area.secagem * calor + regando * 1.5));
-      area.ph += (7 - area.ph) * (1 - Math.exp(-0.004 * regando));
+      const corrige = i && this.corrigindo.get(i.id);
+      area.ph += ((corrige ? (corrige === 'Baixar' ? 5 : 8.4) : 7) - area.ph) * (1 - Math.exp(-0.004 * regando));
+      if (corrige) area.phDoSolo += (area.ph - area.phDoSolo) * (1 - Math.exp(-0.05 * regando));
       area.ph += (area.phDoSolo - area.ph) * (1 - Math.exp(-0.002 * segundos));
     }
     for (const s of this.sensores) {
@@ -550,10 +570,68 @@ export class FazendaSimulada {
     return sim('Agendado', `rega agendada: ${u.texto}`, duracao, u);
   }
 
+  // ---- A correção do pH (CorrecoesDePh e MotorDeCorrecao)
+
+  private estadoDaCorrecao(i: Irrigador, t: number): EstadoDaCorrecao | null {
+    const solo = this.solos.find((s) => s.id === i.soloId);
+    const c = solo?.correcaoDePh;
+    if (!solo || !c) return null;
+    // Uma sem resposta conta: o aparelho pode ter dosado
+    const feitas = this.comandos.filter((x) => x.irrigadorId === i.id && x.correcaoDePh && x.estado !== 'Recusado');
+    const hoje = feitas.filter((x) => diaDe(Date.parse(x.criadoEm)) === diaDe(t)).length;
+    const estado = (situacao: EstadoDaCorrecao['situacao'], sentido: SentidoDoPh | null = null, ate: string | null = null) =>
+      ({ situacao, sentido, ate, hoje });
+
+    const ultima = feitas.at(0);
+    const agora = this.corrigindo.get(i.id) ?? (ultima && ['Pendente', 'Enviado'].includes(ultima.estado) ? ultima.correcaoDePh : null);
+    if (agora) return estado('Corrigindo', agora);
+    const validas = this.sensoresQueMedem('Ph', solo.id).map((s) => s.cadastro)
+      .filter((s) => s.online && s.ultimaLeituraEm && t - Date.parse(s.ultimaLeituraEm) <= regras.leituraValidaPorMinutos * MINUTO);
+    if (!validas.length) return estado('SemLeitura');
+    // A média dos últimos minutos, e só do que foi medido depois da última correção
+    const desde = Math.max(t - ritmoDaCorrecao.mediaMinutos * MINUTO, ultima ? Date.parse(ultima.criadoEm) + ultima.duracaoSegundos! * 1000 : 0);
+    const medias = validas.map((s) => {
+      const lidas = this.leituras.get(s.id)!.filter((l) => l.em >= desde);
+      return lidas.length ? lidas.reduce((a, l) => a + l.valor, 0) / lidas.length : s.ultimoPh!;
+    });
+    const ph = duasCasas(medias.reduce((a, b) => a + b, 0) / medias.length);
+    const faixa = limitesDe(solo, limitesPadrao(configuracao)).ph;
+    if (ph >= faixa.minimo && ph <= faixa.maximo) return estado('NaFaixa');
+    const sentido: SentidoDoPh = ph > faixa.maximo ? 'Baixar' : 'Subir';
+    if (i.corretorDePh !== 'Ambos' && i.corretorDePh !== sentido) return estado('SemCorretor');
+    if (duasCasas(sentido === 'Baixar' ? ph - faixa.maximo : faixa.minimo - ph) < c.tolerancia) return estado('PertoDaFaixa');
+    if (hoje >= c.maximoPorDia) return estado('LimiteDoDia');
+    const ate = ultima ? Date.parse(ultima.criadoEm) + ritmoDaCorrecao.esperaMinutos * MINUTO : 0;
+    return ate > t ? estado(ultima!.correcaoConfirmada ? 'Esperando' : 'SemConfirmacao', null, iso(ate)) : estado('Pronta', sentido);
+  }
+
+  /** O sentido da correção que a próxima rega leva; nulo se ela vai só com água. */
+  private proximaCorrecao(i: Irrigador, t: number): SentidoDoPh | null {
+    const estado = this.estadoDaCorrecao(i, t);
+    return estado?.situacao === 'Pronta' ? estado.sentido : null;
+  }
+
+  /** AvisoDeCorrecoes: conta ao painel só o que mudou. */
+  private atualizarCorrecoes(t: number) {
+    for (const { id: irrigadorId, removidoEm } of this.irrigadores) {
+      const correcao = removidoEm ? null : this.estadoDaCorrecao(this.irrigadores.find((i) => i.id === irrigadorId)!, t);
+      if (JSON.stringify(correcao) === JSON.stringify(this.correcoes.get(irrigadorId) ?? null)) continue;
+      if (correcao) this.correcoes.set(irrigadorId, correcao);
+      else this.correcoes.delete(irrigadorId);
+      this.emitir('correcao', { irrigadorId, correcao });
+    }
+  }
+
+  /** O porquê da rega conta também que ela vai corrigir o pH. */
+  private comCorrecao(v: Veredito, i: Irrigador, t: number): Veredito {
+    const sentido = v.regar ? this.proximaCorrecao(i, t) : null;
+    return sentido ? { ...v, descricao: `${v.descricao}. Vai com correção para ${sentido === 'Baixar' ? 'baixar' : 'subir'} o pH, que está longe da faixa boa` } : v;
+  }
+
   private avaliar(t: number) {
     for (const i of this.irrigadores) {
       if (!i.regaAutomatica || i.removidoEm) continue;
-      const v = this.decidir(i, t);
+      const v = this.comCorrecao(this.decidir(i, t), i, t);
       // Como a API: só grava quando o motivo muda ou quando decide regar
       if (!v.regar && this.ultimoMotivo.get(i.id) === v.motivo) continue;
       this.ultimoMotivo.set(i.id, v.motivo);
@@ -567,7 +645,7 @@ export class FazendaSimulada {
     for (const solo of alvos) {
       const i = this.irrigadorDe(solo.id);
       if (!i) continue; // um solo que só mede não tem o que ligar
-      const v = this.decidirAgendado(i, t, a.duracaoSegundos, a.pularSeNaoPrecisar);
+      const v = this.comCorrecao(this.decidirAgendado(i, t, a.duracaoSegundos, a.pularSeNaoPrecisar), i, t);
       this.registrarDecisao(i.id, t, 'Agendamento', a.id, v);
       if (v.regar) this.criarComando(i.id, 'Ligar', v.duracao, 'Agendamento', t);
     }
@@ -588,8 +666,10 @@ export class FazendaSimulada {
   // ---- O caminho de um comando: Pendente, Enviado, Confirmado
 
   private criarComando(irrigadorId: string, acao: Acao, duracao: number | null, origem: Comando['origem'], t: number) {
+    const para = this.irrigadores.find((x) => x.id === irrigadorId);
     const c: Comando = {
       id: novoId(), irrigadorId, acao, duracaoSegundos: acao === 'Ligar' ? duracao : null, origem,
+      correcaoDePh: acao === 'Ligar' && para ? this.proximaCorrecao(para, t) : null,
       criadoEm: iso(t), estado: 'Pendente', tentativas: 0, ultimoEnvioEm: null, respondidoEm: null, erro: null,
     };
     this.comandos.unshift(c);
@@ -603,7 +683,9 @@ export class FazendaSimulada {
     this.agendar(t + 1100, (agora) => {
       const i = this.irrigadores.find((x) => x.id === irrigadorId);
       if (!i || !i.online) return;
-      Object.assign(c, { estado: 'Confirmado', respondidoEm: iso(agora) });
+      Object.assign(c, { estado: 'Confirmado', respondidoEm: iso(agora), correcaoConfirmada: c.correcaoDePh ? true : null });
+      if (c.correcaoDePh) this.corrigindo.set(irrigadorId, c.correcaoDePh);
+      else this.corrigindo.delete(irrigadorId);
       Object.assign(i, acao === 'Ligar'
         ? { ligado: true, desligaEm: iso(agora + duracao! * 1000), estadoInformadoEm: iso(agora) }
         : { ligado: false, desligaEm: null, estadoInformadoEm: iso(agora) });
@@ -704,6 +786,7 @@ export class FazendaSimulada {
       solos: this.solos,
       irrigadores: this.irrigadores.filter((i) => !i.removidoEm),
       sensores: this.sensores.map((s) => s.cadastro).filter((s) => !s.removidoEm),
+      correcoes: [...this.correcoes].map(([irrigadorId, correcao]) => ({ irrigadorId, correcao })),
     };
   }
 
@@ -867,6 +950,7 @@ export class FazendaSimulada {
       id: this.proximoId.solo++, nome, setorId: null, ...SEM_CULTURA, limiteDiarioMinutos: null, consideraChuva: true, criadoEm: iso(t),
     };
     const consideraChuva = (dados['consideraChuva'] ?? true) as boolean;
+    solo.correcaoDePh = (dados['correcaoDePh'] ?? null) as CorrecaoDePh | null;
     Object.assign(solo, { nome, setorId: setor.id, limitesDeUmidade, faixaDePh, cultura: plantado, limiteDiarioMinutos, consideraChuva });
     if (!atual) {
       this.solos.push(solo);
@@ -938,6 +1022,7 @@ export class FazendaSimulada {
     if (solo.erro) return solo.erro;
     Object.assign(i, {
       nome, soloId: solo.id, regaAutomatica: dados['regaAutomatica'] !== false, vazaoLitrosPorMinuto: vazao.valor,
+      corretorDePh: (dados['corretorDePh'] ?? null) as CorretorDePh | null,
     });
     this.cadastroMudou();
     return { status: 200, corpo: { ...i } };

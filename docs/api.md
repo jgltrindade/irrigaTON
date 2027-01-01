@@ -49,20 +49,23 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
 ```json
 {
   "setores": [{ "id": 1, "nome": "Talhão Norte", "criadoEm": "2026-12-19T12:27:38Z" }],
-  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "limitesDeUmidade": null, "faixaDePh": null, "cultura": null, "limiteDiarioMinutos": null, "consideraChuva": true, "criadoEm": "2026-12-19T12:27:38Z" }],
+  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "limitesDeUmidade": null, "faixaDePh": null, "cultura": null, "limiteDiarioMinutos": null, "consideraChuva": true, "correcaoDePh": { "tolerancia": 0.3, "maximoPorDia": 4 }, "criadoEm": "2026-12-19T12:27:38Z" }],
   "irrigadores": [{
     "id": "irrigador-01", "tipo": "Irrigador", "nome": "Irrigador 1", "soloId": 1, "online": true,
     "ligado": false, "desligaEm": null, "estadoInformadoEm": "2026-12-19T16:33:13Z",
-    "regaAutomatica": true, "vazaoLitrosPorMinuto": 24, "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
+    "regaAutomatica": true, "vazaoLitrosPorMinuto": 24, "corretorDePh": "Ambos", "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
   }],
   "sensores": [{
     "id": "sensor-01", "tipo": "Sensor", "mede": "Umidade", "nome": "Sensor 1", "soloId": 1, "online": true,
     "ultimaLeituraEm": "2026-12-19T16:36:56Z",
     "ultimaUmidade": 19.9, "ultimoPh": null, "ultimaTemperatura": 18.3,
     "criadoEm": "2026-12-19T12:27:38Z", "removidoEm": null
-  }]
+  }],
+  "correcoes": [{ "irrigadorId": "irrigador-01", "correcao": { "situacao": "Esperando", "sentido": null, "ate": "2026-12-19T16:41:02Z", "hoje": 1 } }]
 }
 ```
+
+`correcoes` (beta) traz só os irrigadores cujo solo corrige o pH: `situacao` é uma das de [Correção de pH](regras.md#correção-de-ph-beta), `sentido` (`Baixar` ou `Subir`) vem quando a rega de agora ou a próxima leva corretor, `ate` é até quando espera, e `hoje`, quantas correções já foram.
 
 `GET /api/setores`, `GET /api/solos`, `GET /api/irrigadores` e `GET /api/sensores` devolvem cada lista separada.
 
@@ -91,7 +94,8 @@ O corpo também aceita os limites próprios do solo e se ele espera a chuva:
   "nome": "Viveiro", "setorId": 1, "irrigadorId": null, "sensorIds": ["sensor-09", "ph-06"],
   "limitesDeUmidade": { "minima": 35, "critica": 20, "maxima": 60 },
   "faixaDePh": { "minimo": 6, "maximo": 7 },
-  "cultura": "Alface", "limiteDiarioMinutos": 45, "consideraChuva": false
+  "cultura": "Alface", "limiteDiarioMinutos": 45, "consideraChuva": false,
+  "correcaoDePh": { "tolerancia": 0.3, "maximoPorDia": 4 }
 }
 ```
 
@@ -100,6 +104,7 @@ O corpo também aceita os limites próprios do solo e se ele espera a chuva:
 - `cultura` é só um nome, de até 40 caracteres. Não muda a regra: quem quer os limites de uma cultura pronta manda os números, que estão em `GET /api/configuracao`.
 - `limiteDiarioMinutos` vai de 1 a 1440. Sem ele, vale o padrão da fazenda.
 - `consideraChuva` diz se a chuva prevista adia a rega do solo. Sem ele, adia.
+- `correcaoDePh` (beta) liga a correção do pH junto com a rega. `tolerancia` vai de 0,1 a 3, e `maximoPorDia`, de 1 a 24. Sem ele, ou com `null`, o pH só avisa. Um solo sem corretor ou sem sensor de pH aceita a opção, mas não corrige nada até ter os dois.
 - Responde `400` se a ordem não for crítica, mínima e máxima, se a umidade sair de 0 a 100 ou se o pH sair de 0 a 14.
 
 ### Irrigadores
@@ -111,7 +116,9 @@ O corpo também aceita os limites próprios do solo e se ele espera a chuva:
 | `DELETE /api/irrigadores/{id}` | | `204`. O solo dele continua, sem irrigador |
 | `PUT /api/irrigadores/{id}/solo` | `{"soloId": 5}` | `200`. Só troca o solo; `null` desassocia |
 
-> **O `PUT` substitui o cadastro inteiro.** Um campo omitido volta ao padrão: nome vazio, sem solo, regra ligada e sem vazão. Mande sempre os quatro campos.
+> **O `PUT` substitui o cadastro inteiro.** Um campo omitido volta ao padrão: nome vazio, sem solo, regra ligada, sem vazão e sem corretor de pH. Mande sempre todos os campos.
+
+`corretorDePh` (beta), no `POST` e no `PUT`, diz o que o corretor no cano do irrigador sabe fazer: `Baixar`, `Subir` ou `Ambos`. Sem ele, ou com `null`, o irrigador não tem corretor.
 
 Para trocar o irrigador de um solo por outro de uma vez, use o `PUT /api/solos/{id}`.
 
@@ -202,9 +209,12 @@ A resposta é `202` na hora, com o comando ainda `Pendente`, e o cabeçalho `Loc
   "id": "8b4642d5-8b88-4767-b165-293d95d543c6", "irrigadorId": "irrigador-01",
   "acao": "Ligar", "duracaoSegundos": 30, "origem": "Manual",
   "criadoEm": "2026-12-19T16:36:02Z", "decisaoId": null, "estado": "Pendente",
-  "tentativas": 0, "ultimoEnvioEm": null, "respondidoEm": null, "erro": null
+  "tentativas": 0, "ultimoEnvioEm": null, "respondidoEm": null, "erro": null,
+  "correcaoDePh": null, "correcaoConfirmada": null
 }
 ```
+
+`correcaoDePh` (beta) vem com `Baixar` ou `Subir` se a rega leva corretor; quem decide isso é a API, e não o pedido. `correcaoConfirmada` fica nula até o aparelho responder e diz se ele confirmou a dose.
 
 Responde `409` se o irrigador estiver offline e `400` se a duração estiver fora da faixa.
 
@@ -306,6 +316,7 @@ Um fluxo de [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-s
 | `leitura` | Uma leitura | Chegou uma leitura de sensor |
 | `sensor` | O sensor inteiro | Mudou o status ou a última leitura |
 | `irrigador` | O irrigador inteiro | Mudou o status ou o estado (ligado, desliga em) |
+| `correcao` | Beta. `{"irrigadorId": "irrigador-04", "correcao": {...}}`, como em `/api/fazenda`. `correcao` nula: o solo deixou de corrigir | Mudou a situação da correção de pH |
 | `decisao` | Uma decisão | A regra ou um agendamento decidiu |
 | `comando` | Um comando | Foi criado ou mudou de estado |
 | `previsao` | A previsão | O Open-Meteo trouxe uma nova |

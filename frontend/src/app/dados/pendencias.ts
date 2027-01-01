@@ -1,7 +1,9 @@
 // O que precisa de alguém: só o que o sistema não resolve sozinho.
 // Solo seco com a regra ligada não entra, porque a regra rega (ou explica por que adiou).
 // A exceção é o limite diário: aí a regra parou, e alguém precisa ver se o sensor está certo.
-// pH fora da faixa e umidade acima da máxima entram: água nenhuma resolve.
+// pH fora da faixa e umidade acima da máxima entram: água nenhuma resolve. Com a correção de pH ligada, o aviso
+// segue, e diz o que ela está fazendo: é uma função em beta, e quem cuida do solo precisa saber.
+import { avisoDaCorrecao } from './correcao-de-ph';
 import { formatarNumero, formatarTempo, haQuantoTempo } from './formatos';
 import { Limites, limiteDiarioDe, limitesDe } from './limites';
 import { irrigadorLigado, phMedio, umidadeMedia } from './mesclagem';
@@ -125,7 +127,7 @@ export function calcularPendencias(c: Contexto): Pendencia[] {
         texto: `${solo.nome} com pH ${baixo ? 'baixo' : 'alto'}`,
         curto: `pH ${baixo ? 'baixo' : 'alto'}`,
         detalhe: `pH ${formatarNumero(ph.valor)}, ${baixo ? 'abaixo' : 'acima'} da faixa de ` +
-          `${formatarNumero(limites.ph.minimo)} a ${formatarNumero(limites.ph.maximo)}. Regar não corrige: é preciso tratar o solo.`,
+          `${formatarNumero(limites.ph.minimo)} a ${formatarNumero(limites.ph.maximo)}. ${avisoDaCorrecao(irrigador?.correcao)}`,
         acao: { tipo: 'abrir' },
       });
     }

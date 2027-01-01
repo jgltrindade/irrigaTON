@@ -1,11 +1,13 @@
 using IrrigaTon.Api.Agendamentos;
+using IrrigaTon.Api.Irrigacao;
 using Microsoft.EntityFrameworkCore;
 
 namespace IrrigaTon.Api.Dados;
 
 /// <summary>
 /// Cadastra uma fazenda de exemplo que combina com o simulador no padrão, para o painel já abrir com algo:
-/// as Linhas 1 a 3 só com sensores de umidade, a 4 com umidade e pH, e a 5 só com pH. Só roda com o banco vazio e com Demonstracao:Semear ligado.
+/// as Linhas 1 a 3 só com sensores de umidade, a 4 com umidade e pH, e a 5 só com pH. As duas últimas têm corretor de pH
+/// no cano, com a correção desligada. Só roda com o banco vazio e com Demonstracao:Semear ligado.
 /// </summary>
 public static class FazendaDeDemonstracao
 {
@@ -24,7 +26,7 @@ public static class FazendaDeDemonstracao
             var solo = new Solo { Nome = $"Linha {n}", SetorId = (n <= 2 ? norte : sul).Id, CriadoEm = agora };
             solos.Add(solo);
             db.Solos.Add(solo);
-            db.Irrigadores.Add(new Irrigador { Id = $"irrigador-{n:00}", Nome = $"Irrigador {n}", Solo = solo, VazaoLitrosPorMinuto = 18 + 6 * (n % 3), CriadoEm = agora });
+            db.Irrigadores.Add(new Irrigador { Id = $"irrigador-{n:00}", Nome = $"Irrigador {n}", Solo = solo, VazaoLitrosPorMinuto = 18 + 6 * (n % 3), CorretorDePh = n >= 4 ? CorretorDePh.Ambos : null, CriadoEm = agora });
 
             // No simulador, os sensores 1 e 2 ficam na área do irrigador 1, os 3 e 4 na do 2, e assim por diante
             if (n <= 4)

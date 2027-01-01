@@ -49,10 +49,13 @@ builder.Services.AddSingleton<ServicoDePrevisao>();
 // Regra automática e agendamentos
 builder.Services.Configure<RegrasDeIrrigacao>(builder.Configuration.GetSection("Irrigacao"));
 builder.Services.Configure<FaixaDePh>(builder.Configuration.GetSection("Ph"));
+builder.Services.Configure<OpcoesDeCorrecao>(builder.Configuration.GetSection("CorrecaoDePh"));
+builder.Services.AddSingleton<CorrecoesDePh>();
 builder.Services.Configure<List<Cultura>>(builder.Configuration.GetSection("Culturas"));
 builder.Services.Configure<OpcoesDeAgendamento>(builder.Configuration.GetSection("Agendamentos"));
 builder.Services.AddHostedService<AvaliadorDeIrrigacao>();
 builder.Services.AddHostedService<ExecutorDeAgendamentos>();
+builder.Services.AddHostedService<AvisoDeCorrecoes>();
 
 // As leituras antigas viram médias por hora
 builder.Services.Configure<OpcoesDeLeituras>(builder.Configuration.GetSection("Leituras"));

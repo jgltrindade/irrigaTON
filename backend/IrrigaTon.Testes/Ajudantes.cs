@@ -1,7 +1,9 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
+using IrrigaTon.Api.Agendamentos;
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
+using IrrigaTon.Api.Irrigacao;
 using IrrigaTon.Api.Previsao;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +45,11 @@ public static class Ajudantes
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage pedido, CancellationToken ct) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
     }
+
+    /// <summary>A correção de pH com espera de 60 min e média de 10 min, no dia da fazenda de exemplo.</summary>
+    public static CorrecoesDePh Correcoes(TimeProvider relogio) => new(
+        new OpcoesFixas<OpcoesDeCorrecao>(new() { EsperaMinutos = 60, MediaMinutos = 10 }), new OpcoesFixas<FaixaDePh>(new()),
+        new OpcoesFixas<RegrasDeIrrigacao>(new()), new OpcoesFixas<OpcoesDeAgendamento>(new()), relogio);
 
     public static int Status(IResult resultado) => Assert.IsAssignableFrom<IStatusCodeHttpResult>(resultado).StatusCode ?? 200;
 }

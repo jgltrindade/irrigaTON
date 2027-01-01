@@ -41,10 +41,19 @@ export function linhaDaRega(
 ): Retorno | null {
   if (falhou) return { tom: 'critico', texto: 'Não deu para enviar o pedido.', curto: 'Não deu para enviar o pedido.' };
   if (!irrigador.online) return { tom: 'neutro', texto: 'Offline: os comandos voltam quando ele reconectar.', curto: 'Offline: sem comandos agora.' };
+  const correcao = irrigador.correcao;
+  const subir = correcao?.sentido === 'Subir';
+  if (correcao?.situacao === 'Corrigindo' && irrigadorLigado(irrigador, agora)) {
+    return { tom: 'andamento', texto: `Regando com correção para ${subir ? 'subir' : 'baixar'} o pH.`, curto: `Regando e ${subir ? 'subindo' : 'baixando'} o pH` };
+  }
   const retorno = retornoDoComando(ultimo, agora);
   if (retorno) return retorno;
   if (medeUmidade && !irrigador.regaAutomatica && !irrigadorLigado(irrigador, agora)) {
     return { tom: 'atencao', texto: 'Regra automática desligada.', curto: 'Regra automática desligada.' };
+  }
+  if (correcao?.situacao === 'Pronta') {
+    const texto = `A próxima rega ${subir ? 'sobe' : 'baixa'} o pH`;
+    return { tom: 'neutro', texto: `${texto}.`, curto: texto };
   }
   return null;
 }

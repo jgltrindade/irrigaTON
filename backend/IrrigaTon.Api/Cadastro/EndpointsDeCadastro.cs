@@ -1,5 +1,6 @@
 using IrrigaTon.Api.Dados;
 using IrrigaTon.Api.Eventos;
+using IrrigaTon.Api.Irrigacao;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,12 +42,7 @@ public static class EndpointsDeCadastro
         app.MapDelete("/api/sensores/{id}", RemoverSensor);
 
         // A associação também tem endpoints próprios, para quem só quer trocar o solo de um aparelho
-        app.MapPut("/api/irrigadores/{id}/solo", async (
-            string id, PedidoDeAssociacao pedido, IrrigaTonDbContext db, CanalDeEventos eventos, CancellationToken ct) =>
-            await db.Irrigadores.FirstOrDefaultAsync(i => i.Id == id && i.RemovidoEm == null, ct) is { } irrigador
-                ? await SalvarIrrigadorAsync(irrigador,
-                    new PedidoDeIrrigador(null, irrigador.Nome, pedido.SoloId, irrigador.RegaAutomatica, irrigador.VazaoLitrosPorMinuto), db, eventos, ct, criado: false)
-                : Results.NotFound());
+        app.MapPut("/api/irrigadores/{id}/solo", MudarIrrigadorDeSolo);
         app.MapPut("/api/sensores/{id}/solo", async (
             string id, PedidoDeAssociacao pedido, IrrigaTonDbContext db, CanalDeEventos eventos, CancellationToken ct) =>
             await db.Sensores.FirstOrDefaultAsync(s => s.Id == id && s.RemovidoEm == null, ct) is { } sensor
@@ -55,15 +51,21 @@ public static class EndpointsDeCadastro
     }
 
     /// <summary>Tudo o que o painel precisa para desenhar a fazenda, numa chamada só.</summary>
-    public static async Task<Ok<FazendaResposta>> Fazenda(IrrigaTonDbContext db, CancellationToken ct) =>
-        TypedResults.Ok(new FazendaResposta(
+    public static async Task<Ok<FazendaResposta>> Fazenda(IrrigaTonDbContext db, CorrecoesDePh correcoes, CancellationToken ct)
+    {
+        var irrigadores = await db.Irrigadores.AsNoTracking().Where(i => i.RemovidoEm == null).OrderBy(i => i.Id).ToListAsync(ct);
+        return TypedResults.Ok(new FazendaResposta(
             await db.Setores.AsNoTracking().OrderBy(s => s.Nome).ToListAsync(ct),
             await db.Solos.AsNoTracking().OrderBy(s => s.Nome).ToListAsync(ct),
-            await db.Irrigadores.AsNoTracking().Where(i => i.RemovidoEm == null).OrderBy(i => i.Id).ToListAsync(ct),
-            await db.Sensores.AsNoTracking().Where(s => s.RemovidoEm == null).OrderBy(s => s.Id).ToListAsync(ct)));
+            irrigadores,
+            await db.Sensores.AsNoTracking().Where(s => s.RemovidoEm == null).OrderBy(s => s.Id).ToListAsync(ct),
+            [.. (await correcoes.EstadosAsync(db, irrigadores, ct)).Select(c => new CorrecaoDoIrrigador(c.Key, c.Value))]));
+    }
 
+    /// <param name="Correcoes">Onde está a correção de pH dos irrigadores cujo solo corrige. Os outros não aparecem.</param>
     public record FazendaResposta(
-        List<Setor> Setores, List<Solo> Solos, List<Irrigador> Irrigadores, List<Sensor> Sensores);
+        List<Setor> Setores, List<Solo> Solos, List<Irrigador> Irrigadores, List<Sensor> Sensores,
+        List<CorrecaoDoIrrigador> Correcoes);
 
     // ---- Setores
 
@@ -145,6 +147,7 @@ public static class EndpointsDeCadastro
         if (Validacao.Cultura(pedido.Cultura) is { } erroDeCultura) return Invalido("cultura", erroDeCultura);
         if (Validacao.LimiteDiario(pedido.LimiteDiarioMinutos) is { } erroDoLimite)
             return Invalido("limiteDiarioMinutos", erroDoLimite);
+        if (pedido.CorrecaoDePh?.Erro() is { } erroDaCorrecao) return Invalido("correcaoDePh", erroDaCorrecao);
 
         // Poucos aparelhos: filtra na memória, sem depender de como o provedor traduz listas
         var irrigadores = await db.Irrigadores.Where(i => i.RemovidoEm == null).ToListAsync(ct);
@@ -163,6 +166,7 @@ public static class EndpointsDeCadastro
         solo.Cultura = string.IsNullOrWhiteSpace(pedido.Cultura) ? null : pedido.Cultura.Trim();
         solo.LimiteDiarioMinutos = pedido.LimiteDiarioMinutos;
         solo.ConsideraChuva = pedido.ConsideraChuva;
+        solo.CorrecaoDePh = pedido.CorrecaoDePh?.Correcao();
         if (criado) db.Solos.Add(solo);
 
         foreach (var irrigador in irrigadores)
@@ -222,6 +226,15 @@ public static class EndpointsDeCadastro
         return await SalvarIrrigadorAsync(irrigador, pedido, db, eventos, ct, criado: false);
     }
 
+    /// <summary>Só troca o solo: o resto do cadastro dele fica como estava.</summary>
+    public static async Task<IResult> MudarIrrigadorDeSolo(
+        string id, PedidoDeAssociacao pedido, IrrigaTonDbContext db, CanalDeEventos eventos, CancellationToken ct) =>
+        await db.Irrigadores.FirstOrDefaultAsync(i => i.Id == id && i.RemovidoEm == null, ct) is { } irrigador
+            ? await SalvarIrrigadorAsync(irrigador,
+                new PedidoDeIrrigador(null, irrigador.Nome, pedido.SoloId, irrigador.RegaAutomatica,
+                    irrigador.VazaoLitrosPorMinuto, irrigador.CorretorDePh), db, eventos, ct, criado: false)
+            : Results.NotFound();
+
     private static async Task<IResult> SalvarIrrigadorAsync(
         Irrigador irrigador, PedidoDeIrrigador pedido, IrrigaTonDbContext db, CanalDeEventos eventos,
         CancellationToken ct, bool criado)
@@ -242,6 +255,7 @@ public static class EndpointsDeCadastro
         irrigador.Nome = pedido.Nome?.Trim() ?? "";
         irrigador.RegaAutomatica = pedido.RegaAutomatica ?? true;
         irrigador.VazaoLitrosPorMinuto = pedido.VazaoLitrosPorMinuto;
+        irrigador.CorretorDePh = pedido.CorretorDePh;
         irrigador.SoloId = pedido.SoloId;
 
         await db.SaveChangesAsync(ct);

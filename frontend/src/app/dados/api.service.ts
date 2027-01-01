@@ -116,10 +116,10 @@ export class ApiService {
     return this.pegar(this.http.post<Irrigador>('/api/irrigadores', { ...pedido, regaAutomatica: true }));
   }
 
-  atualizarIrrigador(irrigador: Irrigador, mudancas: Partial<Pick<Irrigador, 'nome' | 'soloId' | 'regaAutomatica' | 'vazaoLitrosPorMinuto'>>) {
-    const { nome, soloId, regaAutomatica, vazaoLitrosPorMinuto } = { ...irrigador, ...mudancas };
+  atualizarIrrigador(irrigador: Irrigador, mudancas: Partial<Pick<Irrigador, 'nome' | 'soloId' | 'regaAutomatica' | 'vazaoLitrosPorMinuto' | 'corretorDePh'>>) {
+    const { nome, soloId, regaAutomatica, vazaoLitrosPorMinuto, corretorDePh } = { ...irrigador, ...mudancas };
     return this.pegar(this.http.put<Irrigador>(
-      `/api/irrigadores/${id(irrigador.id)}`, { nome, soloId, regaAutomatica, vazaoLitrosPorMinuto }));
+      `/api/irrigadores/${id(irrigador.id)}`, { nome, soloId, regaAutomatica, vazaoLitrosPorMinuto, corretorDePh }));
   }
 
   removerIrrigador(irrigador: string) {

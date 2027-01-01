@@ -39,6 +39,9 @@ public class Solo
     /// </summary>
     public bool ConsideraChuva { get; set; } = true;
 
+    /// <summary>Beta. Nula quando o pH deste solo só avisa, sem corrigir nada.</summary>
+    public CorrecaoDePh? CorrecaoDePh { get; set; }
+
     public DateTime CriadoEm { get; init; }
 }
 
@@ -68,7 +71,7 @@ public enum Grandeza { Umidade, Ph }
 
 public class Sensor : Aparelho
 {
-    /// <summary>Só os de umidade entram na regra de irrigação. Os de pH informam, e não decidem.</summary>
+    /// <summary>Só os de umidade fazem regar. Os de pH informam e, no solo que corrige o pH, dizem se a rega leva corretor.</summary>
     public Grandeza Mede { get; set; }
 
     /// <summary>O solo que este sensor mede. Nulo quando não está associado a nenhum.</summary>
@@ -119,6 +122,9 @@ public class Irrigador : Aparelho
 
     /// <summary>Quanta água ele solta, para o consumo ser medido em litros. Nula quando ninguém informou.</summary>
     public double? VazaoLitrosPorMinuto { get; set; }
+
+    /// <summary>Beta. O que o corretor de pH no cano dele sabe fazer. Nulo quando não há corretor.</summary>
+    public CorretorDePh? CorretorDePh { get; set; }
 
     /// <summary>Ligado de verdade agora: o aviso de desligar pode ter se perdido.</summary>
     public bool LigadoEm(DateTime agora) => Ligado && (DesligaEm is null || DesligaEm > agora);

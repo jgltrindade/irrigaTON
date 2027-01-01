@@ -292,6 +292,8 @@ import { linhaDaRega, medidasDoSolo, notaDoSolo, progressoDaRega } from './situa
     .tom-critico { color: var(--critico); }
     .tom-atencao { color: var(--atencao); }
     .tom-andamento { color: var(--agua); }
+    .tom-neutro { color: var(--tinta-suave); }
+    .com-correcao .tom-andamento, .com-correcao .tom-neutro { color: var(--ph); }
 
     @media (prefers-reduced-motion: reduce) {
       .agua, .regando .agua, .palco, .aba::after { transition: none; }
@@ -353,6 +355,7 @@ export class CartaoDeSolo {
 
   protected readonly classes = computed(() => [
     this.regando() ? 'regando' : '',
+    this.irrigador()?.correcao?.sentido ? 'com-correcao' : '',
     this.irrigador()?.online === false ? 'offline' : '',
     this.pendencias().length ? `pede-${this.pendencias()[0].tom}` : '',
   ].join(' '));

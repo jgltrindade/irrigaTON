@@ -25,7 +25,7 @@ public class ExecutorDeAgendamentosTestes : IDisposable
             Ajudantes.PrevisaoIndisponivel(relogio),
             new OpcoesFixas<RegrasDeIrrigacao>(new RegrasDeIrrigacao()),
             new OpcoesFixas<OpcoesDeAgendamento>(new OpcoesDeAgendamento()),
-            relogio, new CanalDeEventos(), NullLogger<ExecutorDeAgendamentos>.Instance);
+            Ajudantes.Correcoes(relogio), relogio, new CanalDeEventos(), NullLogger<ExecutorDeAgendamentos>.Instance);
 
         db.Setores.AddRange(norte, sul);
         // O solo 1 tem o irrigador-01, e assim por diante

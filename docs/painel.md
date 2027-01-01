@@ -39,6 +39,7 @@ frontend/src/
 | `limites.ts` | Os limites que valem em cada solo, os próprios ou os padrões, e a conferência deles no formulário, igual à da API |
 | `cadastro.ts` | As listas do Cadastro: os solos por setor, a busca sem acento, os filtros e quem precisa de alguém |
 | `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, umidade acima da máxima, pH fora da faixa, solo seco que chegou ao limite de rega do dia, comando recusado ou sem resposta, aparelhos sem solo |
+| `correcao-de-ph.ts` | A correção de pH (beta) em palavras: de onde em diante ela age, a situação na tela do solo e o que o aviso de pH diz |
 | `consumo.ts` | As somas da água, por dia, por solo e por setor, e o texto delas: em litros ou, sem vazão informada, em tempo |
 | `tempo.ts` | A previsão hora a hora em trechos de sol, nuvens, chuva e noite, e em palavras: até quando tem sol, quando ele volta, quando chove |
 | `chuva.ts` | A chuva que a regra leva em conta, em palavras, e o que ela muda na rega |
@@ -74,7 +75,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `cubo-de-terra` | O cubo em si, usado no bloco e na tela do solo, com a planta da cultura, a mangueira, os sensores (estaca azul com gota para umidade, roxa com "pH" para pH, cinza com luz vermelha sem sinal) e a água. Os desenhos das plantas ficam em `plantas.ts`: uma cultura nova sem desenho aparece como uma muda |
 | `medidor-de-solo` | O cubo de terra na tela do solo: a terra molhada sobe até a média, enquanto rega, a linha da água vira onda e o fundo atrás do cubo enche de água como o bloco da Fazenda, e embaixo vêm o número, cada sensor e as linhas dos limites do solo. Mostra a umidade, o pH ou os dois, conforme os sensores do solo |
 | `icone-de-aparelho` | O ícone e a cor de cada tipo de aparelho no Cadastro: aspersor, gota (umidade) e frasco (pH) |
-| `escala-de-ph` | O pH na escala de 4 a 9 (ou mais, se a faixa do solo pedir), com a faixa boa marcada, na tela do solo |
+| `escala-de-ph` | O pH na escala de 4 a 9 (ou mais, se a faixa do solo pedir), com a faixa boa marcada, na tela do solo. Num solo que corrige, marca também de onde em diante a rega leva corretor |
 | `grafico-do-solo` | A umidade média ou o pH dos últimos 30 min, com os trechos de rega e os limites, e a tabela equivalente |
 | `agua-por-dia` | O total de água do período e uma coluna para cada um dos últimos 7 dias. Tocar numa coluna escolhe o dia. Na Fazenda e no solo |
 | `agua-dos-setores` | O cartão **Água** da Fazenda: os dias e, no período escolhido, quanto foi para cada setor e solo |
@@ -126,6 +127,7 @@ sequenceDiagram
 - **Ordem:** o painel abre o fluxo **antes** de carregar o estado. Os eventos de cadastro e de comando que chegam durante a carga ficam retidos e são aplicados na ordem quando ela termina. Assim, nada que aconteça durante a carga se perde, e a tela nunca mostra uma fazenda pela metade. Se a primeira carga falha, os retidos são descartados: a próxima carga traz tudo.
 - **Reconexão:** numa queda, o `EventSource` reconecta sozinho. Se a resposta é um erro, como o `502` do nginx enquanto a API reinicia, ele desiste; o store tenta de novo a cada 3 s, ou vai para a tela de entrada se a sessão acabou. A cada `onopen`, o store recarrega tudo, para cobrir o que aconteceu enquanto a conexão estava fora. O header mostra "Conectando", "Ao vivo" ou "Reconectando à API".
 - **Cadastro:** o evento `cadastro` não traz o item, só avisa. O store junta avisos seguidos numa recarga só, depois de 250 ms.
+- **Correção de pH:** a situação vem à parte do irrigador, em `correcoes` e no evento `correcao`, porque muda com as leituras e com o tempo. O store junta as duas em `irrigadorPorSolo`. Numa rega com corretor, a água fica violeta no bloco, na tela do solo e no 3D.
 - **Resposta otimista:** quem acabou de salvar algo chama `atualizarLocal` com a resposta da API, sem esperar o evento.
 - **Solo aberto:** as séries de umidade e de pH, as decisões e os comandos detalhados só são mantidos para o solo aberto na tela. Se o cadastro muda, ele é recarregado.
 
@@ -175,7 +177,7 @@ A [demonstração](https://jgltrindade.github.io/irrigaTON/) é o mesmo painel, 
 - põe um interceptador no `HttpClient`: os pedidos para `/api/` não saem do navegador e são respondidos pela `FazendaSimulada` (`demo/fazenda-simulada.ts`), com os mesmos códigos e o mesmo formato de erro da API;
 - troca o `EventSource` pela `FonteSimulada`, que entrega os eventos ao vivo da fazenda simulada no formato do SSE.
 
-A `FazendaSimulada` segue as regras da API: a regra automática na mesma ordem e com os mesmos textos, o caminho de um comando até a confirmação, os agendamentos no fuso da fazenda e a física do `iot/simulador`. A fazenda do começo fica em `demo/fazenda-de-exemplo.ts`: um sítio com estufas, horta, roça na várzea e café na encosta, em que cada aviso do painel aparece em algum solo (irrigador offline, sensor parado, pH alto e baixo, umidade alta, limite do dia, comando sem resposta). O **Canteiro de teste**, sem setor, serve para conferir as animações dos avisos: fica 7 segundos sem aviso e 7 com "pH alto", sem parar. Ela começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já abrirem com histórico. Nada é guardado: recarregar a página começa uma fazenda nova. Fora desse build, nada da pasta `demo/` entra no painel.
+A `FazendaSimulada` segue as regras da API: a regra automática na mesma ordem e com os mesmos textos, o caminho de um comando até a confirmação, a correção de pH, os agendamentos no fuso da fazenda e a física do `iot/simulador`. A fazenda do começo fica em `demo/fazenda-de-exemplo.ts`: um sítio com estufas, horta, roça na várzea e café na encosta, em que cada aviso do painel aparece em algum solo (irrigador offline, sensor parado, pH alto e baixo, umidade alta, limite do dia, comando sem resposta). O **Canteiro de teste**, sem setor, serve para conferir as animações dos avisos: fica 7 segundos sem aviso e 7 com "pH alto", sem parar. Ela começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já abrirem com histórico. Nada é guardado: recarregar a página começa uma fazenda nova. Fora desse build, nada da pasta `demo/` entra no painel.
 
 Na demonstração não há tela de entrada nem botão de sair.
 

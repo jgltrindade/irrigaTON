@@ -159,6 +159,40 @@
           </fieldset>
 
           @if (rascunhoDeSolo.irrigadorId) {
+            <fieldset class="escolha correcao">
+              <legend>Correção do pH <span class="selo-beta">Beta</span></legend>
+              @let falta = porQueNaoCorrige();
+              <label class="chave" [class.apagada]="falta">
+                <input name="corrige-ph" type="checkbox" role="switch" [checked]="rascunhoDeSolo.correcaoDePh !== null && !falta" [disabled]="falta !== null"
+                       (change)="definirCorrecao($any($event.target).checked)" />
+                <span class="trilho" aria-hidden="true"></span>
+                Corrigir junto com a rega
+              </label>
+              @if (falta) {
+                <p class="suave">{{ falta }}</p>
+              } @else if (rascunhoDeSolo.correcaoDePh) {
+                @let c = rascunhoDeSolo.correcaoDePh;
+                @let onde = corrigeNaEscala();
+                <app-escala-de-ph [faixa]="faixaNaEscala()" [corrigeAbaixo]="onde.abaixo" [corrigeAcima]="onde.acima" />
+                <div class="limites">
+                  <label class="campo">
+                    <span>Distância da faixa</span>
+                    <input name="correcao-tolerancia" type="number" inputmode="decimal" step="0.1" min="0.1" max="3" [(ngModel)]="c.tolerancia" />
+                    <span class="ajuda">Mais perto do que isso, o painel só avisa.</span>
+                  </label>
+                  <label class="campo">
+                    <span>Correções por dia</span>
+                    <input name="correcao-maximo" type="number" inputmode="numeric" min="1" max="24" [(ngModel)]="c.maximoPorDia" />
+                    <span class="ajuda">Depois delas, rega só com água.</span>
+                  </label>
+                </div>
+                @if (erroDaCorrecao(); as erro) { <p class="erro-de-campo" role="status">{{ erro }}</p> }
+                <p class="suave">O pH não faz regar: quando o solo precisar de água, a rega já vai com a correção. Nos primeiros dias, confira o pH à mão também.</p>
+              } @else {
+                <p class="suave">Fora da faixa boa, o painel só avisa.</p>
+              }
+            </fieldset>
+
             <fieldset class="escolha">
               <legend>Chuva</legend>
               <label class="chave">
@@ -233,6 +267,13 @@
                 <span>Vazão (L/min)</span>
                 <input name="vazao-aparelho" type="number" inputmode="decimal" step="any" min="0" [(ngModel)]="rascunho.vazaoLitrosPorMinuto" placeholder="Não informada" />
                 <span class="ajuda">Com ela, o painel mostra a água em litros.</span>
+              </label>
+              <label class="campo">
+                <span>Corretor de pH <span class="selo-beta">Beta</span></span>
+                <select name="corretor" [(ngModel)]="rascunho.corretorDePh">
+                  @for (c of corretores; track c.valor) { <option [ngValue]="c.valor">{{ c.texto }}</option> }
+                </select>
+                <span class="ajuda">Um dosador no cano. O painel avisa quando corrigir; ele mede a água e decide a dose.</span>
               </label>
             }
             <label class="campo">

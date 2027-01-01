@@ -127,6 +127,13 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<bool?>("CorrecaoConfirmada")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("CorrecaoDePh")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("datetime(6)");
 
@@ -415,6 +422,10 @@ namespace IrrigaTon.Api.Dados.Migracoes
                 {
                     b.HasBaseType("IrrigaTon.Api.Dados.Aparelho");
 
+                    b.Property<string>("CorretorDePh")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<DateTime?>("DesligaEm")
                         .HasColumnType("datetime(6)");
 
@@ -529,6 +540,27 @@ namespace IrrigaTon.Api.Dados.Migracoes
                         .HasForeignKey("SetorId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.OwnsOne("IrrigaTon.Api.Irrigacao.CorrecaoDePh", "CorrecaoDePh", b1 =>
+                        {
+                            b1.Property<int>("SoloId")
+                                .HasColumnType("int");
+
+                            b1.Property<int>("MaximoPorDia")
+                                .HasColumnType("int")
+                                .HasColumnName("CorrecaoDePhMaximoPorDia");
+
+                            b1.Property<double>("Tolerancia")
+                                .HasColumnType("double")
+                                .HasColumnName("CorrecaoDePhTolerancia");
+
+                            b1.HasKey("SoloId");
+
+                            b1.ToTable("solos");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SoloId");
+                        });
+
                     b.OwnsOne("IrrigaTon.Api.Irrigacao.FaixaDePh", "FaixaDePh", b1 =>
                         {
                             b1.Property<int>("SoloId")
@@ -574,6 +606,8 @@ namespace IrrigaTon.Api.Dados.Migracoes
                             b1.WithOwner()
                                 .HasForeignKey("SoloId");
                         });
+
+                    b.Navigation("CorrecaoDePh");
 
                     b.Navigation("FaixaDePh");
 

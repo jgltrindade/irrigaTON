@@ -9,6 +9,7 @@
 //   dotnet run simulador.cs
 //   dotnet run simulador.cs -- --irrigadores 6 --sensores 3 --umidade 35 --intervalo 2 --falhas 0.1
 //   dotnet run simulador.cs -- --irrigadores 3 --ph 2,3 --sem-umidade 3   (só umidade, os dois, só pH)
+//   dotnet run simulador.cs -- --ph-do-solo 7.4 --corretor 4   (terra alcalina, e só o irrigador 4 com corretor)
 //
 // Ids: irrigador-01, irrigador-02... sensor-01, sensor-02... (umidade) e ph-01, ph-02... (pH)
 // Na área do irrigador 1 ficam os primeiros sensores (com --sensores 2: sensor-01 e sensor-02), e assim por diante.
@@ -22,6 +23,9 @@
 //   irrigacao/irrigadores/{id}/estado        irrigador -> backend   {"ligado":true,"desligaEm":"...","timestamp":"..."} (retido)
 //   irrigacao/irrigadores/{id}/comando       backend -> irrigador   {"comandoId":"abc","acao":"LIGAR","duracaoSegundos":10}
 //   irrigacao/irrigadores/{id}/comando/ack   irrigador -> backend   confirmação do comando
+//
+// Correção de pH (beta): um LIGAR com "correcaoDePh":"BAIXAR" ou "SUBIR" pede corretor na água. O irrigador que tem
+// corretor dosa e repete o campo na confirmação. O que não tem rega só com água e não repete.
 
 using System.Globalization;
 using System.Security.Cryptography;
@@ -49,7 +53,9 @@ var irrigadores = (int)Numero("irrigadores", 5);
 var sensoresPorIrrigador = (int)Numero("sensores", 2);
 var comPh = Lista("ph", "4,5");                // em quais áreas há um sensor de pH
 var semUmidade = Lista("sem-umidade", "5");    // e em quais não há sensor de umidade
+var comCorretor = Lista("corretor", "4,5");    // em quais o irrigador tem corretor de pH no cano
 var umidadeInicial = Numero("umidade", 45);
+var phDoSolo = Arg("ph-do-solo", "");          // o mesmo em todas as áreas; vazio sorteia um para cada
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
@@ -60,8 +66,8 @@ var areas = new List<(Irrigador Irrigador, Area Area, List<Sensor> Sensores)>();
 for (var i = 1; i <= irrigadores; i++)
 {
     var area = new Area(umidadeInicial + Random.Shared.Next(-8, 9), secagem: 0.7 + Random.Shared.NextDouble() * 0.7,
-        ph: 5.2 + Random.Shared.NextDouble() * 1.6);
-    var irrigador = new Irrigador($"irrigador-{i:00}", area, config);
+        ph: phDoSolo == "" ? 5.2 + Random.Shared.NextDouble() * 1.6 : double.Parse(phDoSolo, CultureInfo.InvariantCulture));
+    var irrigador = new Irrigador($"irrigador-{i:00}", area, comCorretor.Contains(i), config);
     var sensores = new List<Sensor>();
     if (!semUmidade.Contains(i))
         sensores.AddRange(Enumerable.Range((i - 1) * sensoresPorIrrigador + 1, sensoresPorIrrigador)
@@ -120,8 +126,10 @@ record Leitura(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Ph,
     double Temperatura);
 record Estado(bool Ligado, DateTimeOffset? DesligaEm, DateTimeOffset Timestamp);
-record Comando(string? ComandoId, string? Acao, int DuracaoSegundos);
-record Ack(string ComandoId, bool Sucesso, string? Erro);
+record Comando(string? ComandoId, string? Acao, int DuracaoSegundos, string? CorrecaoDePh = null);
+record Ack(
+    string ComandoId, bool Sucesso, string? Erro,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CorrecaoDePh = null);
 
 static class Log
 {
@@ -328,7 +336,7 @@ abstract class Sensor(string id, Configuracao config) : Aparelho(id, "sensores",
 }
 
 /// <summary>Liga e desliga a água da área. Avisa o estado sempre que muda, inclusive quando desliga sozinho.</summary>
-class Irrigador(string id, Area area, Configuracao config) : Aparelho(id, "irrigadores", config)
+class Irrigador(string id, Area area, bool temCorretor, Configuracao config) : Aparelho(id, "irrigadores", config)
 {
     private readonly Dictionary<string, Ack> respostas = []; // comandos já executados
     private bool ligadoAvisado;
@@ -400,9 +408,15 @@ class Irrigador(string id, Area area, Configuracao config) : Aparelho(id, "irrig
         switch (comando.Acao?.ToUpperInvariant())
         {
             case "LIGAR" when comando.DuracaoSegundos is > 0 and <= 300:
-                area.Ligar(TimeSpan.FromSeconds(comando.DuracaoSegundos));
-                Log.Escrever(Id, $"regando por {comando.DuracaoSegundos}s");
-                return new Ack(comando.ComandoId!, true, null);
+                var correcao = temCorretor && comando.CorrecaoDePh is "BAIXAR" or "SUBIR" ? comando.CorrecaoDePh : null;
+                area.Ligar(TimeSpan.FromSeconds(comando.DuracaoSegundos), correcao);
+                Log.Escrever(Id, $"regando por {comando.DuracaoSegundos}s" + (correcao, comando.CorrecaoDePh) switch
+                {
+                    (not null, _) => correcao == "BAIXAR" ? ", baixando o pH" : ", subindo o pH",
+                    (null, not null) => ", só com água: não tenho corretor de pH",
+                    _ => ""
+                });
+                return new Ack(comando.ComandoId!, true, null, correcao);
 
             case "LIGAR":
                 Log.Escrever(Id, "comando recusado: duração fora do limite");
@@ -439,12 +453,18 @@ class Area(double umidade, double secagem, double ph)
     const double PuxaoDaRega = 0.004;
     const double VoltaDoSolo = 0.002;
 
-    readonly double phDoSolo = ph;
+    // Com corretor, a água vem ácida ou alcalina, e muda um pouco o próprio solo: por isso a correção dura
+    const double PhParaBaixar = 5;
+    const double PhParaSubir = 8.4;
+    const double MudancaDoSolo = 0.05;
+
+    double phDoSolo = ph;
     double phAgora = ph;
 
     readonly Lock trava = new();
     DateTimeOffset ultimaAtualizacao = DateTimeOffset.UtcNow;
     DateTimeOffset bombaAte = DateTimeOffset.MinValue;
+    string? corrigindo;
 
     public double Umidade
     {
@@ -459,9 +479,10 @@ class Area(double umidade, double secagem, double ph)
     public bool BombaLigada => DateTimeOffset.UtcNow < bombaAte;
     public DateTimeOffset DesligaEm => bombaAte;
 
-    public void Ligar(TimeSpan duracao)
+    /// <param name="correcao">"BAIXAR", "SUBIR" ou nulo, para regar só com água.</param>
+    public void Ligar(TimeSpan duracao, string? correcao)
     {
-        lock (trava) { Atualizar(); bombaAte = DateTimeOffset.UtcNow + duracao; }
+        lock (trava) { Atualizar(); bombaAte = DateTimeOffset.UtcNow + duracao; corrigindo = correcao; }
     }
 
     public void Desligar()
@@ -479,7 +500,9 @@ class Area(double umidade, double secagem, double ph)
 
         umidade -= segundos * SecagemPorSegundo * secagem * Temperatura(agora) / 25;
         umidade = Math.Clamp(umidade + segundosDeRega * RegaPorSegundo, 0, 100);
-        phAgora += (PhDaAgua - phAgora) * (1 - Math.Exp(-PuxaoDaRega * segundosDeRega));
+        var agua = corrigindo switch { "BAIXAR" => PhParaBaixar, "SUBIR" => PhParaSubir, _ => PhDaAgua };
+        phAgora += (agua - phAgora) * (1 - Math.Exp(-PuxaoDaRega * segundosDeRega));
+        if (corrigindo is not null) phDoSolo += (phAgora - phDoSolo) * (1 - Math.Exp(-MudancaDoSolo * segundosDeRega));
         phAgora += (phDoSolo - phAgora) * (1 - Math.Exp(-VoltaDoSolo * segundos));
         ultimaAtualizacao = agora;
     }

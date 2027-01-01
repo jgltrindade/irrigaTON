@@ -4,12 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, mensagemDeErro } from '../dados/api.service';
 import { Aparelho, ChaveDeAparelho, chamar, chaveDe, comMaiuscula, leituraRecente, oQueE, porNome, porNomeDeAparelho, tipoDe } from '../dados/cadastro';
+import { CORRECAO_PADRAO, CORRETORES, ondeCorrige } from '../dados/correcao-de-ph';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarMedida, formatarNumero, formatarTempo, haQuantoTempo, plural } from '../dados/formatos';
 import { Rascunho, descreverUmidade, erroNaUmidade, erroNoLimiteDiario, erroNoPh } from '../dados/limites';
 import { ultimoValor } from '../dados/mesclagem';
-import { FaixaDePh, Grandeza, LimitesDeUmidade, PedidoDeSolo, Sensor, Setor, Solo } from '../dados/modelos';
+import { CorrecaoDePh, CorretorDePh, FaixaDePh, Grandeza, LimitesDeUmidade, PedidoDeSolo, Sensor, Setor, Solo } from '../dados/modelos';
 import { Relogio } from '../dados/relogio';
+import { EscalaDePh } from './escala-de-ph';
 import { FolhaDoPe } from './folha-do-pe';
 import { IconeDeAparelho } from './icone-de-aparelho';
 import { IconeDeEstado } from './icone-de-estado';
@@ -32,7 +34,8 @@ type Tela =
   | { tipo: 'confirmar'; titulo: string; texto: string; botao: string; fazer: () => Promise<void> };
 
 /** No formulário, um campo de limite pode estar vazio; nulo é o solo que segue o padrão. */
-type RascunhoDeSolo = Omit<PedidoDeSolo, 'limitesDeUmidade' | 'faixaDePh' | 'limiteDiarioMinutos'> & {
+type RascunhoDeSolo = Omit<PedidoDeSolo, 'limitesDeUmidade' | 'faixaDePh' | 'limiteDiarioMinutos' | 'correcaoDePh'> & {
+  correcaoDePh: Rascunho<CorrecaoDePh> | null;
   limitesDeUmidade: Rascunho<LimitesDeUmidade> | null;
   faixaDePh: Rascunho<FaixaDePh> | null;
   limiteDiario: { minutos: number | null } | null;
@@ -40,7 +43,7 @@ type RascunhoDeSolo = Omit<PedidoDeSolo, 'limitesDeUmidade' | 'faixaDePh' | 'lim
 
 const soloVazio = (): RascunhoDeSolo => ({
   nome: '', setorId: null, irrigadorId: null, sensorIds: [], cultura: null,
-  limitesDeUmidade: null, faixaDePh: null, limiteDiario: null, consideraChuva: true,
+  limitesDeUmidade: null, faixaDePh: null, limiteDiario: null, consideraChuva: true, correcaoDePh: null,
 });
 
 /**
@@ -49,7 +52,7 @@ const soloVazio = (): RascunhoDeSolo => ({
  */
 @Component({
   selector: 'app-painel-do-cadastro',
-  imports: [FolhaDoPe, FormsModule, IconeDeAparelho, IconeDeEstado, LinhaDeAparelho, NgTemplateOutlet, PlantaDaCultura, Recado, RouterLink],
+  imports: [EscalaDePh, FolhaDoPe, FormsModule, IconeDeAparelho, IconeDeEstado, LinhaDeAparelho, NgTemplateOutlet, PlantaDaCultura, Recado, RouterLink],
   templateUrl: './painel-do-cadastro.html',
   styleUrl: './painel-do-cadastro.css',
 })
@@ -84,7 +87,8 @@ export class PainelDoCadastro {
   protected readonly salvando = signal(false);
 
   /** O que a pessoa está digitando na edição de um aparelho ou de um setor. */
-  protected rascunho = { nome: '', soloId: null as number | null, vazaoLitrosPorMinuto: null as number | null };
+  protected rascunho = { nome: '', soloId: null as number | null, vazaoLitrosPorMinuto: null as number | null, corretorDePh: null as CorretorDePh | null };
+  protected readonly corretores = CORRETORES;
   protected rascunhoDeSolo = soloVazio();
   protected novo = { id: '', nome: '', soloId: null as number | null, vazaoLitrosPorMinuto: null as number | null };
 
@@ -177,12 +181,13 @@ export class PainelDoCadastro {
   abrirAparelho(a: Aparelho) {
     this.rascunho = {
       nome: a.nome, soloId: a.soloId, vazaoLitrosPorMinuto: a.tipo === 'Irrigador' ? a.vazaoLitrosPorMinuto : null,
+      corretorDePh: a.tipo === 'Irrigador' ? a.corretorDePh ?? null : null,
     };
     this.abrir({ tipo: 'aparelho', chave: chaveDe(a) });
   }
 
   abrirSetor(s: Setor | null) {
-    this.rascunho = { nome: s?.nome ?? '', soloId: null, vazaoLitrosPorMinuto: null };
+    this.rascunho = { nome: s?.nome ?? '', soloId: null, vazaoLitrosPorMinuto: null, corretorDePh: null };
     this.abrir({ tipo: 'setor', id: s?.id ?? null });
   }
 
@@ -200,6 +205,7 @@ export class PainelDoCadastro {
       limitesDeUmidade: s.limitesDeUmidade && { ...s.limitesDeUmidade },
       faixaDePh: s.faixaDePh && { ...s.faixaDePh },
       consideraChuva: s.consideraChuva,
+      correcaoDePh: s.correcaoDePh ? { ...s.correcaoDePh } : null,
     };
     this.abrir({ tipo: 'form-solo', id: s.id });
   }
@@ -343,7 +349,44 @@ export class PainelDoCadastro {
   }
 
   protected podeSalvarSolo() {
-    return this.rascunhoDeSolo.nome.trim() !== '' && !this.erroDeUmidade() && !this.erroDePh() && !this.erroDoLimiteDiario();
+    return this.rascunhoDeSolo.nome.trim() !== '' && !this.erroDeUmidade() && !this.erroDePh() && !this.erroDoLimiteDiario() && !this.erroDaCorrecao();
+  }
+
+  // ---- A correção do pH (beta)
+
+  /** O que falta para este solo poder corrigir; nulo se nada falta. */
+  protected porQueNaoCorrige(): string | null {
+    const { irrigadorId, sensorIds } = this.rascunhoDeSolo;
+    const irrigador = this.store.irrigadores().find((i) => i.id === irrigadorId);
+    if (!irrigador?.corretorDePh) return `${irrigador ? chamar(irrigador) : 'O irrigador'} não tem corretor de pH no cano. Se tiver, informe no cadastro dele.`;
+    return this.store.sensores().some((s) => s.mede === 'Ph' && sensorIds.includes(s.id)) ? null : 'Precisa de um sensor de pH neste solo.';
+  }
+
+  protected corretorDoRascunho() {
+    return this.store.irrigadores().find((i) => i.id === this.rascunhoDeSolo.irrigadorId)?.corretorDePh ?? null;
+  }
+
+  protected definirCorrecao(corrigir: boolean) {
+    this.rascunhoDeSolo.correcaoDePh = corrigir ? { ...CORRECAO_PADRAO } : null;
+  }
+
+  protected erroDaCorrecao() {
+    const c = this.rascunhoDeSolo.correcaoDePh;
+    if (!c || this.porQueNaoCorrige()) return null;
+    if (!(c.tolerancia! >= 0.1 && c.tolerancia! <= 3)) return 'A distância da faixa vai de 0,1 a 3.';
+    return c.maximoPorDia! >= 1 && c.maximoPorDia! <= 24 ? null : 'As correções vão de 1 a 24 por dia.';
+  }
+
+  private faixaMostrada: FaixaDePh = { minimo: 0, maximo: 0 };
+  /** A faixa boa do formulário para a escala: o mesmo objeto enquanto os números não mudam. */
+  protected faixaNaEscala(): FaixaDePh {
+    const f = (this.erroDePh() ? null : this.rascunhoDeSolo.faixaDePh as FaixaDePh | null) ?? this.store.limitesPadrao().ph;
+    if (f.minimo !== this.faixaMostrada.minimo || f.maximo !== this.faixaMostrada.maximo) this.faixaMostrada = { ...f };
+    return this.faixaMostrada;
+  }
+
+  protected corrigeNaEscala() {
+    return ondeCorrige(this.faixaNaEscala(), this.rascunhoDeSolo.correcaoDePh?.tolerancia ?? null, this.corretorDoRascunho());
   }
 
   /** Os 120 minutos de sempre, ou um ponto de partida razoável quando a fazenda não tem limite. */
@@ -438,7 +481,9 @@ export class PainelDoCadastro {
     if (!this.podeSalvarSolo()) return;
     // Sem erros, os campos obrigatórios dos limites estão preenchidos
     const { limiteDiario, ...resto } = this.rascunhoDeSolo;
-    const pedido = { ...resto, nome: resto.nome.trim(), limiteDiarioMinutos: limiteDiario?.minutos ?? null } as PedidoDeSolo;
+    const pedido = { ...resto, nome: resto.nome.trim(), limiteDiarioMinutos: limiteDiario?.minutos ?? null,
+      // Sem corretor ou sem sensor de pH, a chave aparece desligada: grava o que a tela mostra
+      correcaoDePh: this.porQueNaoCorrige() ? null : resto.correcaoDePh } as PedidoDeSolo;
     let id = 0;
     const salvo = await this.fazer(
       () => this.api.salvarSolo(pedido, s?.id).then((r) => { id = r.id; this.store.recarregarCadastro(); }),
@@ -487,7 +532,7 @@ export class PainelDoCadastro {
     this.novo = { id: '', nome: '', vazaoLitrosPorMinuto, soloId: qual === 'Irrigador' ? null : soloId };
   }
 
-  private salvarAparelho(a: Aparelho, mudancas: { nome?: string; soloId?: number | null; vazaoLitrosPorMinuto?: number | null }, texto: string) {
+  private salvarAparelho(a: Aparelho, mudancas: { nome?: string; soloId?: number | null; vazaoLitrosPorMinuto?: number | null; corretorDePh?: CorretorDePh | null }, texto: string) {
     return this.fazer(async () => this.store.atualizarLocal(
       a.tipo === 'Irrigador' ? await this.api.atualizarIrrigador(a, mudancas) : await this.api.atualizarSensor(a, mudancas)), texto);
   }
@@ -501,14 +546,14 @@ export class PainelDoCadastro {
 
   protected async salvarEdicao(a: Aparelho) {
     const nome = this.rascunho.nome.trim();
-    const { soloId, vazaoLitrosPorMinuto } = this.rascunho;
-    const mesmaVazao = a.tipo !== 'Irrigador' || vazaoLitrosPorMinuto === a.vazaoLitrosPorMinuto;
+    const { soloId, vazaoLitrosPorMinuto, corretorDePh } = this.rascunho;
+    const mesmaVazao = a.tipo !== 'Irrigador' || (vazaoLitrosPorMinuto === a.vazaoLitrosPorMinuto && corretorDePh === (a.corretorDePh ?? null));
     if (nome === a.nome && soloId === a.soloId && mesmaVazao) return this.voltar();
     const quem = nome || a.id;
     const texto = soloId === a.soloId ? `${quem} salvo.`
       : soloId === null ? `${quem} ficou sem solo.`
       : `${quem} agora está em ${this.nomeDoSolo(soloId)}.`;
-    if (await this.salvarAparelho(a, { nome, soloId, vazaoLitrosPorMinuto }, texto)) this.voltar();
+    if (await this.salvarAparelho(a, { nome, soloId, vazaoLitrosPorMinuto, corretorDePh }, texto)) this.voltar();
   }
 
   protected remover(a: Aparelho) {

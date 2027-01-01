@@ -23,7 +23,38 @@ export interface Solo {
   limiteDiarioMinutos: number | null;
   /** Se a chuva prevista adia a rega. Desligado nas estufas e em outros lugares aonde ela não chega. */
   consideraChuva: boolean;
+  /** Beta. Nula quando o pH deste solo só avisa. */
+  correcaoDePh?: CorrecaoDePh | null;
   criadoEm: string;
+}
+
+/** Para que lado a água corrigida leva o pH. */
+export type SentidoDoPh = 'Baixar' | 'Subir';
+/** O que o corretor no cano do irrigador sabe fazer. */
+export type CorretorDePh = SentidoDoPh | 'Ambos';
+
+/** Quando a rega de um solo vai com correção de pH. */
+export interface CorrecaoDePh {
+  /** Quanto o pH precisa passar da faixa boa. */
+  tolerancia: number;
+  maximoPorDia: number;
+}
+
+/** Vem separada do irrigador, porque muda com as leituras e com o tempo. */
+export interface CorrecaoDoIrrigador {
+  irrigadorId: string;
+  /** Nula quando o solo dele deixou de corrigir. */
+  correcao: EstadoDaCorrecao | null;
+}
+
+/** Onde a correção está agora. O sentido só vem quando a rega de agora ou a próxima leva corretor. */
+export interface EstadoDaCorrecao {
+  situacao: 'NaFaixa' | 'PertoDaFaixa' | 'Pronta' | 'Corrigindo' | 'Esperando' | 'SemConfirmacao' | 'LimiteDoDia' | 'SemLeitura' | 'SemCorretor';
+  sentido: SentidoDoPh | null;
+  /** Até quando espera a última fazer efeito. */
+  ate: string | null;
+  /** Quantas correções já foram hoje. */
+  hoje: number;
 }
 
 /** Em %. Abaixo da mínima, a regra rega; abaixo da crítica, rega mesmo com chuva; acima da máxima, o painel avisa. */
@@ -46,6 +77,7 @@ export interface PedidoDeSolo {
   cultura: string | null;
   limiteDiarioMinutos: number | null;
   consideraChuva: boolean;
+  correcaoDePh?: CorrecaoDePh | null;
 }
 
 /** Uma cultura pronta: escolher uma preenche os limites do solo. */
@@ -87,6 +119,10 @@ export interface Irrigador extends Aparelho {
   regaAutomatica: boolean;
   /** Nula quando ninguém informou: aí o consumo dele só existe em tempo de rega. */
   vazaoLitrosPorMinuto: number | null;
+  /** Beta. Nulo quando não há corretor de pH no cano dele. */
+  corretorDePh?: CorretorDePh | null;
+  /** Beta. Quem junta é o painel, com o que chega em CorrecaoDoIrrigador. Nulo quando o solo dele não corrige o pH. */
+  correcao?: EstadoDaCorrecao | null;
 }
 
 export interface Fazenda {
@@ -94,6 +130,8 @@ export interface Fazenda {
   solos: Solo[];
   irrigadores: Irrigador[];
   sensores: Sensor[];
+  /** Só dos irrigadores cujo solo corrige o pH. */
+  correcoes: CorrecaoDoIrrigador[];
 }
 
 export interface Leitura {
@@ -155,6 +193,10 @@ export interface Comando {
   origem: 'Regra' | 'Manual' | 'Agendamento';
   criadoEm: string;
   estado: EstadoDoComando;
+  /** Beta. Só numa rega que leva corretor de pH. */
+  correcaoDePh?: SentidoDoPh | null;
+  /** Se o aparelho disse que dosou. Nula enquanto ele não responde, ou se a rega é só de água. */
+  correcaoConfirmada?: boolean | null;
   tentativas: number;
   ultimoEnvioEm: string | null;
   respondidoEm: string | null;

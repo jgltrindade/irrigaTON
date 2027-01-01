@@ -23,7 +23,7 @@ export interface SoloAberto {
   imports: [AbaDeAvisos, BotoesDeRega, IconeDeEstado, RouterLink],
   template: `
     @let a = aberto();
-    <section tabindex="-1" [attr.aria-label]="a.solo.nome">
+    <section tabindex="-1" [attr.aria-label]="a.solo.nome" [class.com-correcao]="a.irrigador?.correcao?.sentido">
       <app-aba-de-avisos class="aba" [avisos]="a.avisos" />
       <div class="corpo" [class.com-aviso]="a.avisos.length">
         <header>
@@ -107,6 +107,7 @@ export interface SoloAberto {
     .tom-critico { color: var(--critico); }
     .tom-atencao { color: var(--atencao); }
     .tom-andamento { color: var(--agua); }
+    .retorno .curto:is(.com-correcao *):is(.tom-andamento, .tom-neutro) { color: var(--ph); }
 
     .bandeja { display: block; margin-top: calc(-1 * var(--raio-bloco)); }
     .sem-irrigador {

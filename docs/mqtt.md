@@ -99,6 +99,7 @@ O irrigador publica o estado ao conectar, ao ligar e ao desligar, inclusive quan
 | `comandoId` | GUID do comando. Um reenvio usa o mesmo id |
 | `acao` | `LIGAR` ou `DESLIGAR` |
 | `duracaoSegundos` | De 1 a 300 para `LIGAR`; `0` para `DESLIGAR` |
+| `correcaoDePh` | Beta. `BAIXAR` ou `SUBIR`, só num `LIGAR` que deve levar corretor de pH na água. Nos outros comandos, o campo não vem |
 
 O aparelho **sempre** responde em `.../comando/ack`, inclusive a um comando repetido. Se o `comandoId` já foi visto, ele responde de novo, mas não repete a ação. Ligar um irrigador que já rega troca o fim da rega pelo novo.
 
@@ -109,6 +110,26 @@ O aparelho **sempre** responde em `.../comando/ack`, inclusive a um comando repe
 ```
 
 Uma recusa leva o motivo em `erro`, por exemplo `"duracaoSegundos deve ficar entre 1 e 300"`. O painel mostra esse texto. Uma resposta que chega depois de a API desistir de esperar ainda vale. Veja [o caminho de um comando](regras.md#o-caminho-de-um-comando).
+
+### Correção de pH (beta)
+
+Um irrigador com corretor de pH no cano recebe o pedido junto com a rega:
+
+```json
+{ "comandoId": "8b4642d5-8b88-4767-b165-293d95d543c6", "acao": "LIGAR", "duracaoSegundos": 10, "correcaoDePh": "BAIXAR" }
+```
+
+Se vai dosar, ele **repete o campo** na resposta:
+
+```json
+{ "comandoId": "8b4642d5-8b88-4767-b165-293d95d543c6", "sucesso": true, "erro": null, "correcaoDePh": "BAIXAR" }
+```
+
+- **Sem corretor,** ou com um firmware que não conhece o campo, o aparelho rega só com água e não repete. O contrato de antes continua valendo, e o painel mostra que a correção não foi confirmada.
+- **A dose é do aparelho.** O comando só diz o sentido. O aparelho mede o pH da água, decide quanto dosar e precisa ter o próprio limite de segurança, que funcione mesmo sem a rede.
+- **Ao parar,** por `DESLIGAR` ou no fim do tempo, o aparelho fecha o corretor junto com a água.
+
+Quando a API pede a correção está em [Correção de pH](regras.md#correção-de-ph-beta).
 
 ## Aparelhos novos e removidos
 
