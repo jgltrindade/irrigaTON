@@ -41,6 +41,8 @@ export interface SoloDeExemplo {
     ph: number;
     /** Daqui não seca mais: segura um problema no lugar enquanto a página fica aberta. */
     piso?: number;
+    /** Com a página aberta, o pH pula para este valor e volta ao normal, de tantos em tantos segundos. */
+    phQueVaiEVolta?: { outro: number; segundos: number };
   };
   irrigador?: IrrigadorDeExemplo;
   sensores: SensorDeExemplo[];
@@ -156,6 +158,15 @@ export const SOLOS: SoloDeExemplo[] = [
       umidade('cafe-novo-primeira', 'Sensor da primeira rua'), umidade('cafe-novo-ultima', 'Sensor da última rua'),
       ph('cafe-novo', 'pH do café novo'),
     ],
+  },
+  // Para ver o aviso chegar e ir embora: 7 segundos sem ele, 7 segundos com pH alto, e assim por diante.
+  // Sem máxima de umidade e sem secar de vez, regar à vontade não traz outro aviso
+  {
+    nome: 'Canteiro de teste', setor: null, cultura: 'Cenoura',
+    limites: { umidade: { minima: 32, critica: 18, maxima: null }, ph: { minimo: 5.7, maximo: 6.8 } },
+    terra: { umidade: 48, secagem: 1, ph: 6.2, piso: 44, phQueVaiEVolta: { outro: 7.4, segundos: 7 } },
+    irrigador: gotejo('teste', 'Gotejo do canteiro de teste', 18, 400),
+    sensores: [umidade('teste', 'Sensor do canteiro de teste'), ph('teste', 'pH do canteiro de teste')],
   },
   // Fora dos setores, com uma cultura que não vem pronta. Está sendo regado quando a página abre (veja REGA_NA_ABERTURA)
   {

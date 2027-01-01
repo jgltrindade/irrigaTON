@@ -59,8 +59,8 @@ describe('FazendaSimulada', () => {
 
   it('abre com meia hora de histórico: leituras, decisões da regra e regas', () => {
     const { solos, irrigadores, sensores } = get<Fazenda>('fazenda');
-    expect(solos).toHaveLength(14);
-    expect(irrigadores).toHaveLength(13); // o viveiro e o canteiro da abóbora não têm, e um está solto
+    expect(solos).toHaveLength(15);
+    expect(irrigadores).toHaveLength(14); // o viveiro e o canteiro da abóbora não têm, e um está solto
     expect(sensores.filter((s) => s.online).every((s) => s.ultimaLeituraEm)).toBe(true);
     expect(get<Decisao[]>('decisoes').some((d) => d.regar && d.origem === 'Regra')).toBe(true);
     const falhas = get<Comando[]>('comandos').filter((c) => ['Recusado', 'SemResposta'].includes(c.estado));
@@ -98,7 +98,7 @@ describe('FazendaSimulada', () => {
     if (hora !== '06:20') expect(textos).toContain('Alface crespa com solo seco');
     expect(textos).toContain('Alface crespa não confirmou o pedido de regar 30 s');
     // O resto está em ordem: nenhum aviso além dos planejados
-    const emOrdem = ['Estufa do tomate', 'Bancada do morango', 'Viveiro de mudas', 'Canteiro das ervas', 'Café novo', 'Pomar de limão'];
+    const emOrdem = ['Estufa do tomate', 'Bancada do morango', 'Viveiro de mudas', 'Canteiro das ervas', 'Café novo', 'Canteiro de teste', 'Pomar de limão'];
     expect(emOrdem.filter((nome) => pendencias.some((p) => p.soloId === solo(nome)))).toEqual([]);
   });
 
@@ -111,6 +111,19 @@ describe('FazendaSimulada', () => {
     }
     vi.advanceTimersByTime(3_000);
     expect(get<Irrigador[]>('irrigadores').find((i) => i.id === 'gotejo-limao')!.ligado).toBe(true);
+  });
+
+  it('no canteiro de teste, o pH passa 7 s normal e 7 s alto, e avisa o painel na hora', () => {
+    const avisos: [number, boolean][] = [];
+    const parar = fazenda.ouvir((tipo, dados) => {
+      const s = dados as { id: string; ultimoPh: number };
+      if (tipo !== 'sensor' || s.id !== 'ph-teste') return;
+      const alto = s.ultimoPh > 6.8;
+      if (alto !== (avisos.at(-1)?.[1] ?? false)) avisos.push([(Date.now() - AGORA) / 1000, alto]);
+    });
+    vi.advanceTimersByTime(36_000);
+    parar();
+    expect(avisos).toEqual([[7, true], [14, false], [21, true], [28, false], [35, true]]);
   });
 
   it('usa nomes de verdade, sem repetir nem numerar', () => {

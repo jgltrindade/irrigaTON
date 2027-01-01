@@ -216,6 +216,9 @@ export class FazendaSimulada {
       this.comandoSemResposta(COMANDO_SEM_RESPOSTA.irrigador, COMANDO_SEM_RESPOSTA.segundos, t));
     this.agendar(agora - REGA_NA_ABERTURA.haSegundos * 1000, (t) =>
       this.criarComando(REGA_NA_ABERTURA.irrigador, 'Ligar', REGA_NA_ABERTURA.segundos, 'Manual', t));
+    SOLOS.forEach(({ terra }, i) => {
+      if (terra.phQueVaiEVolta) this.alternarPh(i + 1, terra.phQueVaiEVolta.outro, terra.ph, terra.phQueVaiEVolta.segundos, agora);
+    });
     this.avancarAte(agora);
     this.emitindo = true;
     setInterval(() => this.avancarAte(Date.now()), 500);
@@ -394,8 +397,19 @@ export class FazendaSimulada {
     this.agora = t;
   }
 
-  private medir(t: number) {
-    for (const s of this.sensores) {
+  /** Daqui a tantos segundos, o pH do solo pula para `para` e os sensores dele já leem; depois volta, e recomeça. */
+  private alternarPh(solo: number, para: number, volta: number, segundos: number, t: number) {
+    this.agendar(t + segundos * 1000, (agora) => {
+      const area = this.areas.get(solo);
+      if (!area) return;
+      area.ph = area.phDoSolo = para;
+      this.medir(agora, this.sensoresQueMedem('Ph', solo));
+      this.alternarPh(solo, volta, para, segundos, agora);
+    });
+  }
+
+  private medir(t: number, sensores: readonly SensorSimulado[] = this.sensores) {
+    for (const s of sensores) {
       const c = s.cadastro;
       if (!c.online || c.removidoEm) continue;
       const solo = (c.soloId !== null && this.areas.get(c.soloId)) || s.terraPropria;
