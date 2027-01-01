@@ -52,7 +52,7 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | Componente | Onde aparece |
 | --- | --- |
 | `tela-de-entrada` | Usuário e senha, no lugar da página enquanto não há sessão |
-| `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega. Quem precisa de alguém ganha uma aba no topo, no vazio acima do cubo, sem mudar o tamanho do bloco |
+| `cartao-de-solo` | O bloco de cada solo na Fazenda, com a umidade e o pH lado a lado, conforme os sensores do solo. Enquanto rega, enche de água do começo ao fim da rega. Quem precisa de alguém ganha uma aba no topo, no vazio acima do cubo, sem mudar o tamanho do bloco. A barra de rega sai de baixo dele, como uma bandeja de lado a lado |
 | `aba-de-avisos` | A aba do bloco de um solo que precisa de alguém: os motivos em sequência, do mais grave para o menos. Os que não cabem inteiros viram uma conta, como **+2**. Abre e fecha por trás do bloco, e só se anima quando um aviso muda, não ao abrir a página |
 | `botoes-de-rega` | A barra de rega, no bloco, no setor e na tela do solo: a pessoa escolhe a duração (10 s, 30 s ou 1 min), com um toque ou arrastando a cápsula, e toca em **Regar**. Durante a rega, no mesmo lugar, mostra quanto falta e **Parar** |
 | `agua-na-barra` | A água da barra de rega: enche até a duração escolhida e escoa com o tempo que falta |
@@ -157,7 +157,7 @@ A [demonstração](https://jgltrindade.github.io/irrigaTON/) é o mesmo painel, 
 - põe um interceptador no `HttpClient`: os pedidos para `/api/` não saem do navegador e são respondidos pela `FazendaSimulada` (`demo/fazenda-simulada.ts`), com os mesmos códigos e o mesmo formato de erro da API;
 - troca o `EventSource` pela `FonteSimulada`, que entrega os eventos ao vivo da fazenda simulada no formato do SSE.
 
-A `FazendaSimulada` segue as regras da API: a regra automática na mesma ordem e com os mesmos textos, o caminho de um comando até a confirmação, os agendamentos no fuso da fazenda e a física do `iot/simulador`. A fazenda do começo fica em `demo/fazenda-de-exemplo.ts`: um sítio com estufas, horta, roça na várzea e café na encosta, em que cada aviso do painel aparece em algum solo (irrigador offline, sensor parado, pH alto e baixo, umidade alta, limite do dia, comando sem resposta). Ela começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já abrirem com histórico. Nada é guardado: recarregar a página começa uma fazenda nova. Fora desse build, nada da pasta `demo/` entra no painel.
+A `FazendaSimulada` segue as regras da API: a regra automática na mesma ordem e com os mesmos textos, o caminho de um comando até a confirmação, os agendamentos no fuso da fazenda e a física do `iot/simulador`. A fazenda do começo fica em `demo/fazenda-de-exemplo.ts`: um sítio com estufas, horta, roça na várzea e café na encosta, em que cada aviso do painel aparece em algum solo (irrigador offline, sensor parado, pH alto e baixo, umidade alta, limite do dia, comando sem resposta). O **Canteiro de teste**, sem setor, serve para conferir as animações dos avisos: fica 7 segundos sem aviso e 7 com "pH alto", sem parar. Ela começa 30 minutos no passado e anda até agora sem avisar ninguém, para as telas já abrirem com histórico. Nada é guardado: recarregar a página começa uma fazenda nova. Fora desse build, nada da pasta `demo/` entra no painel.
 
 Na demonstração não há tela de entrada nem botão de sair.
 

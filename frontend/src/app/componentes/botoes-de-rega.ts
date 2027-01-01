@@ -29,7 +29,7 @@ const DE_COSTUME = 30;
   selector: 'app-botoes-de-rega',
   imports: [AguaNaBarra, FundoQueDesliza],
   template: `
-    <div class="controle" [class.grande]="grande()">
+    <div class="controle" [class.grande]="grande()" [class.bandeja]="bandeja()">
       @if (setorId() !== null && algumRegando()) {
         <button type="button" class="parar ao-lado" (click)="parar()" [disabled]="ocupado()" [attr.aria-label]="'Parar ' + nome()">Parar</button>
       }
@@ -84,6 +84,11 @@ const DE_COSTUME = 30;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
+    /* No bloco de um solo, a barra é a bandeja que sai de baixo dele, de lado a lado. O alto dela (--raio-bloco)
+       fica escondido atrás dos cantos redondos do bloco; o que se usa é o resto. */
+    .bandeja { --visivel: var(--altura-da-bandeja, 3.9rem); --altura: calc(var(--raio-bloco) + var(--visivel)); --botao: 7rem; font-size: 1rem; }
+    .bandeja .barra { --sombra-da-barra: none; max-width: none; border-radius: 0 0 var(--raio-bloco) var(--raio-bloco); }
+
     /* Um sombreado por dentro, no alto: a barra parece funda, como um cano */
     .barra::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--sombra-da-barra); pointer-events: none; }
     .offline { opacity: 0.55; }
@@ -104,6 +109,7 @@ const DE_COSTUME = 30;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
+    .bandeja .opcoes { inset: calc(var(--raio-bloco) + 0.5rem) calc(var(--botao) + 1.1rem) 0.5rem 0.6rem; }
     .opcoes button[aria-pressed='true']:not(:disabled) { cursor: grab; }
     .arrastando { --sombra-do-fundo: drop-shadow(0 2px 5px rgb(11 36 71 / 0.38)); }
     .arrastando button { cursor: grabbing !important; }
@@ -120,6 +126,7 @@ const DE_COSTUME = 30;
       border-radius: 999px;
     }
     .barra > .regar, .barra > .parar { position: absolute; z-index: 1; inset: 0.25rem 0.25rem 0.25rem auto; width: var(--botao); }
+    .bandeja .barra > :is(.regar, .parar) { inset: calc(var(--raio-bloco) + 0.5rem) 0.6rem 0.5rem auto; }
     .regar { background: var(--agua); color: var(--sobre-agua); }
     .regar:hover:not(:disabled) { background: var(--agua-funda); }
     .parar { background: var(--tinta); color: var(--painel); }
@@ -135,6 +142,7 @@ const DE_COSTUME = 30;
       gap: 0.5rem;
       white-space: nowrap;
     }
+    .bandeja .falta { top: var(--raio-bloco); }
     svg { flex: none; width: 15px; height: 15px; fill: currentColor; }
 
     /* Os dois estados moram no mesmo lugar e se trocam: a barra não muda de tamanho. Quem chega fica visível
@@ -146,6 +154,9 @@ const DE_COSTUME = 30;
     .regando > .regar, .barra:not(.regando) > .parar { transform: scale(0.9); }
     .barra:not(.regando) > .falta { transform: translateX(-0.6rem); }
 
+    @container (max-width: 320px) {
+      :where(.bandeja) :is(.opcoes, .regar, .falta, .parar) { --botao: 5.9rem; font-size: 0.9375rem; }
+    }
     @container (max-width: 265px) {
       .opcoes, .regar, .falta, .parar { --botao: 3.9rem; font-size: 0.8125rem; }
       .regar svg { display: none; }
@@ -165,6 +176,8 @@ export class BotoesDeRega {
   readonly nome = input('');
   readonly online = input(true);
   readonly grande = input(false);
+  /** No bloco de um solo: a barra ocupa a largura toda e sai de baixo dele. */
+  readonly bandeja = input(false);
   /** Mostra o erro embaixo dos botões. Num cartão, ele fica no balão do alto e na linha reservada, para o cartão não crescer. */
   readonly comFalha = input(true);
 

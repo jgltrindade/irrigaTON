@@ -72,6 +72,7 @@
   --aba-critico: #f8b9b5;
   --aba-conta: rgb(21 23 28 / 0.12);
   --sombra-na-aba: 0 -1px 2px rgb(21 23 28 / 0.16), 0 -3px 9px rgb(21 23 28 / 0.16); /* a que o bloco faz na aba */
+  --sombra-na-bandeja: 0 1px 2px rgb(11 36 71 / 0.2), 0 4px 10px rgb(11 36 71 / 0.2); /* e na bandeja da rega */
   --contorno-critico: #e0453f;
   --borda-campo: #8b919d;     /* campos e botões claros: 3:1 contra o branco */
 
@@ -150,6 +151,7 @@
   --aba-critico: #7a2f2b;
   --aba-conta: rgb(255 255 255 / 0.18);
   --sombra-na-aba: 0 -1px 2px rgb(0 0 0 / 0.4), 0 -3px 9px rgb(0 0 0 / 0.36);
+  --sombra-na-bandeja: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 10px rgb(0 0 0 / 0.36);
   --contorno-critico: #ff7b75;
   --borda-campo: #6b717c;
   --sombra: 0 0 #0000; /* sem sombra, mas válida numa lista: "none" anularia os contornos que somam sombras */
