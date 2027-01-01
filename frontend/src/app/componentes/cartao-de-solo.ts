@@ -23,8 +23,9 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
  * Um solo pode ter sensores de umidade, de pH ou dos dois, e as medidas têm o mesmo peso: lado a lado, cada
  * uma com a sua situação. Com uma só, uma nota ocupa a outra metade. Sem umidade, o cubo fica sem o nível de água.
  *
- * Quem precisa de alguém ganha uma aba por trás do palco, com os motivos. Ela ocupa o vazio acima do cubo:
- * o bloco fica do mesmo tamanho, com ou sem aviso.
+ * O bloco é uma carta entre duas outras. Quem precisa de alguém ganha uma aba por trás do palco, com os motivos;
+ * ela ocupa o vazio acima do cubo, e o bloco fica do mesmo tamanho, com ou sem aviso. Embaixo, sempre à vista,
+ * sai a bandeja da rega, que a água enche de lado a lado.
  */
 @Component({
   selector: 'app-cartao-de-solo',
@@ -64,7 +65,7 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
 
       <div class="acao">
         @if (irrigador(); as i) {
-          <app-botoes-de-rega [irrigadorId]="i.id" [nome]="solo().nome" [online]="i.online" [comFalha]="false" />
+          <app-botoes-de-rega [irrigadorId]="i.id" [nome]="solo().nome" [online]="i.online" [comFalha]="false" [bandeja]="true" />
           <!-- Uma linha só, reservada, para o bloco não crescer quando o retorno aparece. O leitor de tela ouve o texto inteiro -->
           <p class="retorno" role="status" [title]="linha()?.texto ?? ''">
             @if (linha(); as l) { <span [class]="'curto tom-' + l.tom" aria-hidden="true" [animate.enter]="pronto ? 'surgindo' : ''" animate.leave="sumindo">{{ l.curto }}</span><span class="sr-only">{{ l.texto }}</span> }
@@ -107,6 +108,8 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
     }
     .pede-atencao, .pede-critico { --aba: 2.1rem; --andar: calc(560ms * var(--vivo)) cubic-bezier(0.3, 1.4, 0.5, 1); }
     :host(.pronto) article { --vivo: 1; }
+    /* A parte à vista da bandeja da rega */
+    article { --altura-da-bandeja: 3.9rem; }
     .aba {
       position: absolute;
       inset: 0 0 auto;
@@ -155,14 +158,19 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
       transition: opacity 220ms var(--curva);
     }
 
+    /* A carta do meio. No pé dela fica o lugar do retorno da rega, que é desenhado por cima */
     .topo {
       container-type: inline-size;
+      position: relative;
+      z-index: 1;
       display: grid;
       align-content: start;
-      padding: 0 1.2rem 0.5rem;
+      padding: 0 1.2rem 2.1rem;
       color: inherit;
       text-decoration: none;
-      border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
+      border-radius: var(--raio-bloco);
+      background: var(--painel);
+      box-shadow: var(--sombra-na-bandeja);
     }
     .topo:focus-visible { outline-offset: -3px; }
 
@@ -257,18 +265,30 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
       .situacao { gap: 0.25rem; font-size: 0.875rem; line-height: 1.7; }
     }
 
-    .acao { padding: 0.25rem 1.2rem 0.9rem; }
+    /* Começa atrás dos cantos redondos do bloco, para não aparecer um vão neles */
+    .acao { position: relative; margin-top: calc(-1 * var(--raio-bloco)); }
     .sem-irrigador {
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      min-height: 2.25rem;
+      height: calc(var(--raio-bloco) + var(--altura-da-bandeja));
+      padding: var(--raio-bloco) 1.2rem 0;
+      background: var(--painel-2);
       font-size: 0.875rem;
       color: var(--tinta-suave);
     }
     .sem-irrigador a { font-weight: 700; }
-    .retorno { position: relative; margin-top: 0.4rem; font-size: 0.8125rem; font-weight: 600; min-height: 1lh; }
-    .retorno > .curto { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Por cima do pé do bloco, logo acima da bandeja. Vazio, deixa o toque passar para o link do solo */
+    .retorno {
+      position: absolute;
+      z-index: 2;
+      inset: auto 1.2rem calc(var(--altura-da-bandeja) + 0.65rem);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      min-height: 1lh;
+      pointer-events: none;
+    }
+    .retorno > .curto { pointer-events: auto; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tom-bom { color: var(--bom); }
     .tom-critico { color: var(--critico); }
     .tom-atencao { color: var(--atencao); }
@@ -357,7 +377,7 @@ export class CartaoDeSolo {
     const i = this.irrigador();
     return i ? this.store.ultimoComando().get(i.id) : undefined;
   });
-  /** O que a linha reservada embaixo dos botões diz. */
+  /** O que a linha reservada logo acima da bandeja diz. */
   protected readonly linha = computed(() => {
     const i = this.irrigador();
     return i && linhaDaRega(i, `irrigador:${i.id}` in this.store.falhas(), this.ultimoComando(), this.umidade().total > 0, this.agora());
