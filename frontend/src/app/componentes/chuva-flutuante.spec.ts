@@ -37,7 +37,7 @@ describe('ChuvaFlutuante', () => {
           useValue: {
             previsao, regras: signal({ chuvaMinimaMm: 2, probabilidadeMinima: 60 }),
             agendamentos: signal([agendamento(1, 'Horta', emHoras(4)), agendamento(2, 'Estufas', emHoras(20))]),
-            nomeDoSetor: signal(new Map()), nomeDoSolo: signal(new Map()),
+            nomeDoSetor: signal(new Map()), nomeDoSolo: signal(new Map()), solos: signal([]), irrigadorPorSolo: signal(new Map()),
           },
         },
       ],

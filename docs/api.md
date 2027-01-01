@@ -49,7 +49,7 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
 ```json
 {
   "setores": [{ "id": 1, "nome": "Talhão Norte", "criadoEm": "2026-12-19T12:27:38Z" }],
-  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "limitesDeUmidade": null, "faixaDePh": null, "cultura": null, "limiteDiarioMinutos": null, "criadoEm": "2026-12-19T12:27:38Z" }],
+  "solos": [{ "id": 1, "nome": "Linha 1", "setorId": 1, "limitesDeUmidade": null, "faixaDePh": null, "cultura": null, "limiteDiarioMinutos": null, "consideraChuva": true, "criadoEm": "2026-12-19T12:27:38Z" }],
   "irrigadores": [{
     "id": "irrigador-01", "tipo": "Irrigador", "nome": "Irrigador 1", "soloId": 1, "online": true,
     "ligado": false, "desligaEm": null, "estadoInformadoEm": "2026-12-19T16:33:13Z",
@@ -84,14 +84,14 @@ O cadastro inteiro de uma vez, sem os aparelhos removidos. É o que o painel car
 
 O pedido diz quem fica no solo: um aparelho que estava em outro muda para este, e um que estava neste e não veio no pedido fica sem solo. Um solo aceita no máximo um irrigador e quantos sensores tiver, de umidade, de pH ou dos dois. Pode não ter nenhum aparelho.
 
-O corpo também aceita os limites próprios do solo:
+O corpo também aceita os limites próprios do solo e se ele espera a chuva:
 
 ```json
 {
   "nome": "Viveiro", "setorId": 1, "irrigadorId": null, "sensorIds": ["sensor-09", "ph-06"],
   "limitesDeUmidade": { "minima": 35, "critica": 20, "maxima": 60 },
   "faixaDePh": { "minimo": 6, "maximo": 7 },
-  "cultura": "Alface", "limiteDiarioMinutos": 45
+  "cultura": "Alface", "limiteDiarioMinutos": 45, "consideraChuva": false
 }
 ```
 
@@ -99,6 +99,7 @@ O corpo também aceita os limites próprios do solo:
 - `maxima` é opcional. Os outros números são obrigatórios quando o objeto vem no pedido.
 - `cultura` é só um nome, de até 40 caracteres. Não muda a regra: quem quer os limites de uma cultura pronta manda os números, que estão em `GET /api/configuracao`.
 - `limiteDiarioMinutos` vai de 1 a 1440. Sem ele, vale o padrão da fazenda.
+- `consideraChuva` diz se a chuva prevista adia a rega do solo. Sem ele, adia.
 - Responde `400` se a ordem não for crítica, mínima e máxima, se a umidade sair de 0 a 100 ou se o pH sair de 0 a 14.
 
 ### Irrigadores

@@ -40,7 +40,7 @@ type RascunhoDeSolo = Omit<PedidoDeSolo, 'limitesDeUmidade' | 'faixaDePh' | 'lim
 
 const soloVazio = (): RascunhoDeSolo => ({
   nome: '', setorId: null, irrigadorId: null, sensorIds: [], cultura: null,
-  limitesDeUmidade: null, faixaDePh: null, limiteDiario: null,
+  limitesDeUmidade: null, faixaDePh: null, limiteDiario: null, consideraChuva: true,
 });
 
 /**
@@ -199,6 +199,7 @@ export class PainelDoCadastro {
       limiteDiario: s.limiteDiarioMinutos === null ? null : { minutos: s.limiteDiarioMinutos },
       limitesDeUmidade: s.limitesDeUmidade && { ...s.limitesDeUmidade },
       faixaDePh: s.faixaDePh && { ...s.faixaDePh },
+      consideraChuva: s.consideraChuva,
     };
     this.abrir({ tipo: 'form-solo', id: s.id });
   }

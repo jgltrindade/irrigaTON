@@ -20,4 +20,16 @@ describe('chuva', () => {
     expect(efeitoNaRega(previsao(1.4, 90), REGRAS)).toContain('2 mm e 50% de chance');
     expect(efeitoNaRega(null, REGRAS)).toContain('por segurança');
   });
+
+  it('conta os solos que não esperam a chuva', () => {
+    const solos = (consideram: number, ignoram: number) =>
+      [...Array(consideram).fill({ consideraChuva: true }), ...Array(ignoram).fill({ consideraChuva: false })];
+    const chove = previsao(4.2, 70);
+    expect(efeitoNaRega(chove, REGRAS, solos(3, 0))).not.toContain('não esper');
+    expect(efeitoNaRega(chove, REGRAS, solos(3, 1))).toMatch(/adia a rega.* 1 solo não espera a chuva\.$/);
+    expect(efeitoNaRega(chove, REGRAS, solos(3, 2))).toMatch(/ 2 solos não esperam a chuva\.$/);
+    expect(efeitoNaRega(chove, REGRAS, solos(0, 2))).toBe('A regra rega normalmente: nenhum solo espera a chuva.');
+    // Sem chuva que baste, todos regam do mesmo jeito
+    expect(efeitoNaRega(previsao(1.4, 90), REGRAS, solos(3, 2))).not.toContain('não esper');
+  });
 });

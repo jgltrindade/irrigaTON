@@ -162,6 +162,7 @@ public static class EndpointsDeCadastro
         solo.FaixaDePh = pedido.FaixaDePh?.Faixa();
         solo.Cultura = string.IsNullOrWhiteSpace(pedido.Cultura) ? null : pedido.Cultura.Trim();
         solo.LimiteDiarioMinutos = pedido.LimiteDiarioMinutos;
+        solo.ConsideraChuva = pedido.ConsideraChuva;
         if (criado) db.Solos.Add(solo);
 
         foreach (var irrigador in irrigadores)

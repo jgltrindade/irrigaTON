@@ -115,6 +115,35 @@ public class MotorDeDecisaoTestes
     }
 
     [Fact]
+    public void Solo_que_nao_considera_a_chuva_rega_mesmo_com_ela_prevista_e_diz_por_que()
+    {
+        var v = Decidir(Irrigador(Sensor(25)) with { ConsideraChuva = false }, ComChuva);
+
+        Assert.True(v.Regar);
+        Assert.Equal(MotivoDaDecisao.SoloSeco, v.Motivo);
+        Assert.Equal("umidade de 25%, e este solo não considera a previsão de chuva: 10 s para chegar a 40%", v.Descricao);
+    }
+
+    [Fact]
+    public void Solo_que_nao_considera_a_chuva_nao_depende_de_haver_previsao()
+    {
+        var v = Decidir(Irrigador(Sensor(25)) with { ConsideraChuva = false }, null);
+
+        Assert.True(v.Regar);
+        Assert.Equal(MotivoDaDecisao.SoloSeco, v.Motivo);
+    }
+
+    [Fact]
+    public void Nao_considerar_a_chuva_nao_muda_o_resto_da_regra()
+    {
+        var umido = Irrigador(Sensor(35)) with { ConsideraChuva = false };
+        Assert.Equal(MotivoDaDecisao.UmidadeAdequada, Decidir(umido, ComChuva).Motivo);
+
+        var noLimite = Irrigador(Sensor(25)) with { ConsideraChuva = false, RegadoHojeSegundos = 120 * 60 };
+        Assert.Equal(MotivoDaDecisao.LimiteDiario, Decidir(noLimite, ComChuva).Motivo);
+    }
+
+    [Fact]
     public void Umidade_critica_rega_mesmo_com_chuva_prevista()
     {
         var v = Decidir(Irrigador(Sensor(10)), ComChuva);
@@ -366,6 +395,19 @@ public class MotorDeDecisaoTestes
 
         Assert.False(v.Regar);
         Assert.Equal(MotivoDaDecisao.ChuvaPrevista, v.Motivo);
+    }
+
+    [Fact]
+    public void Agendamento_nao_pula_por_chuva_num_solo_que_nao_a_considera()
+    {
+        var v = Agendado(Irrigador(Sensor(25)) with { ConsideraChuva = false }, ComChuva);
+
+        Assert.True(v.Regar);
+        Assert.Equal(MotivoDaDecisao.Agendado, v.Motivo);
+        Assert.Equal("rega agendada: umidade de 25%, e este solo não considera a previsão de chuva", v.Descricao);
+
+        // Úmido, continua pulando
+        Assert.False(Agendado(Irrigador(Sensor(45)) with { ConsideraChuva = false }, ComChuva).Regar);
     }
 
     [Fact]

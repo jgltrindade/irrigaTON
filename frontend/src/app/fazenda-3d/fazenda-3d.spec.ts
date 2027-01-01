@@ -10,7 +10,7 @@ import { Fazenda3d, GrupoDaFazenda } from './fazenda-3d';
 
 const AGORA = Date.parse('2026-12-19T12:00:00Z');
 const solo = (id: number, nome: string, setorId: number | null, mais: Partial<Solo> = {}) =>
-  ({ id, nome, setorId, cultura: null, limitesDeUmidade: null, faixaDePh: null, limiteDiarioMinutos: null, ...mais }) as Solo;
+  ({ id, nome, setorId, cultura: null, limitesDeUmidade: null, faixaDePh: null, limiteDiarioMinutos: null, consideraChuva: true, ...mais }) as Solo;
 const sensor = (id: string, soloId: number, mais: Partial<Sensor>) =>
   ({ tipo: 'Sensor', mede: 'Umidade', id, nome: id, soloId, online: true, criadoEm: '2026-12-01T12:00:00Z', ultimaLeituraEm: new Date(AGORA - 5000).toISOString(), ultimaUmidade: null, ultimoPh: null, ...mais }) as Sensor;
 const irrigador = (id: string, soloId: number) =>

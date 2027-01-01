@@ -3,7 +3,7 @@ import { LIMITES_PADRAO, descreverUmidade, erroNaUmidade, erroNoPh, limitesDe } 
 import { Solo } from './modelos';
 
 const solo = (extra: Partial<Solo>): Solo =>
-  ({ id: 1, nome: 'Solo', setorId: null, limitesDeUmidade: null, faixaDePh: null, cultura: null, limiteDiarioMinutos: null, criadoEm: '', ...extra });
+  ({ id: 1, nome: 'Solo', setorId: null, limitesDeUmidade: null, faixaDePh: null, cultura: null, limiteDiarioMinutos: null, consideraChuva: true, criadoEm: '', ...extra });
 
 describe('limites do solo', () => {
   it('quem não define os próprios segue o padrão, e umidade e pH são independentes', () => {

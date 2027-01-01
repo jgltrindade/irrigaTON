@@ -9,7 +9,7 @@ import { Relogio } from '../dados/relogio';
 import { PaginaFazenda } from './pagina-fazenda';
 
 const solo = (id: number, nome: string, setorId: number | null) =>
-  ({ id, nome, setorId, cultura: null, limitesDeUmidade: null, faixaDePh: null, limiteDiarioMinutos: null }) as Solo;
+  ({ id, nome, setorId, cultura: null, limitesDeUmidade: null, faixaDePh: null, limiteDiarioMinutos: null, consideraChuva: true }) as Solo;
 
 describe('PaginaFazenda', () => {
   beforeEach(() => {

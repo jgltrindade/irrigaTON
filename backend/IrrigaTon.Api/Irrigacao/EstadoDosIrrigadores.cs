@@ -49,7 +49,8 @@ public static class EstadoDosIrrigadores
                 ultimasRegas.TryGetValue(i.Id, out var rega) ? rega : null,
                 solo?.LimitesDeUmidade,
                 solo?.LimiteDiarioMinutos,
-                solo is null ? 0 : regadoHoje.GetValueOrDefault(solo.Id));
+                solo is null ? 0 : regadoHoje.GetValueOrDefault(solo.Id),
+                solo?.ConsideraChuva ?? true);
         });
     }
 

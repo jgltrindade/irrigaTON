@@ -34,6 +34,11 @@ public class Solo
     /// <summary>Quanto a regra pode regar este solo por dia. Nulo quando usa o padrão da fazenda.</summary>
     public int? LimiteDiarioMinutos { get; set; }
 
+    /// <summary>
+    /// Se a chuva prevista adia a rega deste solo. Desligado para estufas, vasos e outros lugares aonde a chuva não chega.
+    /// </summary>
+    public bool ConsideraChuva { get; set; } = true;
+
     public DateTime CriadoEm { get; init; }
 }
 

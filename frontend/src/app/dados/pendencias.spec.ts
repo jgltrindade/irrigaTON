@@ -10,7 +10,7 @@ const iso = (segundosAtras: number) => new Date(agora - segundosAtras * 1000).to
 const numero = (letra: string) => letra.charCodeAt(0) - 96;
 
 function solos(...letras: string[]): Solo[] {
-  return letras.map((l) => ({ id: numero(l), nome: `Solo ${l}`, setorId: 1, limitesDeUmidade: null, faixaDePh: null, cultura: null, limiteDiarioMinutos: null, criadoEm: iso(9999) }));
+  return letras.map((l) => ({ id: numero(l), nome: `Solo ${l}`, setorId: 1, limitesDeUmidade: null, faixaDePh: null, cultura: null, limiteDiarioMinutos: null, consideraChuva: true, criadoEm: iso(9999) }));
 }
 
 /** O irrigador "a" fica no solo "a". */

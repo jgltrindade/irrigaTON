@@ -53,6 +53,7 @@ const prontos = (nome: string | null) => {
   const cultura = culturas.find((c) => c.nome === nome);
   return cultura ? { limitesDeUmidade: { ...cultura.umidade }, faixaDePh: { ...cultura.ph } } : { limitesDeUmidade: null, faixaDePh: null };
 };
+const SEM_OLHAR_A_CHUVA = 'e este solo não considera a previsão de chuva';
 const SEM_CULTURA = { cultura: null, limitesDeUmidade: null, faixaDePh: null };
 
 const configuracao: Configuracao = {
@@ -262,7 +263,7 @@ export class FazendaSimulada {
       const limites = s.limites ? { limitesDeUmidade: { ...s.limites.umidade }, faixaDePh: s.limites.ph } : prontos(s.cultura);
       this.solos.push({
         id, nome: s.nome, setorId: s.setor === null ? null : setorDe.get(s.setor)!, cultura: s.cultura, ...limites,
-        limiteDiarioMinutos: s.limiteDiarioMinutos ?? null, criadoEm,
+        limiteDiarioMinutos: s.limiteDiarioMinutos ?? null, consideraChuva: s.consideraChuva ?? true, criadoEm,
       });
       this.areas.set(id, novaArea(s.terra.umidade, s.terra.secagem, s.terra.ph, s.terra.piso));
       if (s.irrigador) cadastrarIrrigador(s.irrigador, id);
@@ -465,6 +466,10 @@ export class FazendaSimulada {
     return { valor, sensores: validas.length, texto };
   }
 
+  private consideraChuva(i: Irrigador) {
+    return this.solos.find((s) => s.id === i.soloId)?.consideraChuva ?? true;
+  }
+
   private chuvaPrevista() {
     const p = this.previsao;
     return p.chuvaMm >= regras.chuvaMinimaMm && (p.probabilidadeMaxima ?? 100) >= regras.probabilidadeMinima;
@@ -503,6 +508,7 @@ export class FazendaSimulada {
 
     const { segundos, texto } = this.tempoDeRega(u.valor, limites, restante);
     if (u.valor < critica) return sim('UmidadeCritica', `${u.texto} é crítica, sem olhar a previsão: ${texto}`, segundos, u);
+    if (!this.consideraChuva(i)) return sim('SoloSeco', `${u.texto}, ${SEM_OLHAR_A_CHUVA}: ${texto}`, segundos, u);
     if (this.chuvaPrevista()) return nao('ChuvaPrevista', `${u.texto}, mas ${this.textoDaChuva()}`, u);
     return sim('SoloSeco', `${u.texto} e sem chuva prevista: ${texto}`, segundos, u);
   }
@@ -534,6 +540,9 @@ export class FazendaSimulada {
     const { minima, critica } = this.limitesDoIrrigador(i);
     if (u.valor >= minima) {
       return nao('UmidadeAdequada', `rega agendada pulada: ${u.texto} não está abaixo de ${numero(minima)}%`, u);
+    }
+    if (u.valor >= critica && !this.consideraChuva(i)) {
+      return sim('Agendado', `rega agendada: ${u.texto}, ${SEM_OLHAR_A_CHUVA}`, duracao, u);
     }
     if (u.valor >= critica && this.chuvaPrevista()) {
       return nao('ChuvaPrevista', `rega agendada pulada: ${u.texto}, mas ${this.textoDaChuva()}`, u);
@@ -855,9 +864,10 @@ export class FazendaSimulada {
     if (erroDoLimite) return invalido({ limiteDiarioMinutos: erroDoLimite });
 
     const solo: Solo = atual ?? {
-      id: this.proximoId.solo++, nome, setorId: null, ...SEM_CULTURA, limiteDiarioMinutos: null, criadoEm: iso(t),
+      id: this.proximoId.solo++, nome, setorId: null, ...SEM_CULTURA, limiteDiarioMinutos: null, consideraChuva: true, criadoEm: iso(t),
     };
-    Object.assign(solo, { nome, setorId: setor.id, limitesDeUmidade, faixaDePh, cultura: plantado, limiteDiarioMinutos });
+    const consideraChuva = (dados['consideraChuva'] ?? true) as boolean;
+    Object.assign(solo, { nome, setorId: setor.id, limitesDeUmidade, faixaDePh, cultura: plantado, limiteDiarioMinutos, consideraChuva });
     if (!atual) {
       this.solos.push(solo);
       this.areas.set(solo.id, novaArea(34 + ruido(6), 0.7 + Math.random() * 0.5, 6 + ruido(0.6)));

@@ -34,6 +34,8 @@ export interface SoloDeExemplo {
   /** Para as culturas que não vêm prontas. As prontas trazem os seus. */
   limites?: { umidade: LimitesDeUmidade; ph: FaixaDePh | null };
   limiteDiarioMinutos?: number;
+  /** Falso nas estufas: a chuva não chega à terra delas. */
+  consideraChuva?: boolean;
   terra: {
     umidade: number;
     /** 1 seca uns 3% por minuto. */
@@ -66,28 +68,28 @@ export const SETORES = [ESTUFAS, HORTA, VARZEA, CAFE];
 export const SOLOS: SoloDeExemplo[] = [
   // Tudo em ordem: umidade e pH medidos, e a regra regando
   {
-    nome: 'Estufa do tomate', setor: ESTUFAS, cultura: 'Tomate',
+    nome: 'Estufa do tomate', setor: ESTUFAS, cultura: 'Tomate', consideraChuva: false,
     terra: { umidade: 42, secagem: 0.9, ph: 6.2 },
     irrigador: gotejo('tomate', 'Gotejo do tomate', 28, 2600),
     sensores: [umidade('tomate-porta', 'Sensor da porta'), umidade('tomate-fundo', 'Sensor do fundo'), ph('tomate', 'pH do tomate')],
   },
   // pH alto: a água do poço é calcária
   {
-    nome: 'Estufa do pimentão', setor: ESTUFAS, cultura: 'Pimentão',
+    nome: 'Estufa do pimentão', setor: ESTUFAS, cultura: 'Pimentão', consideraChuva: false,
     terra: { umidade: 46, secagem: 1.1, ph: 7.4 },
     irrigador: gotejo('pimentao', 'Gotejo do pimentão', 24, 2300),
     sensores: [umidade('pimentao', 'Sensor do pimentão'), ph('pimentao', 'pH do pimentão')],
   },
   // Só umidade
   {
-    nome: 'Bancada do morango', setor: ESTUFAS, cultura: 'Morango',
+    nome: 'Bancada do morango', setor: ESTUFAS, cultura: 'Morango', consideraChuva: false,
     terra: { umidade: 50, secagem: 0.7, ph: 6 },
     irrigador: gotejo('morango', 'Gotejo do morango', 12, 1500),
     sensores: [umidade('morango-cima', 'Sensor de cima'), umidade('morango-baixo', 'Sensor de baixo')],
   },
   // Só mede: as bandejas são regadas à mão
   {
-    nome: 'Viveiro de mudas', setor: ESTUFAS, cultura: 'Mudas variadas',
+    nome: 'Viveiro de mudas', setor: ESTUFAS, cultura: 'Mudas variadas', consideraChuva: false,
     limites: { umidade: { minima: 45, critica: 30, maxima: 75 }, ph: null },
     terra: { umidade: 60, secagem: 0.04, ph: 6, piso: 50 },
     sensores: [umidade('viveiro', 'Sensor das bandejas'), ph('viveiro', 'pH das bandejas')],
