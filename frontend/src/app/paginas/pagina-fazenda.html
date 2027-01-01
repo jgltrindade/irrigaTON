@@ -12,7 +12,8 @@
     <main class="vazio"><p>Carregando a fazenda.</p></main>
   }
 } @else {
-  <main class="fazenda">
+  @let em3d = vista.vista() === '3d';
+  <main class="fazenda" [class.em-3d]="em3d">
     <!-- Título e setores como abas -->
     <div class="cabeca" #cabeca>
       <h1>Fazenda</h1>
@@ -22,16 +23,17 @@
           <button type="button" [class.ativo]="aba() === a.id" [attr.aria-pressed]="aba() === a.id" (click)="abrirAba(a.id, $event.currentTarget)">{{ a.nome }}</button>
         }
       </div>
+      <app-troca-de-vista-da-fazenda (click)="voltarAoComeco()" />
     </div>
 
     <!-- O resumo em duas partes iguais: o que precisa de alguém e quem rega. Uma embaixo da outra numa coluna só,
          lado a lado no computador -->
     <div class="resumo" role="group" aria-label="Resumo da fazenda">
-      <app-avisos-da-fazenda class="avisos" [solos]="contagem().pendentes" [offline]="contagem().offline"
+      <app-avisos-da-fazenda class="avisos" [solos]="contagem().pendentes" [offline]="contagem().offline" [compacta]="em3d"
                              (filtrar)="filtro.set($event)" />
 
       <!-- Quem rega, com o mesmo desenho da linha dos avisos. Os offline já estão nos avisos -->
-      <div class="rega" [class.ativo]="filtro() === 'regando'">
+      <div class="rega" [class.ativo]="filtro() === 'regando'" [class.parada]="!contagem().regando">
         <button type="button" class="quem" [attr.aria-pressed]="filtro() === 'regando'"
                 (click)="alternar('regando')" [disabled]="!contagem().regando && filtro() !== 'regando'">
           <span class="bola" [class.agua]="contagem().regando" aria-hidden="true">
@@ -39,7 +41,7 @@
           </span>
           <span class="texto">
             @if (contagem().regando; as n) {
-              <strong>Regando agora <span class="conta azul">{{ n }}</span></strong>
+              <strong><span class="frase">Regando agora</span> <span class="conta azul">{{ n }}</span></strong>
             } @else {
               <strong>Nada regando agora</strong>
             }
@@ -66,44 +68,54 @@
     }
 
     <div class="corpo">
-      <div class="setores" #setores>
-        @for (g of grupos(); track g.id) {
-          <section class="setor" [attr.aria-labelledby]="'setor-' + g.id">
-            <header>
-              <h2 [id]="'setor-' + g.id">{{ g.nome }}</h2>
-              <span class="conta">{{ plural(g.total, 'solo', 'solos') }}</span>
-              @if (g.agua; as agua) { <span class="conta" title="Água que o setor recebeu hoje">Hoje {{ agua }}</span> }
-              @if (g.id !== null && g.rega) {
-                <app-botoes-de-rega class="do-setor" [setorId]="g.id" [nome]="'o setor ' + g.nome" [comFalha]="false" />
-              }
-            </header>
-
-            @if (g.solos.length) {
-              <ul class="blocos">
-                @for (s of g.solos; track s.id) {
-                  <li>
-                    <app-cartao-de-solo
-                      [solo]="s"
-                      [irrigador]="store.irrigadorPorSolo().get(s.id) ?? null"
-                      [sensoresDoSolo]="store.sensoresPorSolo().get(s.id) ?? []"
-                      [agora]="agora()"
-                      [validadeMs]="store.validadeMs()"
-                      [limites]="store.limitesPorSolo().get(s.id)!"
-                      [pendencias]="pendenciasPorSolo().get(s.id) ?? []" />
-                  </li>
+      @if (em3d) {
+        <div class="palco" #setores>
+          @defer (on immediate) {
+            <app-fazenda-3d [grupos]="todosOsGrupos()" [acesos]="acesos()" [foco]="aba()" (verTudo)="mostrarTodosOsSetores()" />
+          } @error {
+            <div class="sem-resultado"><p>Não deu para abrir a vista em 3D. Confira a conexão e recarregue a página.</p></div>
+          }
+        </div>
+      } @else {
+        <div class="setores" #setores>
+          @for (g of grupos(); track g.id) {
+            <section class="setor" [attr.aria-labelledby]="'setor-' + g.id">
+              <header>
+                <h2 [id]="'setor-' + g.id">{{ g.nome }}</h2>
+                <span class="conta">{{ plural(g.total, 'solo', 'solos') }}</span>
+                @if (g.agua; as agua) { <span class="conta" title="Água que o setor recebeu hoje">Hoje {{ agua }}</span> }
+                @if (g.id !== null && g.rega) {
+                  <app-botoes-de-rega class="do-setor" [setorId]="g.id" [nome]="'o setor ' + g.nome" [comFalha]="false" />
                 }
-              </ul>
-            } @else {
-              <p class="suave">Nenhum solo neste setor. Crie um, ou mude um para cá, no <a routerLink="/cadastro">Cadastro</a>.</p>
-            }
-          </section>
-        } @empty {
-          <div class="sem-resultado">
-            <p>Nenhum solo aparece com esse filtro.</p>
-            <button type="button" class="botao" (click)="filtro.set('todos'); aba.set('todos')">Mostrar todos</button>
-          </div>
-        }
-      </div>
+              </header>
+
+              @if (g.solos.length) {
+                <ul class="blocos">
+                  @for (s of g.solos; track s.id) {
+                    <li>
+                      <app-cartao-de-solo
+                        [solo]="s"
+                        [irrigador]="store.irrigadorPorSolo().get(s.id) ?? null"
+                        [sensoresDoSolo]="store.sensoresPorSolo().get(s.id) ?? []"
+                        [agora]="agora()"
+                        [validadeMs]="store.validadeMs()"
+                        [limites]="store.limitesPorSolo().get(s.id)!"
+                        [pendencias]="pendenciasPorSolo().get(s.id) ?? []" />
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="suave">Nenhum solo neste setor. Crie um, ou mude um para cá, no <a routerLink="/cadastro">Cadastro</a>.</p>
+              }
+            </section>
+          } @empty {
+            <div class="sem-resultado">
+              <p>Nenhum solo aparece com esse filtro.</p>
+              <button type="button" class="botao" (click)="filtro.set('todos'); aba.set('todos')">Mostrar todos</button>
+            </div>
+          }
+        </div>
+      }
 
       <aside>
         <!-- No celular, o tempo fica no botão flutuante (app-chuva-flutuante) -->

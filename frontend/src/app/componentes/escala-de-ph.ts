@@ -6,7 +6,7 @@ import { FaixaDePh } from '../dados/modelos';
 const DE = 4;
 const ATE = 9;
 /** As cores do papel indicador, cada uma no seu pH. */
-const CORES: [number, string][] = [
+export const CORES_DO_PH: [number, string][] = [
   [4, '#ec8a3c'], [5.1, '#efc044'], [6, '#b9cc4c'], [7, '#5cb466'], [8, '#3a9d9b'], [9, '#3f72c6'],
 ];
 
@@ -106,7 +106,7 @@ export class EscalaDePh {
 
   // O papel passa 0,6 rem de cada lado da escala
   protected readonly papel = computed(() => `linear-gradient(90deg, ${
-    CORES.map(([ph, cor]) => `${cor} calc(0.6rem + (100% - 1.2rem) * ${this.onde(ph) / 100})`).join(', ')})`);
+    CORES_DO_PH.map(([ph, cor]) => `${cor} calc(0.6rem + (100% - 1.2rem) * ${this.onde(ph) / 100})`).join(', ')})`);
 
   protected readonly faixaNaEscala = computed(() => {
     const inicio = this.onde(this.faixa().minimo);

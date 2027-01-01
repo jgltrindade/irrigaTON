@@ -1,4 +1,5 @@
-import { daquiAQuanto } from '../dados/formatos';
+import { daquiAQuanto, formatarNumero } from '../dados/formatos';
+import { Limites } from '../dados/limites';
 import { MediaDosSensores, irrigadorLigado } from '../dados/mesclagem';
 import { Comando, FaixaDePh, Irrigador, LimitesDeUmidade } from '../dados/modelos';
 import { formatarDuracao } from './botoes-de-rega';
@@ -53,6 +54,40 @@ export function descreverSensores(u: MediaDosSensores): string {
   if (u.total === 0) return 'Nenhum sensor associado';
   if (u.usados === u.total) return u.total === 1 ? 'Leitura de 1 sensor' : `Média de ${u.total} sensores`;
   return `${u.usados} de ${u.total} sensores com leitura`;
+}
+
+/** Uma medida do solo pronta para mostrar. `falta` diz quando nem todo sensor entrou na conta. */
+export interface MedidaDoSolo { rotulo: string; valor: string; situacao: SituacaoDaMedida; falta: string | null }
+
+/** O que o solo tem de sensor, na ordem: umidade e pH. */
+export function medidasDoSolo(umidade: MediaDosSensores, ph: MediaDosSensores, limites: Limites): MedidaDoSolo[] {
+  const juntas = umidade.total > 0 && ph.total > 0;
+  // Com uma medida só, quantos sensores leram vai na nota ao lado
+  const falta = (m: MediaDosSensores) => (juntas && m.usados > 0 && m.usados < m.total ? descreverSensores(m) : null);
+  return [
+    ...(umidade.total ? [{
+      rotulo: 'Umidade',
+      valor: umidade.valor === null ? '—' : `${formatarNumero(umidade.valor)}%`,
+      situacao: situacaoDaUmidade(umidade.valor, limites.umidade),
+      falta: falta(umidade),
+    }] : []),
+    ...(ph.total ? [{
+      rotulo: 'pH do solo',
+      valor: ph.valor === null ? '—' : formatarNumero(ph.valor),
+      situacao: situacaoDoPh(ph.valor, limites.ph),
+      falta: falta(ph),
+    }] : []),
+  ];
+}
+
+/** O que ocupa a outra metade quando o solo não tem as duas medidas. */
+export function notaDoSolo(umidade: MediaDosSensores, ph: MediaDosSensores, temIrrigador: boolean): string | null {
+  if (umidade.total && ph.total) return null;
+  if (umidade.total) return descreverSensores(umidade);
+  if (!temIrrigador) return ph.total ? 'Sem sensor de umidade.' : 'Nenhum sensor associado.';
+  return ph.total
+    ? 'Sem sensor de umidade: a regra não rega.'
+    : 'Nenhum sensor associado: só rega por agendamento ou por você.';
 }
 
 const QUEM = { Manual: 'Você pediu', Regra: 'A regra pediu', Agendamento: 'Um agendamento pediu' } as const;

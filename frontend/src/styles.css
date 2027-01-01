@@ -44,6 +44,13 @@
   --jato: #d6ebff;            /* os fios e os respingos dos jatos, claros sobre a grama */
   --bolha: #ffffff;
 
+  /* A fazenda em 3D: a água embaixo de cada bloco, mais funda quanto maior a umidade, e a base dos setores */
+  --agua-rasa: #9fc9f5;
+  --agua-cheia: #1560c4;
+  --sem-dado: #b9bec9;
+  --lado-da-base: #b9bfcc;
+  --sombra-do-chao: #15171c;
+
   /* As plantas das culturas (plantas.ts), sobre a grama do cubo */
   --canteiro: #8a6a4e;
   --planta-folha: #2f8f46;
@@ -129,6 +136,11 @@
   --mangueira: #7d8592;
   --gotejador: #a3a9b5;
   --bolha: rgb(190 218 255 / 0.72);
+  --agua-rasa: #6d93bd;
+  --agua-cheia: #2f7fe6;
+  --sem-dado: #4a505c;
+  --lado-da-base: #07080a;
+  --sombra-do-chao: #000000;
   --canteiro: #4f3d2e;
   --planta-folha: #4fa862;
   --planta-folha-clara: #83cf78;
@@ -190,6 +202,53 @@ html:has(app-pagina-fazenda) {
 @media (max-width: 600px) {
   html:has(app-pagina-fazenda, app-pagina-cadastro) {
     scroll-padding-top: 7.5rem;
+  }
+}
+
+/* A Fazenda em 3D vai até as bordas da janela. 100vw conta a barra de rolagem, e a sobra não pode alargar a página */
+html:has(.fazenda.em-3d) app-root {
+  overflow-x: clip;
+}
+
+/* A Fazenda em 3D numa coluna só: a página cabe na tela e não rola, para o dedo ser todo da cena. Num celular deitado
+   não sobra altura para ela, e a página rola como sempre */
+@media (max-width: 840px) and (min-height: 521px) {
+  html:has(.fazenda.em-3d) :is(body, app-root) {
+    min-height: 100svh;
+  }
+
+  html:has(.fazenda.em-3d) :is(.coluna, .conteudo, app-pagina-fazenda) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  html:has(.fazenda.em-3d) .coluna {
+    min-height: 100svh;
+  }
+
+  html:has(.fazenda.em-3d) :is(.conteudo, app-pagina-fazenda, .fazenda) {
+    flex: 1;
+    padding-bottom: 0;
+  }
+}
+
+/* A ficha do solo aberto, na vista em 3D, fica no pé da tela: o que flutua ali dá lugar a ela */
+app-chuva-flutuante,
+.pe {
+  transition: opacity 200ms, visibility 200ms;
+}
+
+@media (max-width: 840px) {
+  html:has(app-ficha-do-solo) app-chuva-flutuante {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  html:has(app-ficha-do-solo) .pe {
+    visibility: hidden;
+    opacity: 0;
   }
 }
 
