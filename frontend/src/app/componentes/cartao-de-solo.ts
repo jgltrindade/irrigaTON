@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, ElementRef, afterNextRender, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FazendaStore } from '../dados/fazenda.store';
 import { formatarNumero } from '../dados/formatos';
@@ -32,7 +32,7 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
   template: `
     <article [class]="classes()" [style.--cheio]="cheio()">
       <a class="topo" [routerLink]="['/solos', solo().id]">
-        @if (pendencias().length) { <app-aba-de-avisos class="aba" [avisos]="pendencias()" /> }
+        <app-aba-de-avisos class="aba" [avisos]="pendencias()" />
         <!-- O cubo é enfeite: o número ao lado do nome diz a mesma coisa -->
         <span class="palco">
           <span class="agua" aria-hidden="true">
@@ -67,7 +67,7 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
           <app-botoes-de-rega [irrigadorId]="i.id" [nome]="solo().nome" [online]="i.online" [comFalha]="false" />
           <!-- Uma linha só, reservada, para o bloco não crescer quando o retorno aparece. O leitor de tela ouve o texto inteiro -->
           <p class="retorno" role="status" [title]="linha()?.texto ?? ''">
-            @if (linha(); as l) { <span [class]="'curto tom-' + l.tom" aria-hidden="true" animate.leave="sumindo">{{ l.curto }}</span><span class="sr-only">{{ l.texto }}</span> }
+            @if (linha(); as l) { <span [class]="'curto tom-' + l.tom" aria-hidden="true" [animate.enter]="pronto ? 'surgindo' : ''" animate.leave="sumindo">{{ l.curto }}</span><span class="sr-only">{{ l.texto }}</span> }
           </p>
         } @else {
           <p class="sem-irrigador">
@@ -98,15 +98,21 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
     }
 
     /* A aba de quem precisa de alguém. O palco é recortado para ela aparecer, sem mudar de tamanho. */
-    .pede-atencao { --aba: 2.1rem; --cor-da-aba: var(--aba-atencao); }
-    .pede-critico { --aba: 2.1rem; --cor-da-aba: var(--aba-critico); }
+    article {
+      /* 0 ou 1, vezes a duração do que a aba faz: ao entrar na tela, ela já aparece no lugar */
+      --vivo: 0;
+      --aba: 0px;
+      /* O recorte do palco e a sombra dele andam juntos: ao abrir, passam um pouco do ponto e voltam */
+      --andar: calc(440ms * var(--vivo)) cubic-bezier(0.45, 0, 0.15, 1);
+    }
+    .pede-atencao, .pede-critico { --aba: 2.1rem; --andar: calc(560ms * var(--vivo)) cubic-bezier(0.3, 1.4, 0.5, 1); }
+    :host(.pronto) article { --vivo: 1; }
     .aba {
       position: absolute;
       inset: 0 0 auto;
-      height: var(--aba);
+      height: 2.1rem;
       padding: 0 1.2rem;
       color: var(--tinta);
-      background: var(--cor-da-aba);
       /* Continua por trás dos cantos redondos do palco, sem emenda */
       box-sizing: content-box;
       padding-bottom: var(--raio-bloco);
@@ -116,7 +122,9 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
     .aba::after {
       content: '';
       position: absolute;
-      inset: calc(var(--aba) + 1px) 0 auto;
+      inset: 1px 0 auto;
+      transform: translateY(var(--aba));
+      transition: transform var(--andar);
       height: calc(var(--raio-bloco) * 2);
       border-radius: var(--raio-bloco) var(--raio-bloco) 0 0;
       box-shadow: var(--sombra-na-aba);
@@ -134,7 +142,7 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
     /* Um pouco de água desde o primeiro segundo, para a caixa já parecer enchendo.
        O relógio anda de segundo em segundo; a transição linear de 1 s liga um passo ao outro. */
     .regando .agua {
-      height: calc((100% - var(--aba, 0px)) * (0.05 + var(--cheio, 0) * 0.0095));
+      height: calc((100% - var(--aba)) * (0.05 + var(--cheio, 0) * 0.0095));
       transition: height 1s linear;
     }
     /* A superfície (app-superficie-da-agua) aparece com a rega e some depois que a água escoa */
@@ -172,8 +180,8 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
       border-bottom: 1px solid var(--linha);
       background: var(--painel);
       /* Quando a rega acaba, o fundo azul espera a água escoar antes de voltar ao do bloco */
-      transition: background-color 600ms var(--curva) 1.4s, clip-path 420ms var(--curva);
-      clip-path: inset(var(--aba, 0px) 0 0 round var(--raio-bloco) var(--raio-bloco) 0 0);
+      transition: background-color 600ms var(--curva) 1.4s, clip-path var(--andar);
+      clip-path: inset(var(--aba) 0 0 round var(--raio-bloco) var(--raio-bloco) 0 0);
     }
     .palco app-cubo-de-terra { width: 12rem; margin: 0 auto; }
     .regando .palco {
@@ -240,6 +248,7 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
 
     /* O que está no palco, e não ele: transparente, a aba apareceria por trás */
     .offline .medidas, .offline .palco > *, .offline .nome { opacity: 0.55; }
+    .medidas, .nome, .palco app-cubo-de-terra { transition: opacity calc(420ms * var(--vivo)); }
 
     /* No bloco mais estreito, com três por linha, "Adequado" e "Sem leitura" ainda cabem numa linha */
     @container (max-width: 270px) {
@@ -266,7 +275,7 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
     .tom-andamento { color: var(--agua); }
 
     @media (prefers-reduced-motion: reduce) {
-      .agua, .regando .agua, .palco { transition: none; }
+      .agua, .regando .agua, .palco, .aba::after { transition: none; }
     }
 
     /* Em uma coluna só, o bloco não precisa reservar altura */
@@ -287,6 +296,18 @@ export class CartaoDeSolo {
   readonly limites = input(LIMITES_PADRAO);
   /** O que este solo pede, do mais grave para o menos. */
   readonly pendencias = input<readonly Pendencia[]>([]);
+
+  /** Depois da primeira vez na tela: o que já estava lá não chega animado. */
+  protected pronto = false;
+
+  constructor() {
+    const el: HTMLElement = inject(ElementRef).nativeElement;
+    afterNextRender(() => {
+      this.pronto = true;
+      // Dois quadros: no primeiro, o navegador ainda pode partir do bloco sem a aba
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('pronto')));
+    });
+  }
 
   protected readonly umidade = computed(() => umidadeMedia(this.sensoresDoSolo(), this.agora(), this.validadeMs()));
   protected readonly ph = computed(() => phMedio(this.sensoresDoSolo(), this.agora(), this.validadeMs()));

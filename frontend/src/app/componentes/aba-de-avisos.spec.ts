@@ -28,7 +28,8 @@ describe('AbaDeAvisos', () => {
     const f = TestBed.createComponent(AbaDeAvisos);
     f.componentRef.setInput('avisos', lista);
     await f.whenStable();
-    return f.nativeElement as HTMLElement;
+    const el = f.nativeElement as HTMLElement;
+    return Object.assign(el, { trocar: async (nova: Pendencia[]) => { f.componentRef.setInput('avisos', nova); await f.whenStable(); } });
   }
 
   it('escreve os motivos em sequência, e o leitor de tela ouve todos', async () => {
@@ -36,6 +37,26 @@ describe('AbaDeAvisos', () => {
     expect(el.querySelector('.motivos')!.textContent!.trim()).toBe('Solo seco, sem resposta, pH alto');
     expect(el.querySelector('.sr-only')!.textContent).toBe('Precisa de você: Solo seco, sem resposta, pH alto. ');
     expect(el.querySelector('.conta')).toBeNull();
+  });
+
+  it('ao fechar, guarda os últimos motivos; ao abrir de novo, mostra os novos', async () => {
+    const el = await montar([]);
+    expect(el.classList.contains('aberta')).toBe(false);
+    await el.trocar(avisos('Solo seco'));
+    expect(el.classList.contains('aberta')).toBe(true);
+    await el.trocar([]);
+    expect(el.classList.contains('aberta')).toBe(false);
+    expect(el.querySelector('.motivos')!.textContent!.trim()).toBe('Solo seco');
+    await el.trocar(avisos('Sem resposta'));
+    expect(el.querySelector('.motivos')!.textContent!.trim()).toBe('Sem resposta');
+  });
+
+  it('quem fica continua o mesmo elemento, e a vírgula sai quando ele vira o primeiro', async () => {
+    const el = await montar(avisos('Solo seco', 'Sem resposta'));
+    const segundo = el.querySelectorAll('.motivo')[1];
+    await el.trocar(avisos('Sem resposta'));
+    expect(el.querySelector('.motivo')).toBe(segundo);
+    expect(segundo.textContent).toBe('Sem resposta');
   });
 
   it('dois sensores parados são um motivo só', async () => {

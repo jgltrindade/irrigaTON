@@ -53,7 +53,7 @@
             </form>
             <!-- Uma linha só, reservada, como nos cartões da Fazenda -->
             <p class="retorno" role="status" [title]="linha()?.texto ?? ''">
-              @if (linha(); as l) { <span [class]="'curto tom-' + l.tom" aria-hidden="true" animate.leave="sumindo">{{ l.curto }}</span><span class="sr-only">{{ l.texto }}</span> }
+              @if (linha(); as l) { <span [class]="'curto tom-' + l.tom" aria-hidden="true" animate.enter="surgindo" animate.leave="sumindo">{{ l.curto }}</span><span class="sr-only">{{ l.texto }}</span> }
             </p>
           </div>
         } @else {
