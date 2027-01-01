@@ -115,7 +115,7 @@ import { descreverSensores, linhaDaRega, progressoDaRega, situacaoDaUmidade, sit
       inset: 0 0 auto;
       height: 2.1rem;
       padding: 0 1.2rem;
-      color: var(--tinta);
+      color: var(--tinta-na-aba);
       /* Continua por trás dos cantos redondos do palco, sem emenda */
       box-sizing: content-box;
       padding-bottom: var(--raio-bloco);
