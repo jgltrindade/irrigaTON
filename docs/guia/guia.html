@@ -437,34 +437,36 @@ cd irrigaTON</pre></div></li>
   <div class="abertura"><h2>9. Agendamentos</h2>
   <p class="lead">Para regas de rotina: todo dia às 6h, a cada 30 min durante a tarde, só nos dias úteis.</p>
   <figure>
-    <img src="imagens/agendamentos.jpg" alt="Lista de agendamentos" />
-    <figcaption>Cada cartão diz quando roda, o que rega, se pula quando não precisa, e a próxima e a última vez.</figcaption>
+    <img src="imagens/agendamentos.jpg" alt="Os agendamentos de hoje" />
+    <figcaption>O resumo diz quanto falta para a próxima rega. Cada faixa são as 24 horas de um agendamento, e cada cartão diz quando ele roda e o que rega.</figcaption>
   </figure>
   </div>
   <table>
-    <tr><td>Ativo</td><td>Desmarque para pausar a rotina sem perder a configuração.</td></tr>
-    <tr><td>Rodar agora</td><td>Rega já, sem mudar os próximos horários.</td></tr>
-    <tr><td>Editar, Excluir</td><td>Mudam ou apagam a rotina.</td></tr>
+    <tr><td>Hoje, Amanhã, Outro dia</td><td>Escolhem o dia que a tela mostra. <strong>Outro dia</strong> abre o calendário: cada ponto é um agendamento que rega na data.</td></tr>
+    <tr><td>A chave do cartão</td><td>Pausa a rotina sem perder a configuração.</td></tr>
+    <tr><td>Não regam hoje</td><td>Os agendamentos de outros dias da semana, no fim da tela.</td></tr>
+    <tr><td>Tocar no cartão</td><td>Mostra as próximas regas, a última vez e a água de cada rega. Ali ficam <strong>Editar</strong>, <strong>Excluir agendamento</strong> e <strong>Fazer agora</strong>, que rega já, sem mudar os próximos horários.</td></tr>
   </table>
 
   <h3>Criar um agendamento</h3>
+  <p>Um agendamento é uma frase a completar: <em>regar o quê, quando, por quanto tempo</em>. Toque numa parte dela para voltar e mudar.</p>
   <ol class="passos">
-    <li><div>Toque em <strong>Novo agendamento</strong>.</div></li>
-    <li><div>Dê um <strong>nome</strong> e a <strong>duração da rega</strong>, de 1 a 300 segundos.</div></li>
-    <li><div>Em <strong>Quando</strong>, escolha <strong>Em horários fixos</strong> (use <strong>Adicionar horário</strong> para mais de um) ou <strong>A cada tanto tempo</strong>, com o intervalo, de no mínimo 5 min, e a janela do dia.</div></li>
-    <li><div>Marque os <strong>dias da semana</strong>. <strong>Todo dia</strong> e <strong>Dias úteis</strong> são atalhos.</div></li>
-    <li><div>Em <strong>O que regar</strong>, marque um setor inteiro, solos soltos, ou os dois.</div></li>
-    <li><div>Deixe <strong>Pular se chover ou se o solo já estiver úmido</strong> marcado para a rotina só regar quando precisa. Desmarcado, ela rega sempre, como um timer.</div></li>
-    <li><div>Toque em <strong>Criar agendamento</strong>. A próxima rega aparece no cartão e na régua da Fazenda.</div></li>
+    <li><div>Toque em <strong>Agendar</strong>.</div></li>
+    <li><div><strong>O quê:</strong> toque no nome de um setor para regar todo ele, em solos soltos, ou nos dois. Num setor inteiro, tocar num solo tira só ele.</div></li>
+    <li><div><strong>Quando:</strong> escolha <strong>Em horários certos</strong>, com um ou mais, ou <strong>De tempo em tempo</strong>, com o intervalo, de no mínimo 5 min, o dia todo ou só num período.</div></li>
+    <li><div>Marque os <strong>dias da semana</strong>. <strong>Todo dia</strong> e <strong>Seg a sex</strong> são atalhos.</div></li>
+    <li><div><strong>Por quanto tempo:</strong> de 1 a 300 segundos. Com a vazão no Cadastro, o painel calcula os litros.</div></li>
+    <li><div>Deixe <strong>Pular essa rega</strong> para a rotina só regar quando precisa. Com <strong>Regar assim mesmo</strong>, ela rega sempre, como um timer.</div></li>
+    <li><div>Dê um <strong>nome</strong>, ou deixe o sugerido, e toque em <strong>Agendar rega</strong>. A tela vai para o dia da próxima rega dele, que aparece também na régua da Fazenda.</div></li>
   </ol>
   <figure>
-    <img src="imagens/agendamento-novo.jpg" alt="Formulário de novo agendamento" />
-    <figcaption>O formulário de um agendamento.</figcaption>
+    <img src="imagens/agendamento-novo.jpg" alt="Um agendamento novo, na parte de quando regar" />
+    <figcaption>A frase fica no alto e se completa a cada passo.</figcaption>
   </figure>
   <div class="nota">
     <ul style="margin:0">
       <li>Um <strong>setor inteiro</strong> inclui os solos que entrarem nele depois.</li>
-      <li>Os horários são no fuso da fazenda, mostrado no topo da tela.</li>
+      <li>Os horários são no fuso da fazenda, mostrado ao escolher quando regar.</li>
       <li>Se o sistema estava desligado e perdeu um horário por mais de 5 min, aquela rega é registrada como perdida e não acontece atrasada.</li>
       <li>Dois agendamentos no mesmo horário para o mesmo solo regam uma vez só.</li>
       <li>A regra automática continua valendo junto com os agendamentos.</li>

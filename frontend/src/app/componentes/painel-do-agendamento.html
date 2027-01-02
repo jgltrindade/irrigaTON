@@ -1,0 +1,71 @@
+<app-folha-do-pe [titulo]="titulo()" [alta]="tela() === 'form'" (fechou)="aberto.set(false)">
+  <app-recado [recado]="aberto() ? store.recado() : null" [erroSome]="true" />
+
+  @if (tela() === 'form') {
+    <p class="frase" fixo>
+      Regar
+      @for (p of partes(); track p.parte) {
+        @if (p.parte === 'quanto') { por }
+        <span role="button" tabindex="0" [class.falta]="!p.texto" [attr.aria-current]="p.parte === parte() ? 'step' : null"
+              (click)="ir(p.parte)" (keydown.enter)="ir(p.parte)" (keydown.space)="$event.preventDefault(); ir(p.parte)">{{ p.texto || p.pergunta }}</span>&ngsp;
+      }
+    </p>
+  }
+
+  <div class="tela">
+    @switch (tela()) {
+      @case ('form') {
+        @switch (parte()) {
+          @case ('oque') { <app-agendar-o-que [r]="r()" (mudou)="mudar($event)" /> }
+          @case ('quando') { <app-agendar-quando [r]="r()" [hoje]="hoje()" [minuto]="minuto()" [falta]="faltaNoQuando()" (mudou)="mudar($event)" /> }
+          @case ('quanto') { <app-agendar-quanto [r]="r()" [maxima]="limites().duracaoMaxima" [sugestao]="sugestao()" (mudou)="mudar($event)" /> }
+        }
+      }
+
+      @case ('ver') {
+        @if (a(); as a) {
+          <p class="frase">Regar <b>{{ alvos(a) }}</b>&ngsp;<b>{{ quando(a) }}</b> por <b>{{ duracao(a.duracaoSegundos) }}</b>.</p>
+          <div class="caixa">
+            <span><strong>{{ a.ativo ? 'Ligado' : 'Pausado' }}</strong><small>{{ a.ativo ? 'Rega sozinho nos horários marcados' : 'Não rega até você ligar de novo' }}</small></span>
+            <app-chave [ligada]="a.ativo" [rotulo]="a.nome + ': ligado'" (mudou)="ligou.emit({ agendamento: a, campo: $event })" />
+          </div>
+          <dl>
+            <!-- Pausar troca as horas por uma linha só: o lugar delas fica, e a chave não foge do dedo -->
+            <div><dt>Próximas</dt><dd [style.min-height.lh]="linhas()">@for (p of proximas(); track p) { <span>{{ p }}</span> } @empty { <span>Nenhuma, está pausado</span> }</dd></div>
+            <div><dt>Última</dt><dd>{{ ultima() }}</dd></div>
+            <div><dt>Se estiver úmido ou for chover</dt><dd>{{ a.pularSeNaoPrecisar ? 'Pula a rega' : 'Rega assim mesmo' }}</dd></div>
+            <div><dt>Água</dt><dd>{{ agua() }}</dd></div>
+          </dl>
+          <div class="par">
+            <button type="button" class="botao botao-agua" (click)="editar(a)">Editar</button>
+            <button type="button" class="botao" [disabled]="!a.ativo || ocupado()" (click)="executar(a)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 18.4 12.6a7.4 7.4 0 1 1-12.8 0Z" /></svg> Fazer agora
+            </button>
+          </div>
+          <button type="button" class="excluir" (click)="trocar('excluir')">Excluir agendamento</button>
+        }
+      }
+
+      @case ('excluir') {
+        @if (a(); as a) {
+          <p>{{ a.nome }} deixa de regar. As regas que ele já fez continuam no histórico de cada solo.</p>
+          <div class="par">
+            <button type="button" class="botao" (click)="trocar('ver')">Voltar</button>
+            <button type="button" class="botao botao-perigo cheio" [disabled]="ocupado()" (click)="excluir(a)">Excluir</button>
+          </div>
+        }
+      }
+    }
+  </div>
+
+  @if (tela() === 'form') {
+    <div class="rodape" rodape>
+      <p class="erro" role="alert">{{ erro() }}</p>
+      @if (id() || parte() === 'quanto') {
+        <button type="button" class="botao botao-agua" [disabled]="ocupado()" (click)="salvar()">{{ id() ? 'Salvar' : 'Agendar rega' }}</button>
+      } @else {
+        <button type="button" class="botao botao-agua" (click)="seguir()">Continuar</button>
+      }
+    </div>
+  }
+</app-folha-do-pe>
