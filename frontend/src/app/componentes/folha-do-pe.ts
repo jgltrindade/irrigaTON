@@ -4,13 +4,15 @@ import { Component, ElementRef, input, output, signal, viewChild } from '@angula
  * Um painel que sobe do pé da tela, por cima da página. Fecha no X, tocando fora ou com Esc.
  * Em telas largas, entra pela direita e ocupa a altura toda, com a página ainda à vista ao lado.
  * Quem tem mais de uma tela dentro liga [podeVoltar], e o header ganha a seta de voltar.
+ * Uma tela em passos usa [alta], para a altura não pular de um para o outro, e prende o que não deve rolar:
+ * (fixo) embaixo do título e (rodape) no pé.
  * O conteúdo pode esperar a primeira abertura com @if (folha.montado()); depois fica, para não sumir na descida.
  */
 @Component({
   selector: 'app-folha-do-pe',
   template: `
     <!-- Tocar fora fecha: o fundo escuro conta como o próprio dialog -->
-    <dialog #painel [attr.aria-label]="titulo()" (click)="aoTocar($event)" (close)="fechou.emit()">
+    <dialog #painel [class.alta]="alta()" [attr.aria-label]="titulo()" (click)="aoTocar($event)" (close)="fechou.emit()">
       <ng-content select="app-recado" />
       <div class="folha">
         <header>
@@ -29,7 +31,9 @@ import { Component, ElementRef, input, output, signal, viewChild } from '@angula
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </header>
+        <ng-content select="[fixo]" />
         <div #miolo class="miolo"><ng-content /></div>
+        <ng-content select="[rodape]" />
       </div>
     </dialog>
   `,
@@ -53,10 +57,12 @@ import { Component, ElementRef, input, output, signal, viewChild } from '@angula
 
     /* Só o miolo rola: o título e o botão de fechar ficam à mão */
     .folha { display: flex; flex-direction: column; max-height: 85dvh; border-radius: inherit; overflow: hidden; }
+    .alta .folha { height: min(46rem, 90dvh); max-height: none; }
     .miolo {
-      min-height: 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+      flex: 1 1 auto; min-height: 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom));
       overflow-y: auto; overscroll-behavior: contain;
     }
+    .alta .miolo { padding-bottom: 1rem; }
     header { display: flex; align-items: center; gap: 0.5rem; padding: 1rem 0.75rem 0.5rem 1.25rem; }
     .titulo { flex: 0 1 auto; min-width: 0; }
     .titulo:has(p) { padding-left: 0.25rem; }
@@ -79,7 +85,7 @@ import { Component, ElementRef, input, output, signal, viewChild } from '@angula
         inset: 0 0 0 auto; width: 28rem; height: 100dvh; max-height: none; margin: 0;
         border-radius: 24px 0 0 24px; transform: translateX(100%);
       }
-      .folha { height: 100%; max-height: none; }
+      .folha, .alta .folha { height: 100%; max-height: none; }
       @starting-style { dialog[open] { transform: translateX(100%); } }
     }
   `,
@@ -88,6 +94,7 @@ export class FolhaDoPe {
   readonly titulo = input.required<string>();
   readonly sub = input('');
   readonly podeVoltar = input(false);
+  readonly alta = input(false);
   readonly voltou = output();
   readonly fechou = output();
   readonly montado = signal(false);

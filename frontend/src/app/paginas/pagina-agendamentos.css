@@ -1,197 +1,153 @@
-.cabeca {
+main {
+  display: grid;
+  gap: 1.25rem;
+}
+
+header {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  align-items: end;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: 0.75rem;
 }
 
 h1 {
-  font-size: 2rem;
+  font-size: clamp(1.55rem, 7vw, 2rem);
   font-weight: 800;
   letter-spacing: -0.025em;
-  margin-bottom: 0.25rem;
 }
 
-.formulario {
+header .botao {
+  flex: none;
+  min-height: 3rem;
+  padding: 0 1.1rem 0 0.85rem;
+  font-size: 1rem;
+}
+
+header svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+/* O dia manda em tudo o que vem embaixo: um respiro a mais dos dois lados o separa do título e do resumo */
+app-escolha-do-dia {
+  margin-block: 0.25rem;
+}
+
+.agendamentos {
   display: grid;
-  gap: 1.35rem;
-  background: var(--painel);
-  border-radius: var(--raio-cartao);
-  box-shadow: var(--sombra);
-  padding: var(--espaco);
-  margin-bottom: 1.5rem;
-  box-shadow: inset 0 0 0 2px var(--agua), var(--sombra);
-  max-width: 860px;
+  gap: 1.25rem;
 }
 
-.linha {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 1.5rem;
-}
-
-.nome {
-  flex: 1 1 280px;
-}
-
-.com-unidade,
-.intervalo,
-.opcoes,
-.horarios,
-.dias {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-.opcoes label,
-.intervalo label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.opcoes {
-  margin-bottom: 0.5rem;
-}
-
-.curto {
-  width: 5rem;
-}
-
-.horario {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-/* Os dias são fichas que se marcam com um toque */
-.dia {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  min-width: 3rem;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--tinta-suave);
-  border-radius: 999px;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.dia input {
-  position: absolute;
-  opacity: 0;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-}
-
-.dia.marcado {
-  background: var(--selecionado);
-  border-color: var(--selecionado);
-  color: var(--sobre-selecionado);
-}
-
-.dia:has(input:focus-visible) {
-  outline: 3px solid var(--agua);
-  outline-offset: 2px;
-}
-
-.alvos {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 0.35rem;
-}
-
-.grupo {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--raio);
-  background: var(--painel-2);
-}
-
-.setor-alvo {
-  font-weight: 650;
-}
-
-.solos-alvo {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.25rem;
-}
-
-label:has(> input[type='checkbox']),
-label:has(> input[type='radio']) {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.alternar {
-  font-weight: 550;
-}
-
-.acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-.lista {
-  list-style: none;
+ul {
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+
+.grade {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  gap: 0.85rem;
 }
 
-.lista > li {
-  display: grid;
-  gap: 0.35rem;
-  align-content: start;
-  background: var(--painel);
-  border-radius: var(--raio-cartao);
-  box-shadow: var(--sombra);
-  padding: 1.1rem 1.25rem;
+.grade:empty {
+  display: none;
 }
 
-.titulo {
+/* O que acabou de ser salvo se mostra por um instante */
+.novo {
+  animation: novo 2.4s var(--curva);
+}
+
+@keyframes novo {
+  0%,
+  55% {
+    box-shadow: 0 0 0 3px var(--agua);
+  }
+
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+/* ---- Quem não rega no dia */
+
+h2 {
+  margin-bottom: 0.5rem;
+  padding-left: 0.15rem;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.outros .grade {
+  gap: 0.5rem 0.85rem;
+}
+
+.outro {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-}
-
-.regra {
-  font-weight: 600;
-}
-
-.vez {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-  margin: 0.35rem 0;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.9rem 0.5rem 1rem;
+  border-radius: 18px;
+  background: var(--painel);
+  box-shadow: var(--sombra);
 }
 
-/* Sempre na linha de baixo: pausar troca a etiqueta por uma mais curta, e o cartão fica do mesmo tamanho */
-.vez small {
-  flex-basis: 100%;
+.outro button {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-.pausado h2,
-.pausado .regra {
+strong,
+small {
+  display: block;
+  line-height: 1.35;
+}
+
+strong {
+  font-weight: 700;
+}
+
+small {
   color: var(--tinta-suave);
+  font-size: 0.85rem;
+}
+
+/* O lugar de "pausado" fica reservado: a linha não muda de altura com a chave */
+.oculto {
+  visibility: hidden;
 }
 
 .sem-nada {
-  grid-column: 1 / -1;
+  padding: 1.25rem;
+  border-radius: var(--raio-bloco);
+  background: var(--painel);
   color: var(--tinta-suave);
+}
+
+@media (max-width: 360px) {
+  header {
+    gap: 0.4rem;
+  }
+
+  h1 {
+    font-size: 1.4rem;
+  }
+
+  header .botao {
+    padding: 0 0.85rem 0 0.6rem;
+  }
 }

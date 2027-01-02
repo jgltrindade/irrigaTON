@@ -26,7 +26,7 @@ frontend/src/
 | --- | --- | --- |
 | `/` | `PaginaFazenda` | Operação do dia a dia: avisos, quem está regando, blocos por setor ou a fazenda em 3D, tempo das próximas 12 h, água por setor, próximas regas e comandos recentes. As abas dos setores ficam presas abaixo do header |
 | `/solos/:id` | `PaginaSolo` | Um solo: medidas, rega (se tiver irrigador), sensores, gráficos de 30 min (umidade e pH), água por dia, agendamentos, comandos e decisões |
-| `/agendamentos` | `PaginaAgendamentos` | Lista e formulário de agendamentos |
+| `/agendamentos` | `PaginaAgendamentos` | Os agendamentos de um dia por vez, hoje, amanhã ou uma data do calendário, e o painel para ver, criar, editar e excluir |
 | `/cadastro` | `PaginaCadastro` | Setores, solos, irrigadores, sensores e associações, nas abas Solos e Aparelhos. `?solo=3` já abre o painel do solo. `/aparelhos`, o endereço antigo, leva para cá |
 
 ### `dados/`
@@ -41,6 +41,7 @@ frontend/src/
 | `limites.ts` | Os limites que valem em cada solo, os próprios ou os padrões, e a conferência deles no formulário, igual à da API |
 | `cadastro.ts` | As listas do Cadastro: os solos por setor, a busca sem acento, os filtros e quem precisa de alguém |
 | `pendencias.ts` | O que aparece em **Precisa de você**: irrigador offline, solo sem aparelho ou sem leitura, sensor parado, solo seco com a regra desligada ou sem irrigador, umidade acima da máxima, pH fora da faixa, solo seco que chegou ao limite de rega do dia, comando recusado ou sem resposta, aparelhos sem solo |
+| `dia-dos-agendamentos.ts` | Os agendamentos vistos por um dia: os horários, como o `Calendario` da API, quem rega e quem não rega nele, as próximas regas, os litros, o nome sugerido e o que falta para salvar |
 | `correcao-de-ph.ts` | A correção de pH (beta) em palavras: de onde em diante ela age, a situação na tela do solo e o que o aviso de pH diz |
 | `consumo.ts` | As somas da água, por dia, por solo e por setor, e o texto delas: em litros ou, sem vazão informada, em tempo |
 | `tempo.ts` | A previsão hora a hora em trechos de sol, nuvens, chuva e noite, e em palavras: até quando tem sol, quando ele volta, quando chove |
@@ -69,8 +70,13 @@ As contas ficam em funções puras, fora dos componentes, e têm testes no Vites
 | `vista-da-fazenda` | A troca entre os cards e a fazenda em 3D, na linha dos setores. Começa nos cards, e a escolha fica no navegador |
 | `desenho-do-tempo` | O sol, a lua, as nuvens e a chuva, no traço dos cubos |
 | `fundo-que-desliza` | O fundo da opção escolhida, que desliza até a nova nos seletores e nas cápsulas (seções, Solos e Aparelhos, setores, filtros e tempo). Só usa transforms, para não engasgar enquanto a página nova é montada |
-| `folha-do-pe` | O painel que sobe do pé da tela, usado pelos avisos, pela chuva e pelo Cadastro. Em telas largas, entra pela direita |
+| `folha-do-pe` | O painel que sobe do pé da tela, usado pelos avisos, pela chuva, pelos Agendamentos e pelo Cadastro. Em telas largas, entra pela direita |
 | `painel-do-cadastro` | Tudo o que se faz com um solo, um aparelho ou um setor: ver, associar, criar, editar e excluir. As telas de dentro se empilham, e a seta volta uma |
+| `escolha-do-dia` | Nos Agendamentos, a cápsula **Hoje**, **Amanhã** e **Outro dia**, que abre o calendário do mês |
+| `resumo-do-dia` | A próxima rega ou as regas do dia escolhido, com uma faixa de 24 h para cada agendamento. A de um pausado fica, apagada, para o cartão não mudar de tamanho |
+| `cartao-de-agendamento` | Um agendamento como um despertador: a hora grande, o que rega, a próxima vez e a chave que pausa |
+| `painel-do-agendamento` | Ver um agendamento, excluir, ou montar um completando a frase. Cada parte da frase é uma tela: `agendar-o-que`, `agendar-quando` e `agendar-quanto` |
+| `ajuste-de-numero`, `chave` | Um número grande entre um menos e um mais, e o interruptor de ligar e desligar |
 | `linha-de-solo`, `linha-de-aparelho` | Cada solo e cada aparelho numa linha das listas do Cadastro, com o estilo comum em `linha-do-cadastro.css` |
 | `planta-da-cultura` | A planta da cultura num quadrinho, com os mesmos desenhos de `plantas.ts` |
 | `recado` | O balão com o resultado de uma ação, no alto da tela. O que deu certo some sozinho; um erro fica até a próxima ação no Cadastro e, no resto do painel, some depois de alguns segundos |

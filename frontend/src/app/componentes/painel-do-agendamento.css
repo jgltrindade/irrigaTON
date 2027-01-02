@@ -1,0 +1,180 @@
+.tela {
+  display: grid;
+  gap: 1rem;
+  padding: 0.1rem 1rem 0.25rem;
+}
+
+.frase {
+  border-radius: 18px;
+  background: var(--painel-2);
+  font-size: 1.17rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tela .frase {
+  padding: 0.9rem 1.05rem;
+  line-height: 1.5;
+}
+
+.frase b {
+  font-weight: 800;
+}
+
+/* A frase a completar: cada parte é um botão que quebra a linha junto com o texto */
+.frase[fixo] {
+  flex: none;
+  max-height: 38%;
+  margin: 0 1rem 0.9rem;
+  padding: 0.95rem 1.05rem 1.05rem;
+  overflow: hidden auto;
+  line-height: 1.75;
+}
+
+.frase span {
+  padding: 0.14rem 0.45rem;
+  border-radius: 9px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  background: var(--painel);
+  box-shadow: inset 0 0 0 1px var(--linha);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.frase .falta {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--borda-campo);
+  color: var(--tinta-suave);
+  font-weight: 650;
+}
+
+.frase [aria-current] {
+  background: var(--agua);
+  box-shadow: none;
+  color: var(--sobre-agua);
+}
+
+.rodape {
+  flex: none;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--linha);
+}
+
+.rodape .botao {
+  min-height: 3.25rem;
+  font-size: 1.05rem;
+}
+
+.erro {
+  color: var(--critico);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.erro:empty {
+  display: none;
+}
+
+/* ---- Um agendamento */
+
+.caixa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.9rem 0.45rem 1.05rem;
+  border-radius: 16px;
+  background: var(--painel-2);
+}
+
+strong,
+small {
+  display: block;
+}
+
+strong {
+  font-weight: 750;
+}
+
+small {
+  color: var(--tinta-suave);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+dl {
+  display: grid;
+  margin: 0;
+}
+
+dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0.15rem;
+  font-size: 0.95rem;
+}
+
+dl > div + div {
+  border-top: 1px solid var(--linha);
+}
+
+dt {
+  color: var(--tinta-suave);
+}
+
+dd {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  max-width: 60%;
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.par .botao {
+  min-height: 3.1rem;
+}
+
+.par svg {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linejoin: round;
+}
+
+.botao-perigo.cheio {
+  border-color: transparent;
+  background: var(--critico-fundo);
+}
+
+.excluir {
+  justify-self: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--critico);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 360px) {
+  .frase {
+    font-size: 1.05rem;
+  }
+}
